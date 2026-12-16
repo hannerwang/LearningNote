@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Dinner Optimizer — Calcite CBO explained for a ten-year-old</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6;
+    --paper:#fffaf2;
+    --card:#fffdf8;
+    --ink:#3b2f2a;
+    --ink-soft:#6b5b52;
+    --tomato:#d9503f;
+    --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a;
+    --olive-soft:#e9f0d6;
+    --mustard:#e6a817;
+    --mustard-soft:#fbefc9;
+    --teal:#2a9d8f;
+    --teal-soft:#d6efe9;
+    --brown:#8a5a44;
+    --plum:#7b4b8a;
+    --plum-soft:#efe2f2;
+    --line:#e7dcc9;
+    --shadow:0 10px 30px rgba(120,92,60,.14);
+    --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    color:var(--ink);
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka", "Nunito", sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em;color:var(--ink)}
+  h3{font-size:1.22rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{
+    display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--tomato);
+    background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px;
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    text-align:center;padding:54px 18px 20px;position:relative;
+  }
+  .hero .hero-banner{width:100%;max-width:760px;margin:0 auto 8px;display:block}
+  .hero h1{font-size:clamp(2.1rem,6vw,3.4rem);margin:.15em 0 .1em;color:var(--ink)}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.4vw,1.22rem);color:var(--ink-soft);max-width:640px;margin:.4em auto 0;font-weight:600}
+  .goal{
+    margin:30px auto 0;max-width:620px;background:var(--card);border:2px dashed var(--mustard);
+    border-radius:var(--radius);padding:22px 26px;box-shadow:var(--shadow-sm);
+    font-size:1.06rem;
+  }
+  .goal strong{color:var(--tomato)}
+
+  /* ---------- SECTIONS ---------- */
+  section{margin-top:54px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{
+    flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+    font-family:"Fredoka";font-weight:700;font-size:1.15rem;color:#fff;background:var(--teal);
+    box-shadow:var(--shadow-sm);transform:rotate(-3deg);
+  }
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)}
+  .num.m{background:var(--mustard)} .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.05rem;color:var(--ink-soft)}
+
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:26px 28px;box-shadow:var(--shadow);margin-top:20px;
+  }
+  figure{margin:22px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:18px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  /* ---------- CAST CARDS ---------- */
+  .cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:20px}
+  .cast-card{
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;
+    box-shadow:var(--shadow-sm);transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .cast-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+  .cast-card .ic{font-size:2rem;line-height:1}
+  .cast-card .kitchen{font-family:"Fredoka";font-weight:600;font-size:1.06rem;margin:.35em 0 .1em}
+  .cast-card .tech{font-size:.8rem;font-weight:700;color:var(--teal);text-transform:none;background:var(--teal-soft);
+    display:inline-block;padding:2px 9px;border-radius:999px;margin:.15em 0 .5em}
+  .cast-card p{font-size:.93rem;margin:.2em 0;color:var(--ink-soft)}
+
+  /* ---------- TABLE ---------- */
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:520px;background:var(--card)}
+  th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600;color:var(--ink)}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+
+  /* ---------- PILL / TAG ---------- */
+  .pill{display:inline-block;background:var(--mustard-soft);color:var(--brown);border:1px solid #e8cf8a;
+    border-radius:999px;padding:2px 11px;font-size:.82rem;font-weight:700;font-family:"Fredoka"}
+  .callout{
+    border-left:6px solid var(--tomato);background:var(--tomato-soft);
+    padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20;
+  }
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* ---------- STEPS ---------- */
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:18px 0 0}
+  ol.steps li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.steps li:last-child{border-bottom:none}
+  ol.steps li::before{
+    counter-increment:s;content:counter(s);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--teal);color:#fff;font-family:"Fredoka";font-weight:700;
+  }
+
+  /* ---------- CHEAT SHEET ---------- */
+  .cheat{
+    background:linear-gradient(135deg,#fff8ea,#fbe9d2);
+    border:2px solid var(--mustard);border-radius:var(--radius);padding:28px 30px;margin-top:22px;
+    box-shadow:var(--shadow);font-size:1.08rem;position:relative;overflow:hidden;
+  }
+  .cheat::before{content:"🍝";position:absolute;right:-6px;bottom:-16px;font-size:8rem;opacity:.10}
+  .cheat p{position:relative}
+
+  /* ---------- FOOTER ---------- */
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  /* ---------- PRINT ---------- */
+  @media print{
+    body{background:#fff}
+    .panel,.cast-card,.cheat,.goal{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    .cast-card:hover{transform:none}
+    a{color:var(--ink)}
+  }
+  @media (max-width:560px){
+    .panel{padding:20px 18px}
+    h2{font-size:1.5rem}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg class="hero-banner" viewBox="0 0 760 250" role="img" aria-label="A cozy family kitchen: a pot on the stove with steam, a plate, a lunchbox, a recipe book, a timer, and a scale">
+      <defs>
+        <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#fbeed7"/>
+        </linearGradient>
+        <linearGradient id="potg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e2604f"/><stop offset="1" stop-color="#c23c2d"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="760" height="250" rx="20" fill="url(#skyg)"/>
+      <!-- back wall tiles -->
+      <g opacity="0.5">
+        <g stroke="#e3d4bd" stroke-width="2">
+          <line x1="90" y1="40" x2="90" y2="150"/><line x1="150" y1="40" x2="150" y2="150"/>
+          <line x1="210" y1="40" x2="210" y2="150"/><line x1="270" y1="40" x2="270" y2="150"/>
+          <line x1="90" y1="90" x2="270" y2="90"/><line x1="90" y1="140" x2="270" y2="140"/>
+        </g>
+      </g>
+      <!-- counter -->
+      <rect x="0" y="176" width="760" height="74" fill="#c79b6d"/>
+      <rect x="0" y="176" width="760" height="12" fill="#b0824f"/>
+      <!-- stove -->
+      <rect x="60" y="120" width="150" height="60" rx="8" fill="#5f524a"/>
+      <rect x="74" y="132" width="122" height="10" rx="5" fill="#82736a"/>
+      <circle cx="100" cy="160" r="12" fill="#3a302b"/><circle cx="160" cy="160" r="12" fill="#3a302b"/>
+      <!-- pot -->
+      <rect x="96" y="92" width="80" height="34" rx="8" fill="url(#potg)"/>
+      <rect x="88" y="86" width="96" height="12" rx="6" fill="#b0463a"/>
+      <rect x="88" y="120" width="6" height="10" fill="#7c2e25"/><rect x="178" y="120" width="6" height="10" fill="#7c2e25"/>
+      <!-- steam -->
+      <g fill="none" stroke="#d9c9b2" stroke-width="3" stroke-linecap="round" opacity="0.85">
+        <path d="M118 78 q-8 -12 0 -22 q8 -10 0 -20"/>
+        <path d="M136 74 q-8 -12 0 -22 q8 -10 0 -20"/>
+        <path d="M154 78 q-8 -12 0 -22 q8 -10 0 -20"/>
+      </g>
+      <!-- plate -->
+      <ellipse cx="330" cy="168" rx="52" ry="14" fill="#efe6d6"/>
+      <ellipse cx="330" cy="164" rx="40" ry="10" fill="#fff"/>
+      <path d="M300 168 q30 -14 60 0" fill="none" stroke="#e0b96f" stroke-width="4" opacity="0.7"/>
+      <!-- lunchbox -->
+      <rect x="430" y="140" width="86" height="42" rx="8" fill="#2a9d8f"/>
+      <rect x="430" y="140" width="86" height="14" rx="7" fill="#20847a"/>
+      <rect x="460" y="132" width="26" height="12" rx="5" fill="#1c6f66"/>
+      <circle cx="473" cy="161" r="7" fill="#fff" opacity="0.85"/>
+      <!-- recipe book -->
+      <g transform="translate(580,118)">
+        <rect x="0" y="0" width="120" height="58" rx="6" fill="#7b4b8a"/>
+        <rect x="0" y="0" width="120" height="58" rx="6" fill="none" stroke="#5e3569" stroke-width="3"/>
+        <line x1="60" y1="4" x2="60" y2="54" stroke="#5e3569" stroke-width="3"/>
+        <line x1="14" y1="18" x2="48" y2="18" stroke="#f3e6f6" stroke-width="3" stroke-linecap="round"/>
+        <line x1="14" y1="30" x2="48" y2="30" stroke="#f3e6f6" stroke-width="3" stroke-linecap="round"/>
+        <line x1="72" y1="18" x2="106" y2="18" stroke="#f3e6f6" stroke-width="3" stroke-linecap="round"/>
+        <line x1="72" y1="30" x2="106" y2="30" stroke="#f3e6f6" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <!-- timer (clock) -->
+      <g transform="translate(300,30)">
+        <circle cx="26" cy="26" r="24" fill="#e6a817"/>
+        <circle cx="26" cy="26" r="19" fill="#fff8e6"/>
+        <rect x="20" y="-4" width="12" height="8" rx="3" fill="#b98810"/>
+        <line x1="26" y1="26" x2="26" y2="14" stroke="#3b2f2a" stroke-width="3" stroke-linecap="round"/>
+        <line x1="26" y1="26" x2="36" y2="30" stroke="#3b2f2a" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <!-- scale -->
+      <g transform="translate(470,150)">
+        <rect x="0" y="26" width="70" height="16" rx="6" fill="#b0824f"/>
+        <rect x="6" y="10" width="58" height="18" rx="6" fill="#efd9b5"/>
+        <path d="M35 10 L18 10 A17 17 0 0 1 52 10 Z" fill="#d9c199"/>
+        <circle cx="35" cy="6" r="4" fill="#8a5a44"/>
+        <line x1="35" y1="2" x2="35" y2="10" stroke="#8a5a44" stroke-width="2"/>
+      </g>
+    </svg>
+    <div class="kicker">Apache Calcite · Cost-Based Optimizer</div>
+    <h1>The <span class="accent">Dinner</span> Optimizer</h1>
+    <p class="sub">The Cost-Based Optimizer explained as one evening in your family kitchen — pictures every ten-year-old already knows.</p>
+    <div class="goal">
+      <strong>The one-sentence goal:</strong> Look at every reasonable way to cook tonight's dinner, give each a price tag, keep the cheapest one, and stop cooking the ways that can't possibly win.
+    </div>
+  </header>
+
+  <!-- ============ 1. CAST ============ -->
+  <section>
+    <div class="section-head"><span class="num">1</span><h2>The cast — every part is something in your house</h2></div>
+    <p class="lead">Nine parts. Name these nine and you can explain the whole machine.</p>
+    <div class="cast">
+
+      <div class="cast-card">
+        <div class="ic">🍽️</div>
+        <div class="kitchen">Kitchen counter</div>
+        <span class="tech">VolcanoPlanner</span>
+        <p>Where “make dinner” is ordered and the finished meal slides out.</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">🗄️</div>
+        <div class="kitchen">“Same dinner” shelf</div>
+        <span class="tech">RelSet</span>
+        <p>All the different ways to cook <em>the same meal</em>.</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">🥡</div>
+        <div class="kitchen">Plate box / Lunchbox box</div>
+        <span class="tech">RelSubset</span>
+        <p>Same meal, split by <strong>style</strong> — served now on a plate, or packed for school.</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">🎀</div>
+        <div class="kitchen">The style itself</div>
+        <span class="tech">RelTraitSet / Convention</span>
+        <p><em>How</em> the meal is served: hot plate vs cold lunchbox, rough plan vs really cooked.</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">📖</div>
+        <div class="kitchen">Family recipe book</div>
+        <span class="tech">RelOptRule</span>
+        <p>Note cards: “you can also cook it this way.”</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">🍱</div>
+        <div class="kitchen">The lunchbox</div>
+        <span class="tech">ConverterRule</span>
+        <p>Puts the <em>same</em> meal into a different container so it can leave the house.</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">📋</div>
+        <div class="kitchen">Mom/Dad with the to-do list</div>
+        <span class="tech">RuleDriver</span>
+        <p>Says <em>what to cook next</em>, and when to stop.</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">⚖️</div>
+        <div class="kitchen">Scale + timer</div>
+        <span class="tech">RelOptCost + RelMd*</span>
+        <p>Weigh + time each idea → a price tag (rows, cpu, io).</p>
+      </div>
+
+      <div class="cast-card">
+        <div class="ic">🏠</div>
+        <div class="kitchen">The memo (all shelves)</div>
+        <span class="tech">RelSet / RelSubset store</span>
+        <p>The whole workshop’s shelves of meals — never stores the same meal twice.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 2. THE SHELF ============ -->
+  <section>
+    <div class="section-head"><span class="num o">2</span><h2>The shelf: same dinner, many ways</h2></div>
+    <p class="lead">Someone says “make dinner.” Behind the counter is a shelf labeled <strong>spaghetti bolognese</strong>.</p>
+    <div class="panel">
+      <p>On this shelf sit <strong>all the ways</strong> to cook that same dinner: grandma’s way, the quick way, the no-onion way. <em>Same meal, different cooks.</em> That shelf is a <span class="pill">RelSet</span>.</p>
+      <p>But some meals are on a <strong>plate</strong> (eat now) and some are already in a <strong>lunchbox</strong> (for school tomorrow). So we add two small boxes inside the shelf. Each small box is a <span class="pill">RelSubset</span>, and inside it we keep two sticky notes: 🥇 <code>best</code> (cheapest meal so far) and 💰 <code>bestCost</code> (its price).</p>
+
+      <figure>
+        <svg viewBox="0 0 720 300" role="img" aria-label="One shelf labelled spaghetti bolognese containing two boxes: a plate box and a lunchbox box, each with a best meal and best cost">
+          <rect x="10" y="10" width="700" height="280" rx="18" fill="#fbf3e6" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="360" y="46" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="20" font-weight="700" fill="#3b2f2a">SHELF: “spaghetti bolognese”  = same dinner</text>
+          <text x="360" y="70" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#6b5b52">RelSet — every way to make this one meal</text>
+
+          <!-- shelf line -->
+          <rect x="40" y="250" width="640" height="14" rx="7" fill="#c79b6d"/>
+          <rect x="40" y="250" width="640" height="5" rx="2" fill="#a87a48"/>
+
+          <!-- PLATE box -->
+          <rect x="60" y="92" width="280" height="150" rx="14" fill="#fffdf8" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="200" y="122" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="16" font-weight="600" fill="#2a9d8f">PLATE BOX (eat now)</text>
+          <text x="200" y="140" text-anchor="middle" font-family="Nunito,sans-serif" font-size="12" fill="#6b5b52">RelSubset · style A</text>
+          <!-- plate icon -->
+          <ellipse cx="200" cy="188" rx="52" ry="16" fill="#efe6d6"/>
+          <ellipse cx="200" cy="184" rx="40" ry="11" fill="#fff"/>
+          <path d="M170 188 q30 -16 60 0" fill="none" stroke="#e0b96f" stroke-width="4" opacity="0.7"/>
+          <text x="200" y="230" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#3b2f2a">🥇 best = grandma’s · 💰 $3</text>
+
+          <!-- LUNCHBOX box -->
+          <rect x="380" y="92" width="280" height="150" rx="14" fill="#fffdf8" stroke="#d9503f" stroke-width="3"/>
+          <text x="520" y="122" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="16" font-weight="600" fill="#d9503f">LUNCHBOX BOX (for school)</text>
+          <text x="520" y="140" text-anchor="middle" font-family="Nunito,sans-serif" font-size="12" fill="#6b5b52">RelSubset · style B</text>
+          <!-- lunchbox icon -->
+          <rect x="480" y="166" width="80" height="40" rx="8" fill="#2a9d8f"/>
+          <rect x="480" y="166" width="80" height="13" rx="6" fill="#20847a"/>
+          <rect x="508" y="158" width="24" height="11" rx="5" fill="#1c6f66"/>
+          <text x="520" y="230" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#3b2f2a">🥇 best = quick way · 💰 $5</text>
+        </svg>
+        <figcaption>One RelSet (same dinner) split into RelSubsets (plate vs lunchbox). Each box remembers its own cheapest meal.</figcaption>
+      </figure>
+
+      <div class="callout olive">
+        The key rule you already know: a <strong>RelSet</strong> = same dinner. A <strong>RelSubset</strong> = same dinner <em>and</em> same way of serving it. When we need dinner “in a lunchbox,” we look <strong>only inside the lunchbox box</strong> and take its cheapest meal.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2b. RELSET vs RELSUBSET ============ -->
+  <section>
+    <div class="section-head"><span class="num p">VS</span><h2>RelSet vs RelSubset — head to head</h2></div>
+    <p class="lead">The two words that sound the same but do different jobs. One is the <strong>whole shelf</strong>; the other is a <strong>smaller box on that shelf</strong>.</p>
+    <div class="panel">
+
+      <figure>
+        <svg viewBox="0 0 720 370" role="img" aria-label="Side by side: RelSet is the whole shelf of every way to make the same dinner (plate and lunchbox mixed); RelSubset is only the plate-styled ones inside one box, keeping best and bestCost">
+          <!-- LEFT: RelSet -->
+          <rect x="16" y="16" width="326" height="338" rx="18" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="179" y="54" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="26" font-weight="700" fill="#1c6f66">RelSet</text>
+          <text x="179" y="80" text-anchor="middle" font-family="Nunito,sans-serif" font-size="14" font-weight="700" fill="#2a9d8f">= same ANSWER (that’s it)</text>
+
+          <!-- mixed meal tiles: plate AND lunchbox -->
+          <g font-family="Nunito,sans-serif" font-size="13">
+            <rect x="39" y="100" width="280" height="46" rx="10" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="58" y="122" fill="#3b2f2a">🍝 grandma’s way</text>
+            <rect x="252" y="110" width="56" height="24" rx="12" fill="#d6efe9"/>
+            <text x="280" y="127" text-anchor="middle" font-weight="700" font-size="11" fill="#1c6f66">plate</text>
+
+            <rect x="39" y="154" width="280" height="46" rx="10" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="58" y="176" fill="#3b2f2a">⚡ quick way</text>
+            <rect x="252" y="164" width="56" height="24" rx="12" fill="#d6efe9"/>
+            <text x="280" y="181" text-anchor="middle" font-weight="700" font-size="11" fill="#1c6f66">plate</text>
+
+            <rect x="39" y="208" width="280" height="46" rx="10" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+            <text x="58" y="230" fill="#3b2f2a">❄️ cold version</text>
+            <rect x="240" y="218" width="68" height="24" rx="12" fill="#fbe1dc"/>
+            <text x="274" y="235" text-anchor="middle" font-weight="700" font-size="11" fill="#9a2f22">lunchbox</text>
+          </g>
+          <text x="179" y="292" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#1c6f66">All styles mixed together —</text>
+          <text x="179" y="312" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" font-weight="700" fill="#1c6f66">many plans → ONE answer</text>
+          <text x="179" y="338" text-anchor="middle" font-family="Nunito,sans-serif" font-size="12" fill="#2a9d8f">“They all make the same dinner.”</text>
+
+          <!-- VS -->
+          <circle cx="360" cy="185" r="30" fill="#8a5a44"/>
+          <text x="360" y="194" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="20" font-weight="700" fill="#fff">VS</text>
+
+          <!-- RIGHT: RelSubset -->
+          <rect x="378" y="16" width="326" height="338" rx="18" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="541" y="54" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="26" font-weight="700" fill="#9a2f22">RelSubset</text>
+          <text x="541" y="80" text-anchor="middle" font-family="Nunito,sans-serif" font-size="14" font-weight="700" fill="#d9503f">= same ANSWER + same STYLE</text>
+
+          <!-- one box: only plate ones -->
+          <rect x="401" y="100" width="280" height="150" rx="12" fill="#fffdf8" stroke="#d9503f" stroke-width="2" stroke-dasharray="7 5"/>
+          <text x="541" y="126" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="14" font-weight="600" fill="#9a2f22">PLATE box (style: eat-now)</text>
+          <g font-family="Nunito,sans-serif" font-size="12" fill="#3b2f2a">
+            <text x="420" y="156">• grandma’s way  (plate)</text>
+            <text x="420" y="182">• quick way  (plate)</text>
+          </g>
+          <text x="541" y="222" text-anchor="middle" font-family="Nunito,sans-serif" font-size="12" fill="#8a3a30">❄️ cold version is NOT here</text>
+          <text x="541" y="238" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#b06a60">(it’s in the lunchbox box)</text>
+
+          <text x="541" y="292" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#9a2f22">Only one style per box, so it can</text>
+          <text x="541" y="312" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" font-weight="700" fill="#9a2f22">keep its own 🥇 best · 💰 bestCost</text>
+          <text x="541" y="338" text-anchor="middle" font-family="Nunito,sans-serif" font-size="12" fill="#d9503f">“Only the ones served the same way.”</text>
+        </svg>
+        <figcaption>RelSet = the whole shelf (every style mixed). RelSubset = one filtered box (one style), holding its own cheapest meal.</figcaption>
+      </figure>
+
+      <h3 style="margin-top:26px">One RelSet, many RelSubsets (zoom in)</h3>
+      <figure>
+        <svg viewBox="0 0 720 300" role="img" aria-label="A big RelSet box labeled same dinner containing three RelSubset boxes: plate, lunchbox, and sorted; each keeps its own best and best cost">
+          <rect x="20" y="20" width="680" height="262" rx="20" fill="#fbf3e6" stroke="#8a5a44" stroke-width="3"/>
+          <text x="360" y="50" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="18" font-weight="700" fill="#8a5a44">ONE RelSet  ·  “the same dinner”</text>
+
+          <!-- subnet 1: plate -->
+          <rect x="50" y="74" width="190" height="150" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="145" y="102" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="15" font-weight="600" fill="#1c6f66">PLATE 🍽️</text>
+          <text x="145" y="122" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#2a9d8f">RelSubset</text>
+          <rect x="74" y="138" width="142" height="24" rx="8" fill="#fffdf8"/>
+          <text x="145" y="155" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#3b2f2a">best = 🥇  ·  💰 $3</text>
+          <text x="145" y="196" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#1c6f66">cheapest in this box</text>
+
+          <!-- subset 2: lunchbox -->
+          <rect x="265" y="74" width="190" height="150" rx="14" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="360" y="102" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="15" font-weight="600" fill="#9a2f22">LUNCHBOX 🍱</text>
+          <text x="360" y="122" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#d9503f">RelSubset</text>
+          <rect x="289" y="138" width="142" height="24" rx="8" fill="#fffdf8"/>
+          <text x="360" y="155" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#3b2f2a">best = 🥇  ·  💰 $5</text>
+          <text x="360" y="196" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#9a2f22">cheapest in this box</text>
+
+          <!-- subset 3: sorted -->
+          <rect x="480" y="74" width="190" height="150" rx="14" fill="#efe2f2" stroke="#7b4b8a" stroke-width="3"/>
+          <text x="575" y="102" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="15" font-weight="600" fill="#5e3569">SORTED 🔤</text>
+          <text x="575" y="122" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#7b4b8a">RelSubset</text>
+          <rect x="504" y="138" width="142" height="24" rx="8" fill="#fffdf8"/>
+          <text x="575" y="155" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#3b2f2a">best = 🥇  ·  💰 $4</text>
+          <text x="575" y="196" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" fill="#5e3569">cheapest in this box</text>
+
+          <text x="360" y="256" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#6b5b52">Same dinner, split by style → one RelSubset per style, each with its own price.</text>
+        </svg>
+        <figcaption>Every RelSet is carved into RelSubsets by physical style. The optimizer compares like-for-like inside one box.</figcaption>
+      </figure>
+
+      <h3 style="margin-top:26px">Side-by-side cheat table</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Aspect</th><th>RelSet</th><th>RelSubset</th></tr></thead>
+          <tbody>
+            <tr><td>Kid picture</td><td>the <strong>whole shelf</strong> “same dinner”</td><td>one <strong>box</strong> on it: plate box / lunchbox box</td></tr>
+            <tr><td>Meaning</td><td>all plans giving the <strong>same answer</strong></td><td>plans with the <strong>same answer + same style</strong></td></tr>
+            <tr><td>Split by</td><td>nothing — it’s the whole equivalence class</td><td><strong>physical traits</strong> (convention, sort order, distribution)</td></tr>
+            <tr><td>How many per query</td><td>one per distinct result</td><td>one <em>or more</em> inside each RelSet</td></tr>
+            <tr><td>Remembers</td><td>the list of plans + its subsets</td><td>its own <code>best</code> + <code>bestCost</code></td></tr>
+            <tr><td>In code</td><td><code>RelSet.java</code></td><td><code>RelSubset.java</code> (extends <code>AbstractRelNode</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        One-line memory hook: <strong>RelSet = “same dinner.” RelSubset = “same dinner, same container.”</strong> You search the whole RelSet, but you <em>pick a winner inside one RelSubset</em>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. TRAITS ============ -->
+  <section>
+    <div class="section-head"><span class="num p">3</span><h2>Why “plate vs lunchbox” matters (traits)</h2></div>
+    <div class="panel">
+      <p>A meal can be a <strong>rough plan</strong> (a shopping list — not food yet), <strong>actually cooked on a plate</strong> (ready to eat), or <strong>packed in a lunchbox</strong> (ready for school). To send food to school it <strong>must be in a lunchbox</strong>. So we grab the box that matches the container we need — then the cheapest meal inside <em>that</em> box.</p>
+
+      <figure>
+        <svg viewBox="0 0 720 220" role="img" aria-label="Three ways to serve the same meal: a shopping list plan, a plate ready to eat, and a lunchbox ready for school">
+          <!-- plan -->
+          <g transform="translate(60,40)">
+            <rect x="0" y="0" width="150" height="120" rx="12" fill="#fffdf8" stroke="#e6a817" stroke-width="3"/>
+            <text x="75" y="26" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="14" font-weight="600" fill="#b98810">ROUGH PLAN</text>
+            <line x1="22" y1="52" x2="128" y2="52" stroke="#d9c9b2" stroke-width="4" stroke-linecap="round"/>
+            <line x1="22" y1="72" x2="128" y2="72" stroke="#d9c9b2" stroke-width="4" stroke-linecap="round"/>
+            <line x1="22" y1="92" x2="100" y2="92" stroke="#d9c9b2" stroke-width="4" stroke-linecap="round"/>
+            <text x="75" y="112" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">not cooked yet</text>
+          </g>
+          <!-- arrow -->
+          <g stroke="#8a5a44" stroke-width="3" fill="none">
+            <line x1="228" y1="100" x2="278" y2="100"/><path d="M270 92 l10 8 -10 8"/>
+          </g>
+          <!-- plate -->
+          <g transform="translate(292,44)">
+            <rect x="0" y="0" width="150" height="120" rx="12" fill="#fffdf8" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="75" y="26" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="14" font-weight="600" fill="#2a9d8f">COOKED</text>
+            <ellipse cx="75" cy="74" rx="46" ry="14" fill="#efe6d6"/>
+            <ellipse cx="75" cy="70" rx="35" ry="10" fill="#fff"/>
+            <path d="M48 74 q27 -14 54 0" fill="none" stroke="#e0b96f" stroke-width="4" opacity="0.7"/>
+            <text x="75" y="110" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">ready to eat</text>
+          </g>
+          <!-- arrow -->
+          <g stroke="#8a5a44" stroke-width="3" fill="none">
+            <line x1="460" y1="100" x2="510" y2="100"/><path d="M502 92 l10 8 -10 8"/>
+          </g>
+          <!-- lunchbox -->
+          <g transform="translate(524,44)">
+            <rect x="0" y="0" width="150" height="120" rx="12" fill="#fffdf8" stroke="#d9503f" stroke-width="3"/>
+            <text x="75" y="26" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="14" font-weight="600" fill="#d9503f">LUNCHBOX</text>
+            <rect x="40" y="52" width="70" height="38" rx="7" fill="#2a9d8f"/>
+            <rect x="40" y="52" width="70" height="12" rx="6" fill="#20847a"/>
+            <rect x="63" y="45" width="24" height="10" rx="4" fill="#1c6f66"/>
+            <text x="75" y="110" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">ready for school</text>
+          </g>
+        </svg>
+        <figcaption>Same meal, three styles. Traits (“conventions”) decide which container the plan is in.</figcaption>
+      </figure>
+
+      <div class="callout">
+        Recipe cards change <em>what</em> you cook. Containers change <em>how</em> you serve it. The optimizer only ever picks the <strong>cheapest meal in the correctly-packed box</strong>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. RECIPE BOOK ============ -->
+  <section>
+    <div class="section-head"><span class="num m">4</span><h2>Recipe book = suggestion cards</h2></div>
+    <div class="panel">
+      <p>The recipe book is a stack of note cards. Each card says: <em>“If you’re making this, you may also make it this other way.”</em> When a card matches what’s on the counter, you try it and the new meal goes on the shelf. Every new meal <strong>flips open more cards</strong> — that’s how the kitchen keeps finding ideas.</p>
+
+      <figure>
+        <svg viewBox="0 0 720 260" role="img" aria-label="A recipe book with note cards. Two kinds of cards: a cooking idea that stays on the same shelf, and a packing idea (lunchbox) that moves the meal to a different box">
+          <!-- book -->
+          <g transform="translate(40,40)">
+            <rect x="0" y="0" width="200" height="150" rx="10" fill="#7b4b8a"/>
+            <rect x="0" y="0" width="200" height="150" rx="10" fill="none" stroke="#5e3569" stroke-width="4"/>
+            <line x1="100" y1="8" x2="100" y2="142" stroke="#5e3569" stroke-width="4"/>
+            <line x1="24" y1="40" x2="80" y2="40" stroke="#f3e6f6" stroke-width="5" stroke-linecap="round"/>
+            <line x1="24" y1="64" x2="80" y2="64" stroke="#f3e6f6" stroke-width="5" stroke-linecap="round"/>
+            <line x1="24" y1="88" x2="64" y2="88" stroke="#f3e6f6" stroke-width="5" stroke-linecap="round"/>
+            <line x1="120" y1="40" x2="176" y2="40" stroke="#f3e6f6" stroke-width="5" stroke-linecap="round"/>
+            <line x1="120" y1="64" x2="176" y2="64" stroke="#f3e6f6" stroke-width="5" stroke-linecap="round"/>
+            <line x1="120" y1="88" x2="156" y2="88" stroke="#f3e6f6" stroke-width="5" stroke-linecap="round"/>
+            <text x="100" y="128" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="600" fill="#f3e6f6">RECIPE BOOK</text>
+          </g>
+          <!-- arrow -->
+          <g stroke="#8a5a44" stroke-width="3" fill="none"><line x1="250" y1="115" x2="300" y2="115"/><path d="M292 107 l10 8 -10 8"/></g>
+          <!-- two card types -->
+          <g transform="translate(316,36)">
+            <rect x="0" y="0" width="360" height="88" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+            <text x="20" y="34" font-family="Fredoka" font-size="16" font-weight="600" fill="#4d6220">🍳 Cooking idea  →  same shelf</text>
+            <text x="20" y="60" font-family="Nunito" font-size="13" fill="#5b6b3a">another way to cook the SAME dinner (RelSet)</text>
+            <text x="300" y="34" font-family="Nunito" font-weight="700" font-size="12" fill="#4d6220">TransformationRule</text>
+          </g>
+          <g transform="translate(316,136)">
+            <rect x="0" y="0" width="360" height="88" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+            <text x="20" y="34" font-family="Fredoka" font-size="16" font-weight="600" fill="#9a2f22">🍱 Packing idea  →  new box</text>
+            <text x="20" y="60" font-family="Nunito" font-size="13" fill="#8a3a30">same meal, different container (RelSubset)</text>
+            <text x="296" y="34" font-family="Nunito" font-weight="700" font-size="12" fill="#9a2f22">ConverterRule</text>
+          </g>
+        </svg>
+        <figcaption>Every card is one idea to try. Cooking ideas stay on the shelf; packing ideas cross into a new box.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 5. LUNCHBOX CONVERTER ============ -->
+  <section>
+    <div class="section-head"><span class="num t">5</span><h2>The lunchbox = changeroom</h2></div>
+    <div class="panel">
+      <p>The fastest meal might be <strong>hot on a plate</strong>, but the order says <strong>“pack it for school lunch.”</strong> The lunchbox takes that <em>same meal</em> and puts it in the right container. It doesn’t change the dinner — it changes its <strong>form</strong>. That’s how the lunchbox box on the shelf gets filled: the container crosses the style line without changing the meal.</p>
+
+      <figure>
+        <svg viewBox="0 0 720 200" role="img" aria-label="The same spaghetti dinner on a plate being packed into a lunchbox by an arrow labelled converter">
+          <!-- plate -->
+          <g transform="translate(90,40)">
+            <ellipse cx="80" cy="70" rx="70" ry="20" fill="#efe6d6"/>
+            <ellipse cx="80" cy="64" rx="54" ry="14" fill="#fff"/>
+            <path d="M40 70 q40 -18 80 0" fill="none" stroke="#e0b96f" stroke-width="5" opacity="0.7"/>
+            <text x="80" y="120" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="13" fill="#6b5b52">same dinner, on a plate</text>
+          </g>
+          <!-- arrow with label -->
+          <g>
+            <line x1="300" y1="105" x2="410" y2="105" stroke="#8a5a44" stroke-width="4"/>
+            <path d="M400 93 l14 12 -14 12" fill="#8a5a44"/>
+            <text x="355" y="88" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="14" fill="#8a5a44">CONVERTER</text>
+            <text x="355" y="130" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">lunchbox / tupperware</text>
+          </g>
+          <!-- lunchbox -->
+          <g transform="translate(450,40)">
+            <rect x="30" y="42" width="120" height="60" rx="10" fill="#2a9d8f"/>
+            <rect x="30" y="42" width="120" height="18" rx="9" fill="#20847a"/>
+            <rect x="74" y="30" width="32" height="14" rx="6" fill="#1c6f66"/>
+            <path d="M50 78 q50 -18 80 0" fill="none" stroke="#bfefe7" stroke-width="5" opacity="0.7"/>
+            <text x="90" y="120" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="13" fill="#1c6f66">same dinner, in a lunchbox</text>
+          </g>
+        </svg>
+        <figcaption>A converter keeps the answer identical but changes the physical style so it fits where it must go.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 6. DRIVER ============ -->
+  <section>
+    <div class="section-head"><span class="num b">6</span><h2>Mom/Dad with the to-do list = the driver</h2></div>
+    <div class="panel">
+      <p>Whoever’s cooking holds a <strong>to-do list</strong> and walks down it. They don’t cook everything by hand — they just say <em>what to do next, and when to stop.</em></p>
+
+      <figure>
+        <svg viewBox="0 0 720 260" role="img" aria-label="A cook holding a clipboard to-do list, with tasks: start the shelf, look at a recipe, flip cards, price the ingredients, repack, mark done">
+          <!-- cook -->
+          <g transform="translate(40,50)">
+            <circle cx="80" cy="40" r="30" fill="#f0c9a8"/>
+            <path d="M50 40 a30 30 0 0 1 60 0 q-30 -14 -60 0" fill="#5f4b3a"/>
+            <rect x="46" y="74" width="68" height="80" rx="16" fill="#d9503f"/>
+            <rect x="30" y="80" width="16" height="50" rx="8" fill="#f0c9a8"/>
+            <rect x="114" y="80" width="16" height="50" rx="8" fill="#f0c9a8"/>
+            <!-- clipboard in hand -->
+            <rect x="120" y="78" width="52" height="66" rx="5" fill="#fff8e6" stroke="#b0824f" stroke-width="3"/>
+            <rect x="136" y="72" width="20" height="10" rx="3" fill="#b0824f"/>
+            <line x1="130" y1="96" x2="162" y2="96" stroke="#8a5a44" stroke-width="3"/>
+            <line x1="130" y1="110" x2="162" y2="110" stroke="#8a5a44" stroke-width="3"/>
+            <line x1="130" y1="124" x2="150" y2="124" stroke="#8a5a44" stroke-width="3"/>
+          </g>
+          <!-- to-do list -->
+          <g transform="translate(300,36)">
+            <rect x="0" y="0" width="380" height="196" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+            <text x="20" y="34" font-family="Fredoka" font-weight="700" font-size="17" fill="#3b2f2a">TODAY’S TO-DO LIST</text>
+            <g font-family="Nunito" font-size="14" fill="#3b2f2a">
+              <text x="30" y="66">① Start on the “dinner” shelf</text>
+              <text x="30" y="92">② Look at one recipe; check its parts</text>
+              <text x="30" y="118">③ Flip matching recipe cards</text>
+              <text x="30" y="144">④ Weigh + time; STOP if it can’t win</text>
+              <text x="30" y="170">⑤ Re-pack into the right box · mark done</text>
+            </g>
+          </g>
+        </svg>
+        <figcaption>The driver (cook) only decides order and stopping. The scale and sticky notes decide the winner — a clean split of jobs.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        The older, simpler cook is the <strong>IterativeRuleDriver</strong>: just “flip cards until the to-do list is empty,” with no smart stopping. Great for learning, weaker when the kitchen is huge.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. SCALE + TIMER ============ -->
+  <section>
+    <div class="section-head"><span class="num o">7</span><h2>The scale + the timer = the price tag</h2></div>
+    <div class="panel">
+      <p>Every meal’s price isn’t made up — it’s <strong>measured</strong>. Who gives the numbers? Little measuring tools that each answer one question:</p>
+
+      <figure>
+        <svg viewBox="0 0 720 210" role="img" aria-label="A kitchen scale weighing ingredients and a timer, producing a price tag that reads rows, cpu, io">
+          <!-- scale -->
+          <g transform="translate(70,40)">
+            <rect x="0" y="90" width="150" height="34" rx="10" fill="#b0824f"/>
+            <rect x="14" y="66" width="122" height="30" rx="8" fill="#efd9b5"/>
+            <path d="M75 66 L40 66 A35 35 0 0 1 110 66 Z" fill="#d9c199"/>
+            <rect x="52" y="40" width="46" height="20" rx="6" fill="#e2604f"/>
+            <text x="75" y="56" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="12" fill="#fff">cheese</text>
+            <circle cx="75" cy="78" r="5" fill="#8a5a44"/>
+            <text x="75" y="150" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">how much → money</text>
+          </g>
+          <!-- timer -->
+          <g transform="translate(300,44)">
+            <circle cx="60" cy="60" r="52" fill="#e6a817"/>
+            <circle cx="60" cy="60" r="42" fill="#fff8e6"/>
+            <rect x="48" y="0" width="24" height="14" rx="5" fill="#b98810"/>
+            <line x1="60" y1="60" x2="60" y2="30" stroke="#3b2f2a" stroke-width="4" stroke-linecap="round"/>
+            <line x1="60" y1="60" x2="82" y2="70" stroke="#3b2f2a" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="60" cy="60" r="4" fill="#3b2f2a"/>
+            <text x="60" y="150" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">how long → time</text>
+          </g>
+          <!-- arrow to price -->
+          <g stroke="#8a5a44" stroke-width="3" fill="none"><line x1="440" y1="90" x2="500" y2="90"/><path d="M492 82 l10 8 -10 8"/></g>
+          <!-- price tag -->
+          <g transform="translate(516,44)">
+            <path d="M0 40 L90 10 Q104 6 110 18 L150 96 Q154 108 142 112 L40 142 Q28 146 22 134 Z" fill="#d9503f"/>
+            <circle cx="46" cy="52" r="9" fill="#fff"/>
+            <text x="96" y="70" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="18" fill="#fff">PRICE</text>
+            <text x="92" y="96" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="15" fill="#ffe6e0">rows · cpu · io</text>
+            <text x="92" y="118" text-anchor="middle" font-family="Nunito" font-size="12" fill="#ffd0c6">RelOptCost</text>
+          </g>
+        </svg>
+        <figcaption>Weigh + time = the price tag. Default scale: VolcanoCost records rows, cpu, io but judges by rows.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Measuring question</th><th>Kid version</th><th>Real name</th></tr></thead>
+          <tbody>
+            <tr><td>How much food will this make?</td><td>How many plates of dinner?</td><td><code>RelMdRowCount</code></td></tr>
+            <tr><td>How much survives the strainer?</td><td>How much passes the sieve?</td><td><code>RelMdSelectivity</code></td></tr>
+            <tr><td>How many separate bowls?</td><td>How many buckets?</td><td><code>RelMdDistinctRowCount</code></td></tr>
+            <tr><td>Lightest this could ever be?</td><td>What’s the lightest possible?</td><td><code>RelMdLowerBoundCost</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:16px">Default scale: <strong>VolcanoCost</strong> writes down weight + time + trips but <strong>judges by weight only</strong>. Want to count oven time or shopping trips too? Swap in your own scale (<code>RelOptCostFactory</code>). <em>That’s the lesson you’ll reuse in Phoenix: never hard-code cost — measure it.</em></p>
+    </div>
+  </section>
+
+  <!-- ============ 8. PRUNE + PROPAGATE ============ -->
+  <section>
+    <div class="section-head"><span class="num t">8</span><h2>“Don’t bother” &amp; “tell everyone”</h2></div>
+    <div class="panel">
+      <h3>Don’t bother if it can’t win (pruning)</h3>
+      <p>Two numbers per box: the <strong>best meal we already have</strong> (the ceiling) and the <strong>lightest this half-made meal could possibly be</strong> (the floor). If the floor is already heavier than the best meal on the table, <strong>stop cooking it</strong> — even perfect, it couldn’t win. It’s the same trick chess computers use to skip hopeless moves.</p>
+
+      <figure>
+        <svg viewBox="0 0 720 170" role="img" aria-label="A balance comparing the floor cost of a candidate against the best cost already found; if floor is greater, the branch is pruned">
+          <g transform="translate(40,30)">
+            <!-- beam -->
+            <line x1="40" y1="50" x2="360" y2="40" stroke="#8a5a44" stroke-width="6" stroke-linecap="round"/>
+            <path d="M200 46 L200 96" stroke="#8a5a44" stroke-width="6"/>
+            <path d="M170 96 L230 96 L200 120 Z" fill="#c79b6d"/>
+            <!-- left pan (floor) -->
+            <line x1="60" y1="52" x2="60" y2="74" stroke="#8a5a44" stroke-width="3"/>
+            <path d="M26 74 L94 74 L82 100 L38 100 Z" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+            <text x="60" y="94" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="12" fill="#9a2f22">FLOOR</text>
+            <!-- right pan (best) -->
+            <line x1="340" y1="42" x2="340" y2="64" stroke="#8a5a44" stroke-width="3"/>
+            <path d="M306 64 L374 64 L362 90 L318 90 Z" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+            <text x="340" y="84" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="12" fill="#4d6220">BEST</text>
+            <text x="200" y="60" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="16" fill="#3b2f2a">floor ≥ best ?</text>
+          </g>
+          <g transform="translate(440,40)">
+            <rect x="0" y="0" width="240" height="100" rx="14" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+            <text x="120" y="40" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="18" fill="#9a2f22">✋ STOP COOKING</text>
+            <text x="120" y="70" text-anchor="middle" font-family="Nunito" font-size="13" fill="#8a3a30">close this branch — it can’t win</text>
+          </g>
+        </svg>
+        <figcaption>Branch-and-bound: the floor compares against the best-so-far ceiling.</figcaption>
+      </figure>
+
+      <h3 style="margin-top:24px">Tell everyone using it (cost propagation)</h3>
+      <p>Suppose we discover a <strong>faster way</strong> to make the pasta. Then everything that uses pasta (the sauce, the plated dinner) might also get faster. So we walk back up and re-price every parent — and keep going until nobody’s price changes. That keeps every price tag <strong>honest</strong>, so the “don’t bother” rule never trusts a stale number.</p>
+
+      <figure>
+        <svg viewBox="0 0 720 150" role="img" aria-label="A cheaper pasta makes the sauce cheaper and then the plated dinner cheaper, with arrows walking upward">
+          <g font-family="Fredoka" font-weight="600" font-size="14">
+            <rect x="270" y="98" width="180" height="40" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+            <text x="360" y="124" text-anchor="middle" fill="#4d6220">PASTA got cheaper 💸</text>
+            <rect x="270" y="52" width="180" height="36" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="3"/>
+            <text x="360" y="75" text-anchor="middle" fill="#8a5a44">SAUCE (uses pasta)</text>
+            <rect x="270" y="8" width="180" height="36" rx="10" fill="#fffdf8" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="360" y="31" text-anchor="middle" fill="#1c6f66">PLATED DINNER (uses sauce)</text>
+            <line x1="360" y1="98" x2="360" y2="88" stroke="#8a5a44" stroke-width="3"/>
+            <path d="M354 92 l6 -10 6 10" fill="#8a5a44"/>
+            <line x1="360" y1="52" x2="360" y2="44" stroke="#8a5a44" stroke-width="3"/>
+            <path d="M354 48 l6 -10 6 10" fill="#8a5a44"/>
+          </g>
+          <text x="560" y="60" font-family="Nunito" font-weight="700" font-size="14" fill="#d9503f">↻ repeat until</text>
+          <text x="560" y="80" font-family="Nunito" font-weight="700" font-size="14" fill="#d9503f">   nobody changes</text>
+        </svg>
+        <figcaption>A cheaper child re-prices its parents, cascading up to a fixpoint.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 9. THE BIG PICTURE ============ -->
+  <section>
+    <div class="section-head"><span class="num p">9</span><h2>⭐ The picture — draw this from memory</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 720 640" role="img" aria-label="The full optimizer as one kitchen: order comes in, shelf with plate and lunchbox boxes, recipe book and lunchbox converter, cook with to-do list, scale and timer produce price tags, prune and propagate rules, cheapest dinner goes out">
+          <defs>
+            <marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">
+              <path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/>
+            </marker>
+          </defs>
+          <!-- order -->
+          <rect x="200" y="10" width="320" height="44" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="360" y="38" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="16" fill="#9a2f22">“Dinner on the table tonight!”</text>
+          <line x1="360" y1="54" x2="360" y2="78" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr)"/>
+
+          <!-- counter -->
+          <rect x="40" y="80" width="640" height="120" rx="16" fill="#fffdf8" stroke="#c79b6d" stroke-width="3"/>
+          <text x="60" y="106" font-family="Fredoka" font-weight="700" font-size="15" fill="#8a5a44">THE KITCHEN COUNTER  ·  VolcanoPlanner</text>
+          <text x="60" y="126" font-family="Nunito" font-size="12" fill="#6b5b52">Shelf “spaghetti bolognese” = RelSet (same dinner)</text>
+          <!-- plate box -->
+          <rect x="70" y="138" width="280" height="48" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="86" y="160" font-family="Nunito" font-weight="700" font-size="12" fill="#1c6f66">PLATE box (RelSubset)</text>
+          <text x="86" y="178" font-family="Nunito" font-size="12" fill="#3b2f2a">best = 🥇 · bestCost = 💰</text>
+          <!-- lunchbox box -->
+          <rect x="370" y="138" width="280" height="48" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="386" y="160" font-family="Nunito" font-weight="700" font-size="12" fill="#9a2f22">LUNCHBOX box (RelSubset)</text>
+          <text x="386" y="178" font-family="Nunito" font-size="12" fill="#3b2f2a">best = 🥇 · bestCost = 💰</text>
+
+          <!-- bidirectional arrow to rules -->
+          <line x1="200" y1="200" x2="200" y2="250" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr)"/>
+          <line x1="250" y1="250" x2="250" y2="200" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr)"/>
+          <!-- rules + converter -->
+          <rect x="40" y="252" width="300" height="96" rx="14" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+          <text x="60" y="278" font-family="Fredoka" font-weight="700" font-size="15" fill="#4d6220">📖 RECIPE BOOK</text>
+          <text x="60" y="300" font-family="Nunito" font-size="12" fill="#5b6b3a">rules: other ways to cook it</text>
+          <rect x="60" y="310" width="260" height="28" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="74" y="329" font-family="Nunito" font-weight="700" font-size="12" fill="#9a2f22">🍱 LUNCHBOX (converter)</text>
+
+          <!-- arrow to driver -->
+          <line x1="340" y1="300" x2="420" y2="300" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr)"/>
+          <!-- driver -->
+          <rect x="422" y="252" width="258" height="96" rx="14" fill="#fbefc9" stroke="#e6a817" stroke-width="3"/>
+          <text x="442" y="278" font-family="Fredoka" font-weight="700" font-size="15" fill="#b98810">📋 COOK’S TO-DO LIST</text>
+          <text x="442" y="300" font-family="Nunito" font-size="12" fill="#8a6a1a">driver: what to do next &amp; when to stop</text>
+          <text x="442" y="326" font-family="Nunito" font-size="12" fill="#8a6a1a">“weigh + time it!”</text>
+
+          <!-- arrow to scale -->
+          <line x1="551" y1="348" x2="551" y2="388" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr)"/>
+          <!-- scale panel -->
+          <rect x="40" y="390" width="640" height="96" rx="14" fill="#fffdf8" stroke="#b0824f" stroke-width="3"/>
+          <text x="60" y="416" font-family="Fredoka" font-weight="700" font-size="15" fill="#8a5a44">⚖️ SCALE + TIMER</text>
+          <text x="60" y="440" font-family="Nunito" font-size="12" fill="#3b2f2a">RelMdRowCount · RelMdSelectivity · RelMdDistinctRowCount · RelMdLowerBoundCost</text>
+          <rect x="60" y="450" width="600" height="26" rx="8" fill="#fbe1dc"/>
+          <text x="360" y="468" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="12" fill="#9a2f22">PRICE TAG = rows + cpu + io  (VolcanoCost)</text>
+
+          <!-- prune & propagate notes -->
+          <rect x="40" y="506" width="308" height="64" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="60" y="530" font-family="Fredoka" font-weight="600" font-size="13" fill="#9a2f22">✋ STOP-RULE (prune)</text>
+          <text x="60" y="552" font-family="Nunito" font-size="12" fill="#8a3a30">floor(part) ≥ best-on-table → drop it</text>
+          <rect x="372" y="506" width="308" height="64" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="392" y="530" font-family="Fredoka" font-weight="600" font-size="13" fill="#4d6220">↻ TELL-EVERYONE (propagate)</text>
+          <text x="392" y="552" font-family="Nunito" font-size="12" fill="#5b6b3a">child cheaper → re-price its parents → repeat</text>
+
+          <!-- arrow to result -->
+          <line x1="360" y1="570" x2="360" y2="592" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr)"/>
+          <rect x="200" y="594" width="320" height="42" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="360" y="620" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="15" fill="#1c6f66">🥇 Slide the cheapest meal out the counter</text>
+        </svg>
+        <figcaption>The whole optimizer as one kitchen. Every real system class maps to a piece you can point at.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 10. WALKTHROUGH ============ -->
+  <section>
+    <div class="section-head"><span class="num b">10</span><h2>Walk the picture like a bedtime story</h2></div>
+    <div class="panel">
+      <ol class="steps">
+        <li>The family orders <strong>“dinner”</strong> at the <strong>counter</strong>. It’s written on a shelf in a plate box as a rough shopping list.</li>
+        <li><strong>Mom/Dad with the to-do list</strong> starts: <em>“Work on the dinner shelf.”</em></li>
+        <li>They look at each recipe and <strong>flip matching recipe cards</strong> — <em>“cook it this other way too”</em> — and each new meal lands on the shelf and flips more cards.</li>
+        <li>When the order needs a lunchbox version, the <strong>lunchbox</strong> packs the same meal into the lunchbox box.</li>
+        <li>Every meal gets a <strong>price tag</strong> from the scale + timer (how many plates? how much passes the sieve? what’s the lightest possible?).</li>
+        <li>If a half-made meal’s <strong>floor</strong> is already heavier than the best meal on the table, <strong>stop cooking it</strong>.</li>
+        <li>If some part gets <strong>cheaper</strong>, <strong>tell everyone who uses it</strong> to re-price.</li>
+        <li>When the to-do list is empty, start at the top and <strong>pick the cheapest meal in the needed box at every spot</strong> — that chain is the dinner you serve.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ 11. PHOENIX RECIPE ============ -->
+  <section>
+    <div class="section-head"><span class="num o">11</span><h2>How to build this kitchen in another house (e.g. Apache Phoenix)</h2></div>
+    <p class="lead">The machine is a portable recipe, not Calcite magic. Strip off the names and you get seven decisions you make in any project.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Decision</th><th>Calcite’s choice</th><th>Your kitchen in Phoenix</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>What’s a “meal”?</td><td><code>RelNode</code> trees + style tags</td><td>Your operator tree (scan, join, filter) + a “style” tag (sorted by HBase key? parallel?)</td></tr>
+          <tr><td>2</td><td>The shelf</td><td><code>RelSet</code> / <code>RelSubset</code></td><td>One shelf per “same result,” split into boxes by style; each box keeps <code>best</code> + <code>bestCost</code></td></tr>
+          <tr><td>3</td><td>Cooking ideas</td><td><code>RelOptRule</code></td><td>Cards that rewrite a part into an equal-result alternative</td></tr>
+          <tr><td>4</td><td>Packing ideas</td><td><code>ConverterRule</code></td><td>Cards that turn a rough plan into a real executable one (HBase scan, join, exchange)</td></tr>
+          <tr><td>5</td><td>The cook’s to-do list</td><td>Top-down driver (+ iterative fallback)</td><td>Branch-and-bound with ceiling/floor; or a simple worklist at first</td></tr>
+          <tr><td>6</td><td>Scale + timer</td><td><code>RelOptCost</code>(rows, cpu, io) from <code>RelMd*</code></td><td>A <code>Cost</code> (bytes + network + cpu) filled from statistics, never hard-coded</td></tr>
+          <tr><td>7</td><td>Stop-rule + tell-everyone</td><td>bounds + <code>propagateCostImprovements</code></td><td>“forget it if floor ≥ best”; “re-price parents when a child gets cheaper”</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="margin-top:22px">
+      <h3>The three secrets to carry to any project</h3>
+      <ol class="steps">
+        <li><strong>Separate <em>what</em> from <em>how</em></strong> — the RelSet / RelSubset split (same result vs same style). This one decision makes the whole thing tractable.</li>
+        <li><strong>Keep the cook dumb and the scale honest</strong> — the driver just explores; the measurements and sticky notes decide.</li>
+        <li><strong>Measure everything through a stats layer</strong> so each database plugs in real numbers, and <strong>prune with floors/ceilings</strong> (never gut feel), <strong>propagating</strong> so the numbers stay true.</li>
+      </ol>
+      <p style="margin-top:10px">In Phoenix you’d map: scan/join/filter operators → the “meals”; HBase-key-sorted vs not → the “plate vs lunchbox” style; Phoenix statistics → the scale and timer; a branch-and-bound cook → picks the cheapest executable HBase plan. <strong>Same kitchen, different groceries.</strong></p>
+    </div>
+  </section>
+
+  <!-- ============ 12. CHEAT SHEET ============ -->
+  <section>
+    <div class="section-head"><span class="num t">12</span><h2>Your cheat-sheet to teach another ten-year-old</h2></div>
+    <div class="cheat">
+      <p>“Imagine tonight’s kitchen. Someone says <strong>‘make dinner.’</strong> There’s a <strong>shelf</strong> for that dinner with <strong>every way to cook it</strong> — some on a <strong>plate</strong> for now, some in a <strong>lunchbox</strong> for school. A <strong>recipe book</strong> keeps saying <em>‘you can also cook it this way,’</em> and the <strong>lunchbox</strong> packs meals to go. <strong>Mom or Dad with a to-do list</strong> keeps saying what to cook next and <strong>weighs and times</strong> each idea on the <strong>scale and timer</strong>. If a half-made dinner is <strong>already heavier than the best one on the table</strong>, they <strong>stop cooking it</strong>. Whenever something gets <strong>cheaper</strong>, they <strong>tell everyone using it</strong>. When the list is empty, they <strong>pick the cheapest meal at every step from the top</strong> — and serve that.”</p>
+    </div>
+  </section>
+
+  <footer>
+    The Dinner Optimizer · Apache Calcite cost-based optimizer taught through one family kitchen.<br>
+    Built as a standalone explanation — RelSet / RelSubset / RelOptRule / ConverterRule / RuleDriver / RelOptCost / RelMd* / VolcanoPlanner.
+  </footer>
+
+</div>
+</body>
+</html>
