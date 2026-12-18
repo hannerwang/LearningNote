@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two Cooks, One Loop — TopDownRuleDriver vs IterativeRuleDriver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:48px 18px 12px}
+  .hero svg{width:100%;max-width:800px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:660px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:680px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:52px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:22px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:18px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.86rem;line-height:1.55;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:560px;background:var(--card)}
+  th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  .pill{display:inline-block;background:var(--mustard-soft);color:var(--brown);border:1px solid #e8cf8a;border-radius:999px;
+    padding:2px 11px;font-size:.82rem;font-weight:700;font-family:"Fredoka"}
+  .pill.red{background:var(--tomato-soft);border-color:#e9b4a9;color:#9a2f22}
+  .pill.teal{background:var(--teal-soft);border-color:#9fd8cf;color:#1c6f66}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 800 280" role="img" aria-label="Two cooks side by side: the iterative cook works through a flat FIFO pile of recipe cards; the top-down cook holds a to-do stack and a budget that prunes hopeless branches">
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#fbeed7"/></linearGradient>
+      </defs>
+      <rect x="0" y="0" width="800" height="280" rx="20" fill="url(#bg)"/>
+
+      <!-- left: iterative cook -->
+      <g transform="translate(40,40)">
+        <rect x="0" y="0" width="330" height="200" rx="16" fill="#fffdf8" stroke="#2a9d8f" stroke-width="3"/>
+        <text x="165" y="34" text-anchor="middle" font-family="Fredoka" font-size="18" font-weight="700" fill="#1c6f66">Cook A · Iterative</text>
+        <!-- cook -->
+        <circle cx="70" cy="92" r="24" fill="#f0c9a8"/><path d="M46 92 a24 24 0 0 1 48 0 q-24 -12 -48 0" fill="#5f4b3a"/>
+        <rect x="44" y="118" width="52" height="58" rx="13" fill="#2a9d8f"/>
+        <!-- flat FIFO pile -->
+        <g>
+          <rect x="150" y="70" width="150" height="20" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="225" y="85" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">R-hash</text>
+          <rect x="150" y="94" width="150" height="20" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="225" y="109" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">R-nlj  ← will fire it too</text>
+          <rect x="150" y="118" width="150" height="20" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="225" y="133" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">R-merge</text>
+          <rect x="150" y="142" width="150" height="20" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="225" y="157" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">R-commute</text>
+        </g>
+        <text x="165" y="186" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">flat FIFO pile · fires every card</text>
+      </g>
+
+      <!-- VS -->
+      <circle cx="400" cy="140" r="28" fill="#8a5a44"/>
+      <text x="400" y="148" text-anchor="middle" font-family="Fredoka" font-size="18" font-weight="700" fill="#fff">VS</text>
+
+      <!-- right: top-down cook -->
+      <g transform="translate(430,40)">
+        <rect x="0" y="0" width="330" height="200" rx="16" fill="#fffdf8" stroke="#d9503f" stroke-width="3"/>
+        <text x="165" y="34" text-anchor="middle" font-family="Fredoka" font-size="18" font-weight="700" fill="#9a2f22">Cook B · TopDown</text>
+        <!-- cook -->
+        <circle cx="70" cy="92" r="24" fill="#f0c9a8"/><path d="M46 92 a24 24 0 0 1 48 0 q-24 -12 -48 0" fill="#5f4b3a"/>
+        <rect x="44" y="118" width="52" height="58" rx="13" fill="#d9503f"/>
+        <!-- stack + budget -->
+        <g>
+          <rect x="150" y="64" width="150" height="22" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="225" y="80" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">ceiling = 1200</text>
+          <rect x="150" y="94" width="150" height="22" rx="6" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="225" y="110" text-anchor="middle" font-family="Nunito" font-size="11" fill="#8a5a44">floor(NLJ) = 11100</text>
+          <rect x="150" y="124" width="150" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="225" y="142" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">✋ 11100 ≥ 1200 → PRUNE</text>
+        </g>
+        <text x="165" y="186" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">to-do stack + budget · prunes</text>
+      </g>
+    </svg>
+    <div class="kicker">Apache Calcite · VolcanoPlanner</div>
+    <h1>Two Cooks, <span class="accent">One Loop</span></h1>
+    <p class="sub">The same search loop, run by two drivers — with the same example query, the same recipe cards, and the same prices. Watch where they diverge.</p>
+    <div class="goal">
+      <strong>One line:</strong> <strong>Iterative</strong> fires every recipe card until the pile is empty. <strong>TopDown</strong> runs the same loop but tracks the cheapest price so far and refuses to explore any branch whose <em>floor</em> already loses.
+    </div>
+  </header>
+
+  <!-- ============ 1. THE EXAMPLE ============ -->
+  <section>
+    <div class="section-head"><span class="num o">1</span><h2>The example query</h2></div>
+    <p class="lead">One join, three physical ways to build it, plus one logical reshuffle. Prices are made-up so the mechanism is visible.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 400" role="img" aria-label="A logical join with four rule cards leading to three physical plans (hash join 1200, merge join 1200, nested loop join 11100) and one logical commute">
+          <!-- logical join -->
+          <rect x="250" y="16" width="260" height="52" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="3"/>
+          <text x="380" y="40" text-anchor="middle" font-family="Fredoka" font-size="17" font-weight="700" fill="#8a5a44">LogicalJoin(EMP, DEPT)</text>
+          <text x="380" y="58" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">the “same dinner” shelf</text>
+
+          <!-- four cards -->
+          <g font-family="Fredoka" font-size="13" font-weight="600" text-anchor="middle">
+            <rect x="20" y="110" width="165" height="42" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="102" y="137" fill="#4d6220">R-hash</text>
+            <rect x="205" y="110" width="165" height="42" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="287" y="137" fill="#4d6220">R-merge</text>
+            <rect x="390" y="110" width="165" height="42" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="472" y="137" fill="#9a2f22">R-nlj</text>
+            <rect x="575" y="110" width="165" height="42" rx="10" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+            <text x="657" y="137" fill="#5e3569">R-commute</text>
+          </g>
+          <!-- arrows from logical join to cards -->
+          <g stroke="#b0824f" stroke-width="2.5" fill="none">
+            <path d="M300 68 L102 108"/><path d="M350 68 L287 108"/>
+            <path d="M410 68 L472 108"/><path d="M460 68 L657 108"/>
+          </g>
+
+          <!-- results -->
+          <g font-family="Nunito" font-size="12" text-anchor="middle">
+            <rect x="20" y="196" width="165" height="92" rx="12" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="102" y="222" font-weight="700" fill="#1c6f66">EnumerableHashJoin</text>
+            <rect x="46" y="236" width="112" height="30" rx="8" fill="#d6efe9"/>
+            <text x="102" y="256" font-weight="700" fill="#1c6f66">price 1200</text>
+
+            <rect x="205" y="196" width="165" height="92" rx="12" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="287" y="222" font-weight="700" fill="#1c6f66">EnumerableMergeJoin</text>
+            <rect x="231" y="236" width="112" height="30" rx="8" fill="#d6efe9"/>
+            <text x="287" y="256" font-weight="700" fill="#1c6f66">price 1200</text>
+
+            <rect x="390" y="196" width="165" height="92" rx="12" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+            <text x="472" y="222" font-weight="700" fill="#9a2f22">EnumerableNestedLoop</text>
+            <rect x="416" y="236" width="112" height="30" rx="8" fill="#fbe1dc"/>
+            <text x="472" y="256" font-weight="700" fill="#9a2f22">price 11100</text>
+
+            <rect x="575" y="196" width="165" height="92" rx="12" fill="#fffdf8" stroke="#7b4b8a" stroke-width="2"/>
+            <text x="657" y="222" font-weight="700" fill="#5e3569">LogicalJoin(DEPT,EMP)</text>
+            <rect x="601" y="236" width="112" height="30" rx="8" fill="#efe2f2"/>
+            <text x="657" y="256" font-weight="700" fill="#5e3569">still logical</text>
+          </g>
+          <g stroke="#b0824f" stroke-width="2.5" fill="none">
+            <path d="M102 152 L102 194"/><path d="M287 152 L287 194"/>
+            <path d="M472 152 L472 194"/><path d="M657 152 L657 194"/>
+          </g>
+
+          <!-- scans row -->
+          <rect x="120" y="322" width="220" height="52" rx="12" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="230" y="344" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">Scan(EMP) = 1000</text>
+          <text x="230" y="362" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">rows under the join</text>
+          <rect x="420" y="322" width="220" height="52" rx="12" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="530" y="344" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">Scan(DEPT) = 100</text>
+          <text x="530" y="362" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">rows under the join</text>
+        </svg>
+        <figcaption>The setup: one logical join, four matching rule cards, three priced physical plans. NestedLoopJoin is the expensive one (11100 vs 1200).</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Card</th><th>Produces</th><th>Price (cumulative)</th></tr></thead>
+          <tbody>
+            <tr><td><code>R-hash</code></td><td>EnumerableHashJoin</td><td>1000 + 100 + self(100) = <strong>1200</strong></td></tr>
+            <tr><td><code>R-merge</code></td><td>EnumerableMergeJoin</td><td>1000 + 100 + self(100) = <strong>1200</strong></td></tr>
+            <tr class="hot"><td><code>R-nlj</code></td><td>EnumerableNestedLoopJoin</td><td>1000 + 100 + self(10000) = <strong>11100</strong></td></tr>
+            <tr><td><code>R-commute</code></td><td>LogicalJoin(DEPT, EMP)</td><td>— (still logical, same shelf)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. BRANCH AND BOUND ============ -->
+  <section>
+    <div class="section-head"><span class="num m">2</span><h2>Branch and bound — the two numbers</h2></div>
+    <p class="lead">TopDown's whole trick is comparing two prices: the <strong>ceiling</strong> (best price found so far) and the <strong>floor</strong> (the absolute cheapest this branch could ever be). If the floor already loses to the ceiling, stop.</p>
+    <div class="panel">
+      <p><strong>Ceiling</strong> = <span class="inl">upperBound</span> on the <span class="inl">RelSubset</span>. It starts at <span class="inl">bestCost</span> (<span class="inl">RelSubset.java:155</span>) and is tightened by <span class="inl">startOptimize()</span> (<span class="inl">RelSubset.java:521-527</span>).</p>
+      <p><strong>Floor</strong> = <span class="inl">planner.getLowerBound(rel)</span> (<span class="inl">VolcanoPlanner.java:1595</span>) → <span class="inl">RelMdLowerBoundCost</span>: a node's own cost plus the floors of its inputs.</p>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="A ceiling line at 1200: a candidate with floor 1200 sits below it and is kept; a candidate with floor 11100 sits above it and is pruned">
+          <line x1="30" y1="150" x2="730" y2="150" stroke="#7a9a3a" stroke-width="4" stroke-dasharray="12 8"/>
+          <rect x="210" y="122" width="340" height="30" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="142" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#4d6220">ceiling = best price so far = 1200</text>
+
+          <rect x="50" y="182" width="300" height="86" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="200" y="210" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#1c6f66">candidate A · HashJoin</text>
+          <text x="200" y="232" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="700" fill="#1c6f66">floor = 1200</text>
+          <text x="200" y="254" text-anchor="middle" font-family="Nunito" font-size="13" fill="#1c6f66">floor ≤ ceiling → keep ✓</text>
+
+          <rect x="410" y="40" width="300" height="86" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="560" y="68" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#9a2f22">candidate B · NestedLoop</text>
+          <text x="560" y="90" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="700" fill="#9a2f22">floor = 11100</text>
+          <text x="560" y="112" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="700" fill="#9a2f22">floor &gt; ceiling → ✂ prune</text>
+
+          <text x="380" y="290" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">above the line = can't beat the best → stop · below the line = still alive</text>
+        </svg>
+        <figcaption>Ceiling vs floor. A candidate whose floor already exceeds the ceiling can never win — so TopDown stops working on it.</figcaption>
+      </figure>
+
+      <h3>Budget splits as you go down the tree</h3>
+      <p>TopDown does not pass the whole ceiling down. When it descends into a node, it passes <strong>ceiling − this node's own cost</strong>, then reserves the floors of the other inputs. So each child only gets what is left.</p>
+
+      <figure>
+        <svg viewBox="0 0 760 380" role="img" aria-label="Budget splitting: root ceiling 1200; HashJoin self cost 100 leaves 1100 for its inputs; EMP input with floor 1000 gets upper 1000, DEPT input with floor 100 gets upper 100">
+          <rect x="230" y="14" width="300" height="46" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="42" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#4d6220">OptimizeGroup(root) · ceiling = 1200</text>
+
+          <line x1="380" y1="60" x2="380" y2="88" stroke="#8a5a44" stroke-width="2.5"/>
+          <rect x="190" y="88" width="380" height="58" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="112" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">HashJoin · self cost = 100</text>
+          <text x="380" y="132" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">budget for inputs = 1200 − 100 = 1100</text>
+
+          <line x1="290" y1="146" x2="180" y2="190" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="470" y1="146" x2="580" y2="190" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <rect x="30" y="190" width="300" height="112" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="180" y="218" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">input EMP</text>
+          <text x="180" y="242" text-anchor="middle" font-family="Nunito" font-size="12" fill="#1c6f66">floor = 1000</text>
+          <text x="180" y="266" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">upper = 1100 − 100 = 1000</text>
+
+          <rect x="430" y="190" width="300" height="112" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="580" y="218" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">input DEPT</text>
+          <text x="580" y="242" text-anchor="middle" font-family="Nunito" font-size="12" fill="#1c6f66">floor = 100</text>
+          <text x="580" y="266" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">upper = 1100 − 1000 = 100</text>
+
+          <text x="380" y="330" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">Each input gets only what's left after reserving the other inputs' floors.</text>
+          <text x="380" y="352" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">A child that would blow the ceiling is pruned before it is explored.</text>
+        </svg>
+        <figcaption>Worked numbers: ceiling 1200 − HashJoin self 100 = 1100 for the two inputs. EMP's upper = 1100 − DEPT's floor (100) = 1000; DEPT's upper = 1100 − EMP's floor (1000) = 100.</figcaption>
+      </figure>
+
+      <pre><code>// OptimizeInputs.java:743-747
+upper = upperForInput.minus(lowerBoundSum).plus(lowerBounds.get(processingChild));
+// = ceiling − self(parent) − Σ floor(other inputs)</code></pre>
+
+      <div class="callout">
+        This is the same branch-and-bound trick a chess engine uses: if a position is already worse than the best line you have found, stop searching it.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. ITERATIVE ============ -->
+  <section>
+    <div class="section-head"><span class="num teal">3</span><h2>Cook A — <code>IterativeRuleDriver</code> (FIFO pile)</h2></div>
+    <p class="lead">It pops matches in order and fires each one. No budget, no skipping on cost.</p>
+    <div class="panel">
+      <pre><code>// IterativeRuleDriver.java:49
+public void drive() {
+  while (true) {
+    VolcanoRuleMatch match = ruleQueue.popMatch();   // :54
+    if (match == null) break;                         // :55-57
+    match.onMatch();                                  // :61
+    planner.canonize();                               // :70
+  }
+}</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="Iterative driver FIFO pile evolution: fires R-hash, then R-nlj anyway (registering price 11100), then R-merge, then R-commute which grows the pile, then empty, winner hash join">
+          <!-- step rows -->
+          <g font-family="Nunito" font-size="12">
+            <!-- row 1 -->
+            <rect x="20" y="16" width="720" height="62" rx="12" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+            <text x="36" y="42" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">step 1</text>
+            <text x="36" y="62" font-size="11" fill="#6b5b52">pile:</text>
+            <rect x="80" y="30" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="135" y="44" text-anchor="middle" font-size="11" fill="#9a2f22">R-hash</text>
+            <rect x="196" y="30" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="251" y="44" text-anchor="middle" font-size="11" fill="#9a2f22">R-nlj</text>
+            <rect x="312" y="30" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="367" y="44" text-anchor="middle" font-size="11" fill="#9a2f22">R-merge</text>
+            <rect x="428" y="30" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="483" y="44" text-anchor="middle" font-size="11" fill="#9a2f22">R-commute</text>
+            <text x="560" y="44" font-weight="700" fill="#1c6f66">pop R-hash → register HashJoin 1200 → best=HashJoin</text>
+            <text x="560" y="62" font-size="11" fill="#6b5b52">hash is the new winner</text>
+
+            <!-- row 2 -->
+            <rect x="20" y="88" width="720" height="72" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+            <text x="36" y="114" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">step 2</text>
+            <text x="36" y="134" font-size="11" fill="#8a3a30">pile:</text>
+            <rect x="80" y="102" width="110" height="20" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+            <text x="135" y="116" text-anchor="middle" font-size="11" fill="#9a2f22">R-nlj</text>
+            <rect x="196" y="102" width="110" height="20" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+            <text x="251" y="116" text-anchor="middle" font-size="11" fill="#9a2f22">R-merge</text>
+            <rect x="312" y="102" width="110" height="20" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+            <text x="367" y="116" text-anchor="middle" font-size="11" fill="#9a2f22">R-commute</text>
+            <text x="440" y="116" font-weight="700" fill="#9a2f22">pop R-nlj → register NestedLoop 11100</text>
+            <text x="440" y="134" font-size="12" font-weight="700" fill="#9a2f22">🔥 FIRED ANYWAY — it got priced even though it loses</text>
+            <text x="440" y="152" font-size="11" fill="#8a3a30">not better than 1200 → ignored, but the work was done</text>
+
+            <!-- row 3 -->
+            <rect x="20" y="170" width="720" height="62" rx="12" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+            <text x="36" y="196" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">step 3</text>
+            <text x="36" y="216" font-size="11" fill="#6b5b52">pile:</text>
+            <rect x="80" y="184" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="135" y="198" text-anchor="middle" font-size="11" fill="#9a2f22">R-merge</text>
+            <rect x="196" y="184" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="251" y="198" text-anchor="middle" font-size="11" fill="#9a2f22">R-commute</text>
+            <text x="330" y="198" font-weight="700" fill="#1c6f66">pop R-merge → register MergeJoin 1200 → tie</text>
+
+            <!-- row 4 -->
+            <rect x="20" y="242" width="720" height="76" rx="12" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+            <text x="36" y="268" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">step 4</text>
+            <text x="36" y="288" font-size="11" fill="#6b5b52">pile:</text>
+            <rect x="80" y="256" width="110" height="20" rx="5" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="135" y="270" text-anchor="middle" font-size="11" fill="#9a2f22">R-commute</text>
+            <text x="210" y="270" font-weight="700" fill="#5e3569">pop R-commute → new LogicalJoin(DEPT,EMP)</text>
+            <text x="210" y="290" font-size="11" fill="#6b5b52">fireRules() finds NEW matches (scans, physical rules)</text>
+            <text x="210" y="308" font-size="12" font-weight="700" fill="#9a2f22">→ the pile GROWS again ↺</text>
+
+            <!-- row 5 -->
+            <rect x="20" y="328" width="720" height="62" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="36" y="354" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">step …</text>
+            <text x="36" y="374" font-size="11" fill="#1c6f66">pile empty</text>
+            <text x="140" y="366" font-weight="700" fill="#1c6f66">done → winner = HashJoin (1200)</text>
+            <text x="430" y="366" font-size="12" fill="#1c6f66">every card was fired, including the expensive one</text>
+          </g>
+        </svg>
+        <figcaption>Iterative fires every match in FIFO order. Nothing tells it to skip the expensive NestedLoopJoin — it pays to register and price it.</figcaption>
+      </figure>
+
+      <div class="callout">
+        Its queue is a plain FIFO <span class="inl">MatchList</span> (two <span class="inl">ArrayDeque</span>s; <span class="inl">SubstitutionRule</span> jumps ahead). The only thing it ever skips is a match on a pruned/obsolete node (<span class="inl">skipMatch</span>) — never “too expensive.”
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. TOPDOWN ============ -->
+  <section>
+    <div class="section-head"><span class="num t">4</span><h2>Cook B — <code>TopDownRuleDriver</code> (stack + budget)</h2></div>
+    <p class="lead">Same loop, but depth-first with a ceiling. A branch whose floor already exceeds the ceiling is dropped before its inputs are optimized.</p>
+    <div class="panel">
+      <pre><code>// TopDownRuleDriver.java:90
+tasks.push(new OptimizeGroup(root, infCost));   // :94
+while (!tasks.isEmpty()) {                       // :106
+  tasks.pop().perform();                         // :107-109
+}</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="Top-down driver with a ceiling of 1200: HashJoin 1200 accepted, then NestedLoopJoin has floor 11100 which is above the ceiling, so it is pruned before its inputs are optimized; winner HashJoin">
+          <!-- ceiling line -->
+          <line x1="40" y1="120" x2="720" y2="120" stroke="#7a9a3a" stroke-width="4" stroke-dasharray="10 6"/>
+          <rect x="60" y="84" width="260" height="30" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="190" y="104" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#4d6220">ceiling = bestCost = 1200</text>
+
+          <!-- accepted hash join below ceiling -->
+          <rect x="60" y="150" width="220" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="170" y="180" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">HashJoin</text>
+          <text x="170" y="202" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">floor 1200 ≤ ceiling → keep</text>
+
+          <!-- pruned nlj above ceiling -->
+          <rect x="420" y="30" width="300" height="80" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="570" y="58" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#9a2f22">NestedLoopJoin</text>
+          <text x="570" y="80" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">floor 11100 ≥ ceiling 1200</text>
+          <text x="570" y="99" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="800" fill="#9a2f22">✋ PRUNE — stop cooking it</text>
+          <line x1="440" y1="95" x2="700" y2="45" stroke="#d9503f" stroke-width="4"/>
+
+          <text x="570" y="140" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">↑ above the ceiling line = can't win</text>
+
+          <!-- explanation boxes -->
+          <rect x="40" y="250" width="330" height="150" rx="14" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="60" y="280" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">What happens to NestedLoopJoin</text>
+          <text x="60" y="304" font-family="Nunito" font-size="12" fill="#3b2f2a">1. OptimizeInputs.perform() computes</text>
+          <text x="60" y="324" font-family="Nunito" font-size="12" fill="#3b2f2a">   budget = ceiling − self = 1200 − 10000 = −8800</text>
+          <text x="60" y="344" font-family="Nunito" font-size="12" fill="#3b2f2a">2. floor(inputs) = 1000 + 100 = 1100</text>
+          <text x="60" y="364" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">3. −8800 &lt; 1100 → return  ← OptimizeInputs.java:712</text>
+          <text x="60" y="386" font-family="Nunito" font-size="11" fill="#6b5b52">inputs never optimized under this node</text>
+
+          <rect x="390" y="250" width="330" height="150" rx="14" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="410" y="280" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">Why it's still correct</text>
+          <text x="410" y="304" font-family="Nunito" font-size="12" fill="#3b2f2a">The bound only exists AFTER the first</text>
+          <text x="410" y="324" font-family="Nunito" font-size="12" fill="#3b2f2a">plan is found. Order affects speed,</text>
+          <text x="410" y="344" font-family="Nunito" font-size="12" fill="#3b2f2a">not the winner.</text>
+          <text x="410" y="370" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">floor = RelMdLowerBoundCost</text>
+          <text x="410" y="388" font-family="Nunito" font-size="11" fill="#6b5b52">checkLowerBound():620</text>
+        </svg>
+        <figcaption>TopDown compares floor vs ceiling: NestedLoopJoin's floor (11100) is already above the ceiling (1200), so it is pruned before its inputs are touched.</figcaption>
+      </figure>
+
+      <div class="callout">
+        Precisely what “pruned” means: the <span class="inl">R-nlj</span> card still fires and the NestedLoopJoin node is still registered on the shelf. What TopDown skips is the <strong>expensive part after that</strong> — optimizing its input groups under that node and deriving traits for it (<span class="inl">OptimizeInputs.perform()</span> just returns at <span class="inl">:712</span>). In this tiny example the scans are shared with HashJoin, so the saving is small; in a big query each pruned branch can hide a whole subtree of work.
+      </div>
+
+      <div class="callout teal">
+        The task classes (<span class="inl">OptimizeGroup</span>, <span class="inl">OptimizeInputs</span>, …) exist only to carry this <strong>ceiling</strong> around the depth-first walk. Ignore them and the example above is the whole story.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. ORDER MATTERS ============ -->
+  <section>
+    <div class="section-head"><span class="num m">5</span><h2>Why order matters</h2></div>
+    <p class="lead">The ceiling only exists <em>after</em> the first plan is found. So the order the cook tries things changes how much gets pruned — and, on a tie or a timeout, can even change the answer.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 400" role="img" aria-label="Two timelines for the same join: Hash first lowers the ceiling to 1200 immediately so NestedLoop is pruned; NestedLoop first has no ceiling so it is fully explored, then Hash lowers the ceiling; same winner, more work">
+          <!-- left: hash first -->
+          <rect x="16" y="16" width="350" height="368" rx="16" fill="#fffdf8" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="191" y="48" text-anchor="middle" font-family="Fredoka" font-size="16" font-weight="700" fill="#1c6f66">Order 1 · Hash first (lucky)</text>
+          <g font-family="Nunito" font-size="12">
+            <rect x="36" y="70" width="310" height="44" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="52" y="97" font-weight="700" fill="#1c6f66">1. R-hash → HashJoin 1200</text>
+            <text x="230" y="97" font-size="11" fill="#1c6f66">ceiling ← 1200</text>
+
+            <rect x="36" y="126" width="310" height="44" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="52" y="153" font-weight="700" fill="#9a2f22">2. R-nlj → floor 11100 ≥ 1200 ✂</text>
+            <text x="52" y="167" font-size="10" fill="#8a3a30">pruned before optimizing its inputs</text>
+
+            <rect x="36" y="182" width="310" height="40" rx="10" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+            <text x="52" y="207" fill="#3b2f2a">3. R-merge → 1200, tie → ignored</text>
+
+            <rect x="36" y="234" width="310" height="34" rx="10" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+            <text x="52" y="256" fill="#3b2f2a">4. R-commute → bounded, cheap</text>
+
+            <rect x="36" y="286" width="310" height="76" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="191" y="312" text-anchor="middle" font-weight="700" fill="#1c6f66">winner = HashJoin (1200)</text>
+            <text x="191" y="334" text-anchor="middle" font-size="11" fill="#1c6f66">cheap ceiling early → little work spent</text>
+            <text x="191" y="352" text-anchor="middle" font-size="11" fill="#1c6f66">NLJ inputs never optimized under it</text>
+          </g>
+
+          <!-- right: nlj first -->
+          <rect x="394" y="16" width="350" height="368" rx="16" fill="#fffdf8" stroke="#d9503f" stroke-width="3"/>
+          <text x="569" y="48" text-anchor="middle" font-family="Fredoka" font-size="16" font-weight="700" fill="#9a2f22">Order 2 · NestedLoop first (unlucky)</text>
+          <g font-family="Nunito" font-size="12">
+            <rect x="414" y="70" width="310" height="52" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+            <text x="430" y="92" font-weight="700" fill="#8a6a1a">1. R-nlj → NestedLoop 11100</text>
+            <text x="430" y="110" font-size="11" fill="#8a6a1a">ceiling still ∞ → nothing can be pruned yet</text>
+
+            <rect x="414" y="134" width="310" height="48" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+            <text x="430" y="156" font-weight="700" fill="#8a6a1a">2. its inputs are fully optimized ✗</text>
+            <text x="430" y="172" font-size="10" fill="#8a6a1a">whole subtree explored before any bound exists</text>
+
+            <rect x="414" y="194" width="310" height="44" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="430" y="221" font-weight="700" fill="#1c6f66">3. R-hash → 1200</text>
+            <text x="566" y="221" font-size="11" fill="#1c6f66">ceiling ← 1200</text>
+
+            <rect x="414" y="250" width="310" height="34" rx="10" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+            <text x="430" y="272" fill="#3b2f2a">4. later branches now pruned (too late for NLJ)</text>
+
+            <rect x="414" y="296" width="310" height="66" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="569" y="320" text-anchor="middle" font-weight="700" fill="#1c6f66">winner = HashJoin (1200) — same</text>
+            <text x="569" y="342" text-anchor="middle" font-size="11" fill="#1c6f66">but more work already spent</text>
+          </g>
+        </svg>
+        <figcaption>Same winner in both orders — but a good early ceiling prunes sooner. Order affects cost of search, not correctness (when the search finishes).</figcaption>
+      </figure>
+
+      <h3>Order and ties</h3>
+      <p>HashJoin and MergeJoin both cost 1200. Which one becomes <span class="inl">best</span>? The one registered <strong>first</strong>. Why: <span class="inl">VolcanoCost.isLt</span> compares with a strict <span class="inl">&lt;</span> and looks at <strong>rows only</strong> (<span class="inl">VolcanoCost.java:112</span>); a tie never replaces the incumbent.</p>
+      <pre><code>// VolcanoCost.java:112
+public boolean isLt(RelOptCost other) {
+  VolcanoCost that = (VolcanoCost) other;
+  return this.rowCount &lt; that.rowCount;   // strict: a tie keeps the earlier winner
+}</code></pre>
+
+      <h3>Order and timeouts</h3>
+      <p>If planning is cancelled (<span class="inl">VolcanoTimeoutException</span>, thrown from <span class="inl">checkCancel():546</span>), the planner stops with whatever <span class="inl">best</span> it has so far. Then the order <strong>does</strong> change the result — whichever good plan it happened to find before the clock ran out.</p>
+
+      <h3>How Calcite deliberately controls order</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lever</th><th>Effect</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Physical plans scheduled before logical</td><td>get a real ceiling early</td><td><span class="inl">TopDownRuleDriver</span> comment “apply O_INPUTS first” <span class="inl">:349</span></td></tr>
+            <tr><td>Enforcers lowest priority</td><td>try real plans before converters</td><td><span class="inl">physicals.add(0, rel)</span> <span class="inl">:344</span></td></tr>
+            <tr><td>Substitution rules first</td><td>cheap logical rewrites run before expensive ones</td><td><span class="inl">TopDownRuleQueue</span> <span class="inl">:53-68</span> (front/back trick), <span class="inl">IterativeRuleQueue.preQueue</span></td></tr>
+            <tr><td>Iterative is FIFO</td><td>pure insertion order</td><td><span class="inl">IterativeRuleQueue.MatchList</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        Rule of thumb: <strong>TopDown</strong> is order-robust when it finishes (a good early plan just makes it faster); <strong>Iterative</strong> and any <em>timed-out</em> run are order-sensitive, and ties always favor the plan registered first.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. CASCADES & RETRIES ============ -->
+  <section>
+    <div class="section-head"><span class="num t">6</span><h2>Pruning cascades &amp; retries</h2></div>
+    <p class="lead">When one input fails under its budget, the parent gives up on the rest too — and a pruned group isn’t dead forever: a later, bigger budget can retry it.</p>
+    <div class="panel">
+      <h3>A failed child knocks out its siblings</h3>
+      <p>In <span class="inl">CheckInput.perform():805-810</span>, if the child has no winner (it was pruned), the parent sets its running bound to infinity, so the remaining inputs are skipped (<span class="inl">OptimizeInputs:721-724</span>).</p>
+      <figure>
+        <svg viewBox="0 0 760 220" role="img" aria-label="Domino cascade: a child group fails to optimize under its budget, which sets the parent lower bound to infinity, so the parent skips its remaining inputs">
+          <g font-family="Nunito" font-size="12">
+            <rect x="20" y="60" width="190" height="80" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+            <text x="115" y="90" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#9a2f22">child group</text>
+            <text x="115" y="110" text-anchor="middle" font-weight="700" fill="#9a2f22">winner = null</text>
+            <text x="115" y="128" text-anchor="middle" font-size="11" fill="#8a3a30">pruned under budget</text>
+
+            <path d="M214 100 L262 100" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr2)"/>
+            <defs><marker id="arr2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+
+            <rect x="266" y="60" width="220" height="80" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="3"/>
+            <text x="376" y="90" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a6a1a">CheckInput</text>
+            <text x="376" y="110" text-anchor="middle" font-weight="700" fill="#8a6a1a">lowerBoundSum ← ∞</text>
+            <text x="376" y="128" text-anchor="middle" font-size="11" fill="#8a6a1a">:809</text>
+
+            <path d="M490 100 L538 100" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr2)"/>
+
+            <rect x="542" y="60" width="198" height="80" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="641" y="90" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">parent</text>
+            <text x="641" y="110" text-anchor="middle" font-weight="700" fill="#1c6f66">skips other inputs</text>
+            <text x="641" y="128" text-anchor="middle" font-size="11" fill="#1c6f66">OptimizeInputs:721-724</text>
+          </g>
+          <text x="380" y="196" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">One failed input means the whole parent plan can’t fit the budget → stop early.</text>
+        </svg>
+        <figcaption>A single failed input propagates: the parent sets lowerBoundSum to ∞ and skips its remaining inputs.</figcaption>
+      </figure>
+
+      <h3>A pruned group can be retried</h3>
+      <p><span class="inl">OptimizeGroup.perform():324</span>: if the group was already tried, it returns — <em>unless</em> a new call brings a <strong>larger</strong> <span class="inl">upperBound</span>. Then it retries, and <span class="inl">startOptimize()</span> can only <em>raise</em> the ceiling. So a group pruned under a tight budget may still succeed when asked again with a looser one.</p>
+      <figure>
+        <svg viewBox="0 0 760 190" role="img" aria-label="A group pruned at budget 1200 is retried when a later call offers a larger budget of 5000 and can then succeed">
+          <g font-family="Nunito" font-size="12">
+            <rect x="20" y="30" width="300" height="120" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="170" y="58" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#9a2f22">Try 1 · budget 1200</text>
+            <text x="170" y="84" text-anchor="middle" font-weight="700" fill="#9a2f22">pruned ✂</text>
+            <text x="170" y="106" text-anchor="middle" font-size="11" fill="#8a3a30">taskState = null, no winner</text>
+            <text x="170" y="126" text-anchor="middle" font-size="11" fill="#8a3a30">upperBound = 1200</text>
+
+            <path d="M324 90 L430 90" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr3)"/>
+            <defs><marker id="arr3" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+            <text x="377" y="80" text-anchor="middle" font-size="11" fill="#6b5b52">later call</text>
+            <text x="377" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#8a5a44">budget 5000 &gt; 1200</text>
+
+            <rect x="434" y="30" width="306" height="120" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+            <text x="587" y="58" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">Try 2 · budget 5000</text>
+            <text x="587" y="84" text-anchor="middle" font-weight="700" fill="#1c6f66">retried, can succeed ✓</text>
+            <text x="587" y="106" text-anchor="middle" font-size="11" fill="#1c6f66">OptimizeGroup:324 allows it</text>
+            <text x="587" y="126" text-anchor="middle" font-size="11" fill="#1c6f66">startOptimize raises ceiling</text>
+          </g>
+        </svg>
+        <figcaption>Pruning is not permanent: a later, larger budget re-opens the group.</figcaption>
+      </figure>
+
+      <p style="color:var(--ink-soft)">Merges also re-open work: <span class="inl">onSetMerged()</span> → <span class="inl">clearProcessed()</span> resets state and re-pushes the root’s <span class="inl">OptimizeGroup</span> (<span class="inl">TopDownRuleDriver.java:157-179</span>).</p>
+    </div>
+  </section>
+
+  <!-- ============ 7. MEMOIZATION & EXPLORE ============ -->
+  <section>
+    <div class="section-head"><span class="num p">7</span><h2>Memoization &amp; explore vs optimize</h2></div>
+    <p class="lead">Each box is optimized once; each shelf is explored once. That “do it only once” rule is what keeps the search from exploding.</p>
+    <div class="panel">
+      <h3>Each group optimized once</h3>
+      <p><span class="inl">OptimizeGroup.perform():319-322</span> returns immediately if the group already has a winner (<span class="inl">getWinnerCost() != null</span>, i.e. <span class="inl">taskState == COMPLETED</span> and <span class="inl">bestCost ≤ upperBound</span>). State lives in <span class="inl">RelSubset.taskState</span> (<span class="inl">OPTIMIZING</span> / <span class="inl">COMPLETED</span>).</p>
+
+      <h3>Each shelf explored once</h3>
+      <p>Exploring = finding all equivalent logical plans (same shelf). <span class="inl">RelSubset.explore():559</span> returns <span class="inl">false</span> if the set was already explored; <span class="inl">ExploreInput:467</span> uses that guard.</p>
+      <pre><code>// RelSubset.java:559
+boolean explore() {
+  if (set.exploringState != null) return false;   // already exploring/explored
+  set.exploringState = RelSet.ExploringState.EXPLORING;
+  return true;
+}</code></pre>
+
+      <h3>Explore mode vs optimize mode</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Explore (<span class="inl">exploring=true</span>)</th><th>Optimize (<span class="inl">exploring=false</span>)</th></tr></thead>
+          <tbody>
+            <tr><td>Which rules fire</td><td><strong>only</strong> transformation rules (same shelf)</td><td><strong>all</strong> rules — incl. physical implementation</td></tr>
+            <tr><td>Where filtered</td><td><span class="inl">ApplyRules:499</span> <span class="inl">planner::isTransformationRule</span></td><td><span class="inl">:500</span> <span class="inl">m -&gt; true</span></td></tr>
+            <tr><td>Goal</td><td>discover all logical alternatives</td><td>find the cheapest physical plan</td></tr>
+            <tr><td>Runs once per</td><td>RelSet (shelf)</td><td>RelSubset (box), per budget</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 200" role="img" aria-label="Two-phase view: explore the shelf once to find all logical alternatives, then optimize each box once to pick its cheapest physical plan; memoized so revisits are free">
+          <g font-family="Nunito" font-size="12">
+            <rect x="20" y="30" width="300" height="140" rx="14" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+            <text x="170" y="60" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#4d6220">① EXPLORE (once per shelf)</text>
+            <text x="170" y="88" text-anchor="middle" fill="#5b6b3a">fire only transformation rules</text>
+            <text x="170" y="110" text-anchor="middle" fill="#5b6b3a">collect all equivalent logical plans</text>
+            <text x="170" y="138" text-anchor="middle" font-size="11" fill="#4d6220">guard: exploringState / isExplored()</text>
+            <text x="170" y="158" text-anchor="middle" font-size="11" fill="#4d6220">revisits are skipped</text>
+
+            <path d="M324 100 L420 100" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr4)"/>
+            <defs><marker id="arr4" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+
+            <rect x="424" y="30" width="316" height="140" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+            <text x="582" y="60" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#1c6f66">② OPTIMIZE (once per box)</text>
+            <text x="582" y="88" text-anchor="middle" fill="#1c6f66">fire all rules → physical plans</text>
+            <text x="582" y="110" text-anchor="middle" fill="#1c6f66">price them, keep the cheapest</text>
+            <text x="582" y="138" text-anchor="middle" font-size="11" fill="#1c6f66">guard: taskState == COMPLETED</text>
+            <text x="582" y="158" text-anchor="middle" font-size="11" fill="#1c6f66">revisits are skipped (memoized)</text>
+          </g>
+        </svg>
+        <figcaption>Explore the shelf once, then optimize each box once. The memoization guards make repeat visits free.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 8. LIMITS OF THE BOUNDS ============ -->
+  <section>
+    <div class="section-head"><span class="num o">8</span><h2>Limits of the bounds</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Fact</th><th>Why it matters</th></tr></thead>
+          <tbody>
+            <tr><td>Logical nodes have floor <strong>0</strong></td><td><span class="inl">RelMdLowerBoundCost</span> returns <span class="inl">null</span> for logical nodes → <span class="inl">getLowerBound</span> turns null into <span class="inl">zeroCost</span>. So a logical plan is never pruned — only physical plans have real floors.</td></tr>
+            <tr><td>An unfinished subset’s floor is <strong>0</strong></td><td><span class="inl">RelMdLowerBoundCost(RelSubset)</span> returns <span class="inl">getWinnerCost()</span>, which is <span class="inl">null</span> until the subset is COMPLETED → floor 0 → no pruning yet.</td></tr>
+            <tr><td>Cost compares <strong>rows only</strong></td><td><span class="inl">VolcanoCost.isLt/isLe</span> use <span class="inl">rowCount</span>; CPU and I/O are stored but ignored in comparison → they don’t affect pruning.</td></tr>
+            <tr><td>Pruning is <strong>exact</strong>, not a heuristic</td><td>As long as the floor is a true lower bound, pruning never drops the real optimum. It only saves work.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        Bottom line: TopDown never guesses. It only cuts a branch when it can <strong>prove</strong> the branch can’t beat the ceiling.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. SIDE BY SIDE ============ -->
+  <section>
+    <div class="section-head"><span class="num p">9</span><h2>Where they diverge</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 360" role="img" aria-label="Side by side comparison of the two drivers on the same example: iterative fires nested loop join at 11100; top-down prunes it because its floor is above the ceiling; same winner hash join 1200">
+          <!-- left column iterative -->
+          <rect x="20" y="20" width="350" height="320" rx="16" fill="#fffdf8" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="195" y="52" text-anchor="middle" font-family="Fredoka" font-size="17" font-weight="700" fill="#1c6f66">Iterative</text>
+          <g font-family="Nunito" font-size="13">
+            <text x="40" y="86" fill="#3b2f2a">1. R-hash → HashJoin 1200 ✓</text>
+            <rect x="40" y="98" width="310" height="40" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="54" y="123" fill="#9a2f22" font-weight="700">2. R-nlj → fires it, prices 11100</text>
+            <text x="40" y="168" fill="#3b2f2a">3. R-merge → MergeJoin 1200</text>
+            <text x="40" y="198" fill="#3b2f2a">4. R-commute → pile grows</text>
+            <text x="40" y="228" fill="#3b2f2a">…fire until pile empty</text>
+            <rect x="40" y="248" width="310" height="70" rx="10" fill="#d6efe9"/>
+            <text x="195" y="274" text-anchor="middle" font-weight="700" fill="#1c6f66">winner = HashJoin (1200)</text>
+            <text x="195" y="296" text-anchor="middle" font-size="11" fill="#1c6f66">but paid for every card</text>
+          </g>
+
+          <!-- right column topdown -->
+          <rect x="390" y="20" width="350" height="320" rx="16" fill="#fffdf8" stroke="#d9503f" stroke-width="3"/>
+          <text x="565" y="52" text-anchor="middle" font-family="Fredoka" font-size="17" font-weight="700" fill="#9a2f22">TopDown</text>
+          <g font-family="Nunito" font-size="13">
+            <text x="410" y="86" fill="#3b2f2a">1. R-hash → HashJoin 1200 ✓</text>
+            <text x="410" y="112" font-size="12" font-weight="700" fill="#4d6220">   ceiling now 1200</text>
+            <rect x="410" y="126" width="310" height="40" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+            <text x="424" y="151" fill="#9a2f22" font-weight="700">2. R-nlj → floor 11100 ≥ 1200 → PRUNE</text>
+            <text x="410" y="196" fill="#3b2f2a">3. R-merge → MergeJoin 1200</text>
+            <text x="410" y="226" fill="#3b2f2a">4. R-commute → bounded</text>
+            <text x="410" y="256" fill="#3b2f2a">…stack empty</text>
+            <rect x="410" y="272" width="310" height="50" rx="10" fill="#d6efe9"/>
+            <text x="565" y="300" text-anchor="middle" font-weight="700" fill="#1c6f66">winner = HashJoin (1200)</text>
+          </g>
+        </svg>
+        <figcaption>Same winner, same answer. The difference is work: Iterative paid for the hopeless NestedLoopJoin; TopDown refused to.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Step</th><th>Iterative</th><th>TopDown</th></tr></thead>
+          <tbody>
+            <tr><td>Tries <code>R-hash</code></td><td>fires, 1200</td><td>fires, 1200 → sets ceiling 1200</td></tr>
+            <tr class="hot"><td>Tries <code>R-nlj</code> (11100)</td><td>fires it, registers, prices it</td><td>PRUNED before optimizing inputs</td></tr>
+            <tr><td>Tries <code>R-merge</code></td><td>fires, 1200</td><td>fires, 1200</td></tr>
+            <tr><td>Tries <code>R-commute</code></td><td>fires, re-explores whole subtree</td><td>same, but bounded</td></tr>
+            <tr><td>Winner</td><td>HashJoin (1200)</td><td>HashJoin (1200)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        Default in this version: <strong><code>IterativeRuleDriver</code></strong> — <span class="inl">CalciteSystemProperty.TOPDOWN_OPT</span> defaults to <span class="inl">false</span> (<span class="inl">CalciteSystemProperty.java:162</span>). Top-down is opt-in via <span class="inl">calcite.planner.topdown.opt</span> or the connection property <span class="inl">TOPDOWN_OPT</span>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. TAKEAWAY ============ -->
+  <section>
+    <div class="section-head"><span class="num b">10</span><h2>The takeaway in one sentence</h2></div>
+    <div class="panel">
+      <p style="font-size:1.12rem">
+        <strong>Iterative</strong> = “fire every card until the pile is empty.”<br>
+        <strong>TopDown</strong> = “same loop, but track the cheapest price so far and <strong>refuse to explore any branch whose floor already loses</strong>.”
+      </p>
+      <p style="color:var(--ink-soft)">
+        Everything else — the task stack, the explore/optimize split, the task classes — is just machinery that carries the ceiling around the depth-first walk. Learn the loop, and the machinery follows.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    Two Cooks, One Loop · TopDownRuleDriver vs IterativeRuleDriver, worked through one example query.<br>
+    Apache Calcite · <span style="opacity:.7">VolcanoPlanner</span>
+  </footer>
+
+</div>
+</body>
+</html>
