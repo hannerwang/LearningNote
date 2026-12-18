@@ -155,6 +155,22 @@
     .panel{padding:20px 18px}
     h2{font-size:1.5rem}
   }
+
+  /* ---------- NAV / TOC ---------- */
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{ .topnav,.toc{display:none} }
 </style>
 </head>
 <body>
@@ -241,8 +257,32 @@
     </div>
   </header>
 
+  <nav class="topnav" aria-label="Pages">
+    <a class="here" href="#top">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#d1">The cast</a></li>
+      <li><a href="#d2">The shelf: same dinner, many ways</a></li>
+      <li><a href="#d2b">RelSet vs RelSubset — head to head</a></li>
+      <li><a href="#d3">Traits: plate vs lunchbox</a></li>
+      <li><a href="#d4">Recipe book = suggestion cards</a></li>
+      <li><a href="#d5">The lunchbox = changeroom</a></li>
+      <li><a href="#d6">The driver: to-do list</a></li>
+      <li><a href="#d7">Scale + timer = the price tag</a></li>
+      <li><a href="#d8">Don’t bother &amp; tell everyone</a></li>
+      <li><a href="#d9">The picture — draw this</a></li>
+      <li><a href="#d10">Walk the picture</a></li>
+      <li><a href="#d11">Phoenix recipe</a></li>
+      <li><a href="#d12">Cheat-sheet to teach another kid</a></li>
+    </ol>
+  </nav>
+
   <!-- ============ 1. CAST ============ -->
-  <section>
+  <section id="d1">
     <div class="section-head"><span class="num">1</span><h2>The cast — every part is something in your house</h2></div>
     <p class="lead">Nine parts. Name these nine and you can explain the whole machine.</p>
     <div class="cast">
@@ -314,7 +354,7 @@
   </section>
 
   <!-- ============ 2. THE SHELF ============ -->
-  <section>
+  <section id="d2">
     <div class="section-head"><span class="num o">2</span><h2>The shelf: same dinner, many ways</h2></div>
     <p class="lead">Someone says “make dinner.” Behind the counter is a shelf labeled <strong>spaghetti bolognese</strong>.</p>
     <div class="panel">
@@ -361,7 +401,7 @@
   </section>
 
   <!-- ============ 2b. RELSET vs RELSUBSET ============ -->
-  <section>
+  <section id="d2b">
     <div class="section-head"><span class="num p">VS</span><h2>RelSet vs RelSubset — head to head</h2></div>
     <p class="lead">The two words that sound the same but do different jobs. One is the <strong>whole shelf</strong>; the other is a <strong>smaller box on that shelf</strong>.</p>
     <div class="panel">
@@ -477,7 +517,7 @@
   </section>
 
   <!-- ============ 3. TRAITS ============ -->
-  <section>
+  <section id="d3">
     <div class="section-head"><span class="num p">3</span><h2>Why “plate vs lunchbox” matters (traits)</h2></div>
     <div class="panel">
       <p>A meal can be a <strong>rough plan</strong> (a shopping list — not food yet), <strong>actually cooked on a plate</strong> (ready to eat), or <strong>packed in a lunchbox</strong> (ready for school). To send food to school it <strong>must be in a lunchbox</strong>. So we grab the box that matches the container we need — then the cheapest meal inside <em>that</em> box.</p>
@@ -530,7 +570,7 @@
   </section>
 
   <!-- ============ 4. RECIPE BOOK ============ -->
-  <section>
+  <section id="d4">
     <div class="section-head"><span class="num m">4</span><h2>Recipe book = suggestion cards</h2></div>
     <div class="panel">
       <p>The recipe book is a stack of note cards. Each card says: <em>“If you’re making this, you may also make it this other way.”</em> When a card matches what’s on the counter, you try it and the new meal goes on the shelf. Every new meal <strong>flips open more cards</strong> — that’s how the kitchen keeps finding ideas.</p>
@@ -572,7 +612,7 @@
   </section>
 
   <!-- ============ 5. LUNCHBOX CONVERTER ============ -->
-  <section>
+  <section id="d5">
     <div class="section-head"><span class="num t">5</span><h2>The lunchbox = changeroom</h2></div>
     <div class="panel">
       <p>The fastest meal might be <strong>hot on a plate</strong>, but the order says <strong>“pack it for school lunch.”</strong> The lunchbox takes that <em>same meal</em> and puts it in the right container. It doesn’t change the dinner — it changes its <strong>form</strong>. That’s how the lunchbox box on the shelf gets filled: the container crosses the style line without changing the meal.</p>
@@ -608,7 +648,7 @@
   </section>
 
   <!-- ============ 6. DRIVER ============ -->
-  <section>
+  <section id="d6">
     <div class="section-head"><span class="num b">6</span><h2>Mom/Dad with the to-do list = the driver</h2></div>
     <div class="panel">
       <p>Whoever’s cooking holds a <strong>to-do list</strong> and walks down it. They don’t cook everything by hand — they just say <em>what to do next, and when to stop.</em></p>
@@ -652,7 +692,7 @@
   </section>
 
   <!-- ============ 7. SCALE + TIMER ============ -->
-  <section>
+  <section id="d7">
     <div class="section-head"><span class="num o">7</span><h2>The scale + the timer = the price tag</h2></div>
     <div class="panel">
       <p>Every meal’s price isn’t made up — it’s <strong>measured</strong>. Who gives the numbers? Little measuring tools that each answer one question:</p>
@@ -709,7 +749,7 @@
   </section>
 
   <!-- ============ 8. PRUNE + PROPAGATE ============ -->
-  <section>
+  <section id="d8">
     <div class="section-head"><span class="num t">8</span><h2>“Don’t bother” &amp; “tell everyone”</h2></div>
     <div class="panel">
       <h3>Don’t bother if it can’t win (pruning)</h3>
@@ -767,7 +807,7 @@
   </section>
 
   <!-- ============ 9. THE BIG PICTURE ============ -->
-  <section>
+  <section id="d9">
     <div class="section-head"><span class="num p">9</span><h2>⭐ The picture — draw this from memory</h2></div>
     <div class="panel">
       <figure>
@@ -841,7 +881,7 @@
   </section>
 
   <!-- ============ 10. WALKTHROUGH ============ -->
-  <section>
+  <section id="d10">
     <div class="section-head"><span class="num b">10</span><h2>Walk the picture like a bedtime story</h2></div>
     <div class="panel">
       <ol class="steps">
@@ -858,7 +898,7 @@
   </section>
 
   <!-- ============ 11. PHOENIX RECIPE ============ -->
-  <section>
+  <section id="d11">
     <div class="section-head"><span class="num o">11</span><h2>How to build this kitchen in another house (e.g. Apache Phoenix)</h2></div>
     <p class="lead">The machine is a portable recipe, not Calcite magic. Strip off the names and you get seven decisions you make in any project.</p>
     <div class="tbl-wrap">
@@ -888,7 +928,7 @@
   </section>
 
   <!-- ============ 12. CHEAT SHEET ============ -->
-  <section>
+  <section id="d12">
     <div class="section-head"><span class="num t">12</span><h2>Your cheat-sheet to teach another ten-year-old</h2></div>
     <div class="cheat">
       <p>“Imagine tonight’s kitchen. Someone says <strong>‘make dinner.’</strong> There’s a <strong>shelf</strong> for that dinner with <strong>every way to cook it</strong> — some on a <strong>plate</strong> for now, some in a <strong>lunchbox</strong> for school. A <strong>recipe book</strong> keeps saying <em>‘you can also cook it this way,’</em> and the <strong>lunchbox</strong> packs meals to go. <strong>Mom or Dad with a to-do list</strong> keeps saying what to cook next and <strong>weighs and times</strong> each idea on the <strong>scale and timer</strong>. If a half-made dinner is <strong>already heavier than the best one on the table</strong>, they <strong>stop cooking it</strong>. Whenever something gets <strong>cheaper</strong>, they <strong>tell everyone using it</strong>. When the list is empty, they <strong>pick the cheapest meal at every step from the top</strong> — and serve that.”</p>

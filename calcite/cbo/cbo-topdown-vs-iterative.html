@@ -83,11 +83,27 @@
   .pill.teal{background:var(--teal-soft);border-color:#9fd8cf;color:#1c6f66}
 
   footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  /* ---------- NAV / TOC ---------- */
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
   @media print{
     body{background:#fff}
     .panel,.goal,pre{box-shadow:none}
     section{margin-top:30px;page-break-inside:avoid}
     a{color:var(--ink)}
+    .topnav,.toc{display:none}
   }
   @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
 </style>
@@ -155,8 +171,30 @@
     </div>
   </header>
 
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">← The Dinner Optimizer</a>
+    <a class="here" href="#top">Two Cooks, One Loop</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#s0">Where the driver fits</a></li>
+      <li><a href="#s1">The example query</a></li>
+      <li><a href="#s2">Branch and bound — ceiling &amp; floor</a></li>
+      <li><a href="#s3">Cook A — IterativeRuleDriver</a></li>
+      <li><a href="#s4">Cook B — TopDownRuleDriver</a></li>
+      <li><a href="#s5">Why order matters</a></li>
+      <li><a href="#s6">Pruning cascades &amp; retries</a></li>
+      <li><a href="#s7">Memoization &amp; explore vs optimize</a></li>
+      <li><a href="#s8">Limits of the bounds</a></li>
+      <li><a href="#s9">Where they diverge</a></li>
+      <li><a href="#s10">The takeaway</a></li>
+    </ol>
+  </nav>
+
   <!-- ============ 0. WHERE THE DRIVER FITS ============ -->
-  <section>
+  <section id="s0">
     <div class="section-head"><span class="num o">0</span><h2>Where the driver fits</h2></div>
     <p class="lead">Both drivers sit inside <code>VolcanoPlanner.findBestExp()</code> and share one job: pull a rule match, fire it, register the new plan, price it. This page zooms in on that <strong>scheduler</strong>.</p>
     <div class="panel">
@@ -217,7 +255,7 @@
   </section>
 
   <!-- ============ 1. THE EXAMPLE ============ -->
-  <section>
+  <section id="s1">
     <div class="section-head"><span class="num o">1</span><h2>The example query</h2></div>
     <p class="lead">One join, three physical ways to build it, plus one logical reshuffle. Prices are made-up so the mechanism is visible.</p>
     <div class="panel">
@@ -298,7 +336,7 @@
   </section>
 
   <!-- ============ 2. BRANCH AND BOUND ============ -->
-  <section>
+  <section id="s2">
     <div class="section-head"><span class="num m">2</span><h2>Branch and bound — how ceiling and floor are computed</h2></div>
     <p class="lead">TopDown's whole trick is comparing two prices: the <strong>ceiling</strong> (the most this box is allowed to spend) and the <strong>floor</strong> (the least this branch could ever cost). If the floor already loses to the ceiling, stop. This section computes both numbers with real arithmetic.</p>
     <div class="panel">
@@ -513,7 +551,7 @@ upper = upperForInput.minus(lowerBoundSum).plus(lowerBounds.get(processingChild)
   </section>
 
   <!-- ============ 3. ITERATIVE ============ -->
-  <section>
+  <section id="s3">
     <div class="section-head"><span class="num teal">3</span><h2>Cook A — <code>IterativeRuleDriver</code> (FIFO pile)</h2></div>
     <p class="lead">It pops matches in order and fires each one. No budget, no skipping on cost.</p>
     <div class="panel">
@@ -598,7 +636,7 @@ public void drive() {
   </section>
 
   <!-- ============ 4. TOPDOWN ============ -->
-  <section>
+  <section id="s4">
     <div class="section-head"><span class="num t">4</span><h2>Cook B — <code>TopDownRuleDriver</code> (stack + budget)</h2></div>
     <p class="lead">Same loop, but depth-first with a ceiling. A branch whose floor already exceeds the ceiling is dropped before its inputs are optimized.</p>
     <div class="panel">
@@ -660,7 +698,7 @@ while (!tasks.isEmpty()) {                       // :106
   </section>
 
   <!-- ============ 5. ORDER MATTERS ============ -->
-  <section>
+  <section id="s5">
     <div class="section-head"><span class="num m">5</span><h2>Why order matters</h2></div>
     <p class="lead">The ceiling only exists <em>after</em> the first plan is found. So the order the cook tries things changes how much gets pruned — and, on a tie or a timeout, can even change the answer.</p>
     <div class="panel">
@@ -748,7 +786,7 @@ public boolean isLt(RelOptCost other) {
   </section>
 
   <!-- ============ 6. CASCADES & RETRIES ============ -->
-  <section>
+  <section id="s6">
     <div class="section-head"><span class="num t">6</span><h2>Pruning cascades &amp; retries</h2></div>
     <p class="lead">When one input fails to find a winner under its budget, the parent gives up on its other inputs too — and the failure climbs up the rel tree. A pruned group is not dead forever: a later, larger budget can retry it.</p>
     <div class="panel">
@@ -901,7 +939,7 @@ public boolean isLt(RelOptCost other) {
   </section>
 
   <!-- ============ 7. MEMOIZATION & EXPLORE ============ -->
-  <section>
+  <section id="s7">
     <div class="section-head"><span class="num p">7</span><h2>Memoization &amp; explore vs optimize</h2></div>
     <p class="lead">Each box is optimized once; each shelf is explored once. That “do it only once” rule is what keeps the search from exploding.</p>
     <div class="panel">
@@ -957,7 +995,7 @@ boolean explore() {
   </section>
 
   <!-- ============ 8. LIMITS OF THE BOUNDS ============ -->
-  <section>
+  <section id="s8">
     <div class="section-head"><span class="num o">8</span><h2>Limits of the bounds</h2></div>
     <div class="panel">
       <figure>
@@ -1013,7 +1051,7 @@ boolean explore() {
   </section>
 
   <!-- ============ 9. SIDE BY SIDE ============ -->
-  <section>
+  <section id="s9">
     <div class="section-head"><span class="num p">9</span><h2>Where they diverge</h2></div>
     <div class="panel">
       <figure>
@@ -1071,7 +1109,7 @@ boolean explore() {
   </section>
 
   <!-- ============ 10. TAKEAWAY ============ -->
-  <section>
+  <section id="s10">
     <div class="section-head"><span class="num b">10</span><h2>The takeaway in one sentence</h2></div>
     <div class="panel">
       <figure>
