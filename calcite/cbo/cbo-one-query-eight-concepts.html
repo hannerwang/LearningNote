@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>One Query, Eight Concepts — the whole CBO on a single rel tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.84rem;line-height:1.55;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 210" role="img" aria-label="A single rel tree with eight numbered concept chips around it">
+      <rect x="0" y="0" width="820" height="210" rx="20" fill="#fffdf8"/>
+      <!-- tree -->
+      <rect x="330" y="18" width="160" height="34" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+      <text x="410" y="40" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">Join (root)</text>
+      <rect x="230" y="76" width="150" height="32" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="305" y="97" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Join(EMP,DEPT)</text>
+      <rect x="440" y="76" width="170" height="32" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+      <text x="525" y="97" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">Join(BONUS,SALES)</text>
+      <line x1="380" y1="52" x2="320" y2="74" stroke="#8a5a44" stroke-width="2"/>
+      <line x1="440" y1="52" x2="510" y2="74" stroke="#8a5a44" stroke-width="2"/>
+      <g font-family="Nunito" font-size="10" font-weight="700" text-anchor="middle">
+        <rect x="200" y="128" width="80" height="26" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="240" y="145" fill="#4d6220">EMP</text>
+        <rect x="288" y="128" width="80" height="26" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="328" y="145" fill="#4d6220">DEPT</text>
+        <rect x="430" y="128" width="80" height="26" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="470" y="145" fill="#4d6220">BONUS</text>
+        <rect x="518" y="128" width="80" height="26" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="558" y="145" fill="#4d6220">SALES</text>
+      </g>
+      <line x1="280" y1="108" x2="245" y2="126" stroke="#8a5a44" stroke-width="1.5"/>
+      <line x1="330" y1="108" x2="325" y2="126" stroke="#8a5a44" stroke-width="1.5"/>
+      <line x1="500" y1="108" x2="475" y2="126" stroke="#8a5a44" stroke-width="1.5"/>
+      <line x1="550" y1="108" x2="555" y2="126" stroke="#8a5a44" stroke-width="1.5"/>
+      <!-- chips left -->
+      <g font-family="Fredoka" font-size="11" font-weight="600" text-anchor="middle">
+        <rect x="16" y="24" width="160" height="26" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/><text x="96" y="41" fill="#1c6f66">1 · memoization</text>
+        <rect x="16" y="58" width="160" height="26" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="96" y="75" fill="#4d6220">2 · digest</text>
+        <rect x="16" y="92" width="160" height="26" rx="10" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.5"/><text x="96" y="109" fill="#5e3569">3 · equivalence</text>
+        <rect x="16" y="126" width="160" height="26" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/><text x="96" y="143" fill="#8a6a1a">4 · rewriting</text>
+        <rect x="644" y="24" width="160" height="26" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/><text x="724" y="41" fill="#9a2f22">5 · traits</text>
+        <rect x="644" y="58" width="160" height="26" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/><text x="724" y="75" fill="#1c6f66">6 · cost</text>
+        <rect x="644" y="92" width="160" height="26" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/><text x="724" y="109" fill="#8a6a1a">7 · worklist</text>
+        <rect x="644" y="126" width="160" height="26" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/><text x="724" y="143" fill="#9a2f22">8 · branch&amp;bound</text>
+      </g>
+      <text x="410" y="188" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">one query · eight concepts · each: why → how → solved</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan</div>
+    <h1>One Query, <span class="accent">Eight Concepts</span></h1>
+    <p class="sub">The same rel tree, followed through every load-bearing idea: what problem each one solves, how it works on this tree, and what the tree looks like afterwards.</p>
+    <div class="goal">
+      <strong>The method:</strong> every section answers three questions about the <em>same</em> tree — <strong>why</strong> (what goes wrong without it), <strong>how</strong> (the mechanism, with an illustration), <strong>solved</strong> (what the tree looks like now).
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a class="here" href="#top">One Query, Eight Concepts</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#s0">The starting tree &amp; the 8 questions</a></li>
+      <li><a href="#s1">1 · Memoization — why subtrees must be remembered</a></li>
+      <li><a href="#s2">2 · Digest — one plan per meaning</a></li>
+      <li><a href="#s3">3 · Equivalence classes + union-find</a></li>
+      <li><a href="#s4">4 · Rewriting — how alternatives appear</a></li>
+      <li><a href="#s5">5 · Traits — why best is per box</a></li>
+      <li><a href="#s6">6 · Cost — how plans are scored</a></li>
+      <li><a href="#s7">7 · Worklist + propagation — how it runs</a></li>
+      <li><a href="#s8">8 · Branch &amp; bound — how it stops early</a></li>
+      <li><a href="#s9">The whole picture: the final plan</a></li>
+      <li><a href="#s10">Recap: why / how / solved</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 0. THE STARTING TREE ============ -->
+  <section id="s0">
+    <div class="section-head"><span class="num b">0</span><h2>The starting tree &amp; the eight questions</h2></div>
+    <p class="lead">One four-table join, as it arrives from the SQL layer: purely <strong>logical</strong> (<code>Convention.NONE</code>), one tree, no alternatives, no prices.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="The initial logical rel tree: a root join over two inner joins over four table scans, all in Convention.NONE">
+          <rect x="270" y="16" width="220" height="52" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="3"/>
+          <text x="380" y="38" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">LogicalJoin · root</text>
+          <text x="380" y="56" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">Convention.NONE · cost ∞</text>
+          <line x1="330" y1="68" x2="210" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="430" y1="68" x2="550" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+          <rect x="110" y="112" width="200" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="210" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">LogicalJoin(EMP,DEPT)</text>
+          <text x="210" y="152" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">NONE · cost ∞</text>
+          <rect x="450" y="112" width="220" height="52" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="560" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">LogicalJoin(BONUS,SALES)</text>
+          <text x="560" y="152" text-anchor="middle" font-family="Nunito" font-size="11" fill="#8a6a1a">NONE · cost ∞</text>
+          <line x1="170" y1="164" x2="100" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="250" y1="164" x2="290" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="510" y1="164" x2="470" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="600" y1="164" x2="660" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <g font-family="Nunito" font-size="12" font-weight="700" text-anchor="middle">
+            <rect x="30" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="100" y="228" fill="#4d6220">Scan(EMP)</text><text x="100" y="244" font-size="10" fill="#4d6220">NONE</text>
+            <rect x="220" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="290" y="228" fill="#4d6220">Scan(DEPT)</text><text x="290" y="244" font-size="10" fill="#4d6220">NONE</text>
+            <rect x="410" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="480" y="228" fill="#4d6220">Scan(BONUS)</text><text x="480" y="244" font-size="10" fill="#4d6220">NONE</text>
+            <rect x="600" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="670" y="228" fill="#4d6220">Scan(SALES)</text><text x="670" y="244" font-size="10" fill="#4d6220">NONE</text>
+          </g>
+          <text x="380" y="284" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">one tree · one answer · nothing to choose between yet</text>
+        </svg>
+        <figcaption>The query as it arrives: a single logical tree. Every node is in <code>Convention.NONE</code>, so every cost is ∞ — this tree cannot be executed.</figcaption>
+      </figure>
+
+      <h3>The eight questions this tree raises</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Question</th><th>Concept that answers it</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Exploring alternatives multiplies subtrees. How do we avoid recomputing the same sub-join 100 times?</td><td><strong>Memoization</strong> (the memo / DP)</td></tr>
+            <tr><td>2</td><td>Two rules may produce the exact same plan. Do we store it twice?</td><td><strong>Digest</strong> (hash-consing)</td></tr>
+            <tr><td>3</td><td><code>Join(EMP,DEPT)</code> and <code>Join(DEPT,EMP)</code> are the same answer. Where do they live?</td><td><strong>Equivalence classes + union-find</strong></td></tr>
+            <tr><td>4</td><td>Where do the alternatives come from in the first place?</td><td><strong>Rewriting</strong> (rules)</td></tr>
+            <tr><td>5</td><td>A sorted plan and an unsorted one aren't interchangeable. How do we keep them apart?</td><td><strong>Traits</strong> (physical properties)</td></tr>
+            <tr><td>6</td><td>How do we decide which alternative is better?</td><td><strong>Cost model + cardinality</strong></td></tr>
+            <tr><td>7</td><td>Who decides what to try next, and how does a cheaper child reach its parents?</td><td><strong>Worklist + propagation</strong></td></tr>
+            <tr><td>8</td><td>The search space is huge. How do we stop exploring dead ends?</td><td><strong>Branch and bound</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 1. MEMOIZATION ============ -->
+  <section id="s1">
+    <div class="section-head"><span class="num">1</span><h2>Memoization — why subtrees must be remembered</h2></div>
+    <p class="lead">This is the one that makes the whole thing tractable. The optimizer must consider many <em>complete</em> plans, but those plans are built from a much smaller number of <em>sub-problems</em>.</p>
+    <div class="panel">
+
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Alternative plans are trees. The same sub-join appears inside many of them, and a tree has no way to share it — so its cost gets recomputed once per parent. The number of complete join trees grows factorially; the number of distinct sub-joins does not.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> Replace the tree of alternatives with a <em>table</em> (the memo) keyed by <strong>(equivalence class, trait set)</strong>. Each key is solved once; every parent that needs it reads the stored answer. The table turns a tree into a DAG.</div>
+        <div class="step solved"><b>SOLVED.</b> Sub-join <code>{EMP,DEPT}</code> is priced once and reused by every parent plan. The search is bounded by the number of distinct sub-problems, not by the number of complete plans — and because nothing is stored twice, rules cannot loop forever.</div>
+      </div>
+
+      <h3>Why: the same sub-problem hides inside many plans</h3>
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Three alternative complete plans, each containing the same sub-join EMP joined with DEPT and the same sub-join BONUS joined with SALES, highlighted in the same colours">
+          <!-- panel A1 -->
+          <rect x="14" y="14" width="232" height="300" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="130" y="40" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">plan A1</text>
+          <rect x="64" y="56" width="132" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="130" y="76" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">Join</text>
+          <line x1="100" y1="86" x2="72" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="160" y1="86" x2="188" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="30" y="112" width="96" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="78" y="132" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">EMP⋈DEPT</text>
+          <text x="78" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">same sub-problem</text>
+          <rect x="134" y="112" width="96" height="44" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2.5"/>
+          <text x="182" y="132" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">BONUS⋈SALES</text>
+          <text x="182" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">same sub-problem</text>
+          <g font-family="Nunito" font-size="9" font-weight="700" text-anchor="middle" fill="#4d6220">
+            <rect x="28" y="176" width="44" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="50" y="191">EMP</text>
+            <rect x="76" y="176" width="44" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="98" y="191">DEPT</text>
+            <rect x="134" y="176" width="48" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="158" y="191">BONUS</text>
+            <rect x="186" y="176" width="48" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="210" y="191">SALES</text>
+          </g>
+          <line x1="58" y1="156" x2="52" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="98" y1="156" x2="98" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="162" y1="156" x2="158" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="202" y1="156" x2="210" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="130" y="232" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">(EMP⋈DEPT) ⋈ (BONUS⋈SALES)</text>
+
+          <!-- panel A2 -->
+          <rect x="264" y="14" width="232" height="300" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="380" y="40" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">plan A2 (commuted)</text>
+          <rect x="314" y="56" width="132" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="76" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">Join</text>
+          <line x1="350" y1="86" x2="322" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="410" y1="86" x2="438" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="280" y="112" width="96" height="44" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2.5"/>
+          <text x="328" y="132" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">BONUS⋈SALES</text>
+          <text x="328" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">same sub-problem</text>
+          <rect x="384" y="112" width="96" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="432" y="132" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">EMP⋈DEPT</text>
+          <text x="432" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">same sub-problem</text>
+          <g font-family="Nunito" font-size="9" font-weight="700" text-anchor="middle" fill="#4d6220">
+            <rect x="278" y="176" width="48" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="302" y="191">BONUS</text>
+            <rect x="330" y="176" width="48" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="354" y="191">SALES</text>
+            <rect x="386" y="176" width="44" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="408" y="191">EMP</text>
+            <rect x="434" y="176" width="44" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="456" y="191">DEPT</text>
+          </g>
+          <line x1="308" y1="156" x2="302" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="348" y1="156" x2="354" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="412" y1="156" x2="408" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="452" y1="156" x2="456" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="380" y="232" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">(BONUS⋈SALES) ⋈ (EMP⋈DEPT)</text>
+
+          <!-- panel A3 -->
+          <rect x="514" y="14" width="232" height="300" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="630" y="40" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">plan A3 (inner commuted)</text>
+          <rect x="564" y="56" width="132" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="630" y="76" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">Join</text>
+          <line x1="600" y1="86" x2="572" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="660" y1="86" x2="688" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="530" y="112" width="96" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="578" y="132" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">EMP⋈DEPT</text>
+          <text x="578" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">same sub-problem</text>
+          <rect x="634" y="112" width="96" height="44" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2.5"/>
+          <text x="682" y="132" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">SALES⋈BONUS</text>
+          <text x="682" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">same sub-problem</text>
+          <g font-family="Nunito" font-size="9" font-weight="700" text-anchor="middle" fill="#4d6220">
+            <rect x="528" y="176" width="44" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="550" y="191">EMP</text>
+            <rect x="576" y="176" width="44" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="598" y="191">DEPT</text>
+            <rect x="634" y="176" width="48" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="658" y="191">SALES</text>
+            <rect x="686" y="176" width="48" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a"/><text x="710" y="191">BONUS</text>
+          </g>
+          <line x1="558" y1="156" x2="552" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="598" y1="156" x2="598" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="662" y1="156" x2="658" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="702" y1="156" x2="710" y2="174" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="630" y="232" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">(EMP⋈DEPT) ⋈ (SALES⋈BONUS)</text>
+
+          <text x="380" y="262" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">3 of the 120 complete plans — the same two sub-joins appear in all of them</text>
+          <text x="380" y="286" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">a tree cannot share them, so each copy is priced again</text>
+          <text x="380" y="310" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">4 tables → 120 complete join trees, but at most 11 distinct join sub-problems</text>
+        </svg>
+        <figcaption>Different complete plans, identical sub-problems. Without sharing, the sub-join <code>{EMP,DEPT}</code> is re-derived and re-priced inside every plan that contains it.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>The count that matters.</strong> For 4 tables there are <strong>120</strong> complete binary join trees (shapes × leaf orders: 5 × 4! = 120), each with ~3 join nodes — about <strong>360</strong> join-node evaluations. But the distinct sub-joins are just the table subsets of size ≥ 2: C(4,2) + C(4,3) + C(4,4) = 6 + 4 + 1 = <strong>11</strong>. Each algorithm (hash / merge / nested-loop) is an alternative <em>inside</em> one sub-problem, so it adds work within a key, not new keys.
+      </div>
+
+      <h3>How: a table keyed by (class, traits) turns the tree into a DAG</h3>
+      <figure>
+        <svg viewBox="0 0 760 360" role="img" aria-label="Two parent plans both reference the same two subset boxes; the subset EMP joined DEPT stores its best plan and best cost once">
+          <rect x="40" y="16" width="150" height="38" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="115" y="40" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">plan A1</text>
+          <rect x="220" y="16" width="150" height="38" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="295" y="40" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">plan A2</text>
+          <rect x="400" y="16" width="150" height="38" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="475" y="40" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">plan A3</text>
+          <!-- arrows to shared subsets -->
+          <line x1="115" y1="54" x2="215" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="115" y1="54" x2="520" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="295" y1="54" x2="230" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="295" y1="54" x2="520" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="475" y1="54" x2="245" y2="112" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="475" y1="54" x2="520" y2="112" stroke="#8a5a44" stroke-width="2"/>
+
+          <!-- shared subset 1 -->
+          <rect x="120" y="114" width="250" height="96" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="245" y="138" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">key: {EMP,DEPT} × traits</text>
+          <text x="245" y="158" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">one RelSubset — solved ONCE</text>
+          <rect x="140" y="168" width="210" height="30" rx="8" fill="#fffdf8"/>
+          <text x="245" y="188" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">best = HashJoin · bestCost = 400</text>
+
+          <!-- shared subset 2 -->
+          <rect x="420" y="114" width="260" height="96" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="3"/>
+          <text x="550" y="138" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">key: {BONUS,SALES} × traits</text>
+          <text x="550" y="158" text-anchor="middle" font-family="Nunito" font-size="11" fill="#8a6a1a">one RelSubset — solved ONCE</text>
+          <rect x="440" y="168" width="220" height="30" rx="8" fill="#fffdf8"/>
+          <text x="550" y="188" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">best = HashJoin · bestCost = 450</text>
+
+          <line x1="200" y1="210" x2="110" y2="250" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="290" y1="210" x2="250" y2="250" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="510" y1="210" x2="450" y2="250" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="590" y1="210" x2="620" y2="250" stroke="#8a5a44" stroke-width="1.5"/>
+
+          <g font-family="Nunito" font-size="11" font-weight="700" text-anchor="middle" fill="#4d6220">
+            <rect x="50" y="250" width="120" height="40" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="110" y="275">EMP · 200</text>
+            <rect x="190" y="250" width="120" height="40" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="250" y="275">DEPT · 100</text>
+            <rect x="390" y="250" width="120" height="40" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="450" y="275">BONUS · 300</text>
+            <rect x="560" y="250" width="120" height="40" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="620" y="275">SALES · 50</text>
+          </g>
+          <text x="380" y="322" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">three plans, two shared sub-problems, four shared leaves → a DAG, not a tree</text>
+          <text x="380" y="344" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">the key is (equivalence class, trait set) — the answer is valid for every parent that asks</text>
+        </svg>
+        <figcaption>The memo: three complete plans all read the same two subset boxes. Each box stores <code>best</code> and <code>bestCost</code>, computed once.</figcaption>
+      </figure>
+
+      <h3>Solved: what changed on the tree</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Without memoization</th><th>With memoization</th></tr></thead>
+          <tbody>
+            <tr><td>Complete plans considered</td><td>120 trees for 4 tables (enumerated one by one)</td><td>never enumerated — only sub-problems are stored</td></tr>
+            <tr><td>Join-node evaluations</td><td>~360 (3 per plan × 120)</td><td>≤ 11 sub-problems × the trait sets actually required</td></tr>
+            <tr class="hot"><td><code>{EMP,DEPT}</code> best plan + cost</td><td>recomputed inside every parent plan</td><td>computed once, read by all parents</td></tr>
+            <tr><td>Termination</td><td>rules can re-fire on fresh copies → risk of looping</td><td>nothing is stored twice → the plan set stays finite</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <pre><code>// RelSubset.java:174 — the stored answer for one key
+private void computeBestCost(RelOptCluster cluster, RelOptPlanner planner) {
+  bestCost = planner.getCostFactory().makeInfiniteCost();
+  for (RelNode rel : getRels()) {
+    final RelOptCost cost = planner.getCost(rel, mq);
+    if (cost.isLt(bestCost)) { bestCost = cost; best = rel; }
+  }
+}
+
+// RelSubset.java:512 — "already solved" guard
+public RelOptCost getWinnerCost() {
+  if (taskState == OptimizeState.COMPLETED &amp;&amp; bestCost.isLe(upperBound)) return bestCost;
+  return null;
+}</code></pre>
+
+      <div class="callout teal">
+        <strong>Why this is sound, not just fast.</strong> A parent only cares about two things from its child: the <em>rows</em> it produces and the <em>traits</em> it delivers. Once (class, traits) are fixed, the cheapest plan for that key is independent of which parent asks — so caching it is correct. That is exactly why the memo key is (equivalence class, trait set) and nothing else.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. DIGEST ============ -->
+  <section id="s2">
+    <div class="section-head"><span class="num o">2</span><h2>Digest — one plan per meaning</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Two different rules can independently build the <em>same</em> plan (e.g. a filter pushed down via two routes). Stored twice, that plan's rules fire twice, its cost is counted twice, and the plan set may never stop growing.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> Every rel has a <strong>structural digest</strong>: class + traits + row type (ignoring field names) + every <code>explainTerms</code> attribute, recursing into children. Registration looks the digest up in a table before storing anything.</div>
+        <div class="step solved"><b>SOLVED.</b> The memo is a <em>set</em>: identical meaning ⇒ one canonical plan, shared by all parents. Duplicates collapse, rule firing stays bounded, and "already registered" becomes a cheap lookup.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 250" role="img" aria-label="Two rules produce the same Filter over Scan plan; both hash to the same digest and collapse into one plan in the memo">
+          <rect x="24" y="20" width="200" height="74" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="124" y="44" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">rule A: push filter</text>
+          <rect x="54" y="54" width="140" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="124" y="72" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">Filter(Scan(EMP))</text>
+          <rect x="536" y="20" width="200" height="74" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="636" y="44" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">rule B: merge filters</text>
+          <rect x="566" y="54" width="140" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="636" y="72" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">Filter(Scan(EMP))</text>
+          <line x1="124" y1="94" x2="300" y2="128" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="636" y1="94" x2="460" y2="128" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="280" y="128" width="200" height="44" rx="10" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+          <text x="380" y="148" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#5e3569">same digest</text>
+          <text x="380" y="164" text-anchor="middle" font-family="Nunito" font-size="9" fill="#7b4b8a">class + traits + row type + terms</text>
+          <line x1="380" y1="172" x2="380" y2="190" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="250" y="190" width="260" height="40" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="215" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">ONE plan in the memo</text>
+        </svg>
+        <figcaption>Same meaning ⇒ same digest ⇒ one entry. The memo is a set, so duplicates can never accumulate.</figcaption>
+      </figure>
+
+      <pre><code>// AbstractRelNode.java:363 — what the digest compares
+boolean result = this.getTraitSet().equals(that.getTraitSet())
+    &amp;&amp; this.getRowType().equalsSansFieldNames(that.getRowType());
+for (Map.Entry&lt;String, Object&gt; attr1 : this.getDigestItems()) {   // from explainTerms()
+  if (attr1.getValue() instanceof RelNode) {
+    result = ((RelNode) attr1.getValue()).deepEquals(attr2.getValue());  // recurse into children
+  } else {
+    result = attr1.equals(attr2);
+  }
+}
+
+// VolcanoPlanner.java:1306 — dedupe at registration
+RelDigest digest = rel.getRelDigest();
+RelNode equivExp = mapDigestToRel.get(digest);
+if (equivExp != null) return registerSubset(set, getSubsetNonNull(equivExp));</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 3. EQUIVALENCE ============ -->
+  <section id="s3">
+    <div class="section-head"><span class="num p">3</span><h2>Equivalence classes + union-find</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> <code>Join(EMP,DEPT)</code> and <code>Join(DEPT,EMP)</code> are different <em>plans</em> but the same <em>answer</em>. If they live in separate places, a consumer holding a reference to one cannot see the other's cheaper plan, and every merge has to be found twice.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> One <strong>RelSet</strong> per answer holds all equivalent plans. When two sets turn out to be the same answer, they <strong>merge</strong>: the loser's <code>equivalentSet</code> pointer is aimed at the winner, its subsets and rels are re-homed, and <code>canonize()</code> redirects any stale reference.</div>
+        <div class="step solved"><b>SOLVED.</b> All alternatives for one answer sit together, so "the cheapest plan for this answer" is well defined; merging two classes is O(1) in pointers plus re-homing, and no one ever works on a dead class.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Left: one RelSet containing Join EMP DEPT and Join DEPT EMP. Right: a merge where setA points its equivalentSet at setB and canonize redirects stale subsets">
+          <rect x="20" y="16" width="330" height="268" rx="14" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="185" y="42" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">one RelSet = one answer</text>
+          <rect x="44" y="60" width="282" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="185" y="84" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">Join(EMP, DEPT)</text>
+          <text x="185" y="102" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">same rows, order of inputs differs</text>
+          <rect x="44" y="124" width="282" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="185" y="148" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">Join(DEPT, EMP)</text>
+          <text x="185" y="166" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">produced by a commute rule</text>
+          <rect x="44" y="196" width="282" height="66" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="185" y="220" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">best = the cheaper of the two</text>
+          <text x="185" y="242" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">a consumer sees one answer with many plans</text>
+
+          <rect x="390" y="16" width="350" height="268" rx="14" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+          <text x="565" y="42" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#9a2f22">merging two classes</text>
+          <rect x="414" y="58" width="130" height="46" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="479" y="80" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">setA (loser)</text>
+          <text x="479" y="96" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">equivalentSet → B</text>
+          <rect x="586" y="58" width="130" height="46" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="651" y="80" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">setB (winner)</text>
+          <text x="651" y="96" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">survives</text>
+          <line x1="546" y1="81" x2="584" y2="81" stroke="#d9503f" stroke-width="3"/>
+          <rect x="414" y="124" width="302" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="565" y="148" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">re-home</text>
+          <text x="565" y="168" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">A's subsets and rels move into B; parents renamed</text>
+          <rect x="414" y="200" width="302" height="62" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="565" y="224" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">canonize()</text>
+          <text x="565" y="244" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">any stale reference follows the pointer to B</text>
+        </svg>
+        <figcaption>Equivalence classes group all plans with the same answer; union-find keeps references valid when classes merge.</figcaption>
+      </figure>
+
+      <pre><code>// RelSet.java:364 — union: the loser points at the winner
+otherSet.equivalentSet = this;
+
+// VolcanoPlanner.java:1083 — find: follow the pointers to the leader
+private static RelSubset canonize(final RelSubset subset) {
+  RelSet set = subset.set;
+  if (set.equivalentSet == null) return subset;
+  do { set = set.equivalentSet; } while (set.equivalentSet != null);
+  return set.getOrCreateSubset(subset.getCluster(), subset.getTraitSet(), subset.isRequired());
+}
+
+// VolcanoPlanner.java:1208 — which set loses
+private static boolean isSmaller(RelSet set1, RelSet set2) {
+  if (set1.parents.size() != set2.parents.size()) return set1.parents.size() &lt; set2.parents.size();
+  if (set1.rels.size() != set2.rels.size()) return set1.rels.size() &lt; set2.rels.size();
+  return set1.id &gt; set2.id;
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 4. REWRITING ============ -->
+  <section id="s4">
+    <div class="section-head"><span class="num m">4</span><h2>Rewriting — how alternatives appear</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> The starting tree is one plan. The optimizer needs the <em>space</em> of equivalent plans — join commuted, filter pushed down, aggregation moved — and it must be generated, not guessed.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> Rules are <strong>pattern + guard + replacement</strong>. An operand tree matches a subtree shape; a guard checks conditions; <code>transformTo</code> hands the new, <em>semantically equivalent</em> plan back, and the planner registers it (which may trigger more rules). Rules are indexed by node class so matching is cheap.</div>
+        <div class="step solved"><b>SOLVED.</b> The single tree becomes a class full of alternatives. Every produced plan is equivalent to the original, so the answer is unchanged — only the shape and cost vary.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="A pattern Filter over Join matches a subtree, and the rule replaces it with the filter pushed into the join input">
+          <rect x="20" y="20" width="230" height="260" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="135" y="44" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">PATTERN</text>
+          <rect x="75" y="58" width="120" height="30" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="135" y="78" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">Filter</text>
+          <rect x="75" y="104" width="120" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="135" y="124" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Join</text>
+          <rect x="50" y="150" width="70" height="26" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="85" y="168" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">EMP</text>
+          <rect x="150" y="150" width="70" height="26" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="185" y="168" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">DEPT</text>
+          <line x1="135" y1="88" x2="135" y2="102" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="110" y1="134" x2="88" y2="148" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="160" y1="134" x2="182" y2="148" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="135" y="208" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">matches when a Filter sits</text>
+          <text x="135" y="224" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">directly on a Join</text>
+          <text x="135" y="256" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">guard: condition columns</text>
+
+          <line x1="254" y1="150" x2="296" y2="150" stroke="#8a5a44" stroke-width="3" marker-end="url(#arrw)"/>
+          <defs><marker id="arrw" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <rect x="300" y="110" width="140" height="80" rx="12" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+          <text x="370" y="140" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#5e3569">RULE</text>
+          <text x="370" y="160" text-anchor="middle" font-family="Nunito" font-size="10" fill="#5e3569">FilterIntoJoin</text>
+          <text x="370" y="176" text-anchor="middle" font-family="Nunito" font-size="10" fill="#5e3569">→ transformTo()</text>
+          <line x1="444" y1="150" x2="486" y2="150" stroke="#8a5a44" stroke-width="3" marker-end="url(#arrw)"/>
+
+          <rect x="490" y="20" width="250" height="260" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="615" y="44" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">REPLACEMENT</text>
+          <rect x="555" y="58" width="120" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="615" y="78" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Join</text>
+          <rect x="515" y="104" width="90" height="30" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="560" y="124" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">Filter</text>
+          <rect x="625" y="104" width="90" height="30" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="670" y="124" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">DEPT</text>
+          <rect x="530" y="150" width="60" height="26" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="560" y="168" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">EMP</text>
+          <line x1="585" y1="88" x2="565" y2="102" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="645" y1="88" x2="665" y2="102" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="560" y1="134" x2="560" y2="148" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="615" y="208" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">same answer, fewer rows</text>
+          <text x="615" y="224" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">flowing through the join</text>
+          <text x="615" y="256" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">registered → wakes more rules</text>
+        </svg>
+        <figcaption>Pattern → guard → replacement. The produced plan joins the same equivalence class as the original — only its cost differs.</figcaption>
+      </figure>
+
+      <div class="callout">
+        <strong>Why rules never loop:</strong> every replacement lands in the memo, and the digest dedupes it. A rule that undoes another simply finds the original plan already there, so the plan set stays finite.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. TRAITS ============ -->
+  <section id="s5">
+    <div class="section-head"><span class="num t">5</span><h2>Traits — why "best" is per box, not per answer</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Two plans can produce identical rows and still be unusable to a consumer: one is sorted, the other is not; one is executable, the other is a logical sketch. Comparing their costs directly would be comparing apples and oranges.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> Each equivalence class is split by <strong>physical properties</strong> (traits) — convention, collation, distribution — into one <code>RelSubset</code> per trait set. A consumer with a requirement looks only in the matching box. Conventions are bridged by <code>ConverterRule</code>s; a logical plan costs ∞ so it can never be chosen as the answer.</div>
+        <div class="step solved"><b>SOLVED.</b> "Cheapest" is well defined <em>per box</em>. The root picks the executable box; a sort-merge consumer picks the sorted box; nothing is compared across incompatible properties.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 290" role="img" aria-label="One equivalence class split into three subsets by traits: NONE unsorted with infinite cost, Enumerable unsorted with cost 1200, and Enumerable sorted by x with cost 1300; a consumer requiring sorted input picks the sorted box">
+          <rect x="20" y="16" width="720" height="258" rx="16" fill="#fffdf8" stroke="#8a5a44" stroke-width="3"/>
+          <text x="380" y="44" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">one RelSet (one answer) · split into RelSubsets by trait set</text>
+
+          <rect x="44" y="64" width="210" height="128" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="149" y="88" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">NONE · [ ]</text>
+          <text x="149" y="110" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">logical sketch</text>
+          <rect x="64" y="124" width="170" height="30" rx="8" fill="#fffdf8"/>
+          <text x="149" y="144" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">bestCost = ∞</text>
+          <text x="149" y="178" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">cannot be the answer</text>
+
+          <rect x="275" y="64" width="210" height="128" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="88" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">Enumerable · [ ]</text>
+          <text x="380" y="110" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">executable, unsorted</text>
+          <rect x="295" y="124" width="170" height="30" rx="8" fill="#fffdf8"/>
+          <text x="380" y="144" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">best = HashJoin · 1200</text>
+          <text x="380" y="178" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">the root picks this</text>
+
+          <rect x="506" y="64" width="210" height="128" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="611" y="88" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">Enumerable · [x]</text>
+          <text x="611" y="110" text-anchor="middle" font-family="Nunito" font-size="11" fill="#8a6a1a">executable, sorted by x</text>
+          <rect x="526" y="124" width="170" height="30" rx="8" fill="#fffdf8"/>
+          <text x="611" y="144" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">best = MergeJoin · 1300</text>
+          <text x="611" y="178" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">needed by a sort-merge consumer</text>
+
+          <text x="380" y="222" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">costs are only comparable within one box</text>
+          <text x="380" y="246" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">a consumer requires traits → it reads the matching box only; ConverterRule bridges conventions</text>
+        </svg>
+        <figcaption>The same answer, three boxes. The logical box costs ∞, so it can never win; a consumer that needs sorted input reads the <code>[x]</code> box even though it costs more.</figcaption>
+      </figure>
+
+      <pre><code>// RelTraitSet.java:545 — can this plan serve that requirement?
+public boolean satisfies(RelTraitSet that) {
+  for (int i = 0; i &lt; n; i++) {
+    if (!this.traits[i].satisfies(that.traits[i])) return false;
+  }
+  return true;
+}
+
+// VolcanoPlanner.java:725 — a logical plan can never be chosen
+if (... rel.getTraitSet().getTrait(ConventionTraitDef.INSTANCE) == Convention.NONE)
+  return costFactory.makeInfiniteCost();</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 6. COST ============ -->
+  <section id="s6">
+    <div class="section-head"><span class="num o">6</span><h2>Cost — how plans are scored</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Once there are alternatives, "better" needs a number. Without a cost model the optimizer would have to guess, and the guess would depend on which rule happened to fire last.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> Cost is <strong>additive</strong>: a node's cost = its own self cost + the cost of each input. Self cost defaults to the node's estimated <strong>rows</strong>, and rows come from statistics via <strong>selectivity</strong>. The cost class is pluggable.</div>
+        <div class="step solved"><b>SOLVED.</b> Every box can rank its members, and the memo's <code>bestCost</code> is meaningful. Pruning (concept 8) and propagation (concept 7) both rely on these numbers being comparable.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 340" role="img" aria-label="Cost computed bottom-up on the four-leaf tree: scans cost 200, 100, 300, 50; left join self 100 gives 400; right join self 100 gives 450; root self 100 gives 950">
+          <rect x="270" y="16" width="220" height="52" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="38" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">root Join · self 100</text>
+          <text x="380" y="56" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">total = 100 + 400 + 450 = 950</text>
+          <line x1="330" y1="68" x2="210" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="430" y1="68" x2="550" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+          <rect x="110" y="112" width="200" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="210" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">Join(EMP,DEPT)</text>
+          <text x="210" y="152" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">self 100 → 100+200+100 = 400</text>
+          <rect x="450" y="112" width="220" height="52" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="560" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">Join(BONUS,SALES)</text>
+          <text x="560" y="152" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">self 100 → 100+300+50 = 450</text>
+          <line x1="170" y1="164" x2="100" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="250" y1="164" x2="290" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="510" y1="164" x2="470" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="600" y1="164" x2="660" y2="208" stroke="#8a5a44" stroke-width="2"/>
+          <g font-family="Nunito" font-size="12" font-weight="700" text-anchor="middle" fill="#4d6220">
+            <rect x="30" y="208" width="140" height="52" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="100" y="228">Scan(EMP)</text><text x="100" y="248" font-size="11">rows 200 · cost 200</text>
+            <rect x="220" y="208" width="140" height="52" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="290" y="228">Scan(DEPT)</text><text x="290" y="248" font-size="11">rows 100 · cost 100</text>
+            <rect x="410" y="208" width="140" height="52" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="480" y="228">Scan(BONUS)</text><text x="480" y="248" font-size="11">rows 300 · cost 300</text>
+            <rect x="600" y="208" width="140" height="52" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+            <text x="670" y="228">Scan(SALES)</text><text x="670" y="248" font-size="11">rows 50 · cost 50</text>
+          </g>
+          <rect x="90" y="284" width="580" height="44" rx="10" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="380" y="304" text-anchor="middle" font-family="Nunito" font-size="11" fill="#3b2f2a">total(node) = self(node) + Σ total(input)  ·  default self = makeCost(rows, rows, 0)</text>
+          <text x="380" y="320" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">rows = statistics; a filter's rows = count × selectivity</text>
+        </svg>
+        <figcaption>Cost composes bottom-up: leaves use their own row count; each join adds its self cost to its inputs' totals.</figcaption>
+      </figure>
+
+      <pre><code>// AbstractRelNode.java:226 — default self cost, proportional to rows
+double rowCount = mq.getRowCount(this);
+return planner.getCostFactory().makeCost(rowCount, rowCount, 0);
+
+// RelMdUtil.java:913 — a filter's rows
+return multiply(mq.getRowCount(child), mq.getSelectivity(child, condition));
+
+// VolcanoCost.java:112 — the default comparison uses rows only
+public boolean isLt(RelOptCost other) { return this.rowCount &lt; ((VolcanoCost) other).rowCount; }
+
+// VolcanoPlanner.java:720 — cumulative cost
+RelOptCost cost = mq.getNonCumulativeCost(rel);
+for (int i = 0; i &lt; rel.getInputCount(); i++) cost = cost.plus(getCost(rel.getInput(i), mq));</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 7. WORKLIST + PROPAGATION ============ -->
+  <section id="s7">
+    <div class="section-head"><span class="num teal">7</span><h2>Worklist + propagation — how it actually runs</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Something has to decide <em>what to try next</em>, and when a child gets cheaper its parents silently become stale. Without a scheduler and a repair step, costs drift out of date and pruning starts trusting wrong numbers.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> A <strong>worklist</strong> of pending rule matches is popped and fired until empty (fixpoint). Whenever a box's best improves, <strong>propagation</strong> walks upward through a priority queue, re-pricing parents until nothing changes.</div>
+        <div class="step solved"><b>SOLVED.</b> The search terminates (finite memo, digest dedupe) and every price tag in the memo is current — so the final walk down the tree picks a genuinely cheapest plan.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 280" role="img" aria-label="Left: a queue of rule matches popped and fired. Right: a cheaper child at 350 re-prices its parent from 950 to 900, and the root is updated">
+          <rect x="20" y="16" width="250" height="248" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="145" y="42" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">worklist (rule queue)</text>
+          <rect x="44" y="58" width="202" height="28" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="145" y="77" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">match: push filter into join</text>
+          <rect x="44" y="94" width="202" height="28" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="145" y="113" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">match: commute join</text>
+          <rect x="44" y="130" width="202" height="28" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="145" y="149" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">match: implement hash join</text>
+          <text x="145" y="186" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">pop → fire → register → repeat</text>
+          <text x="145" y="208" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">empty queue = fixpoint</text>
+          <text x="145" y="230" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">new plans may add new matches</text>
+
+          <line x1="274" y1="140" x2="322" y2="140" stroke="#8a5a44" stroke-width="3" marker-end="url(#arrp)"/>
+          <defs><marker id="arrp" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+
+          <rect x="326" y="16" width="414" height="248" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="533" y="42" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">propagation (priority queue, upward)</text>
+          <rect x="400" y="60" width="266" height="38" rx="8" fill="#fffdf8"/>
+          <text x="533" y="84" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">root Join: 950 → 900</text>
+          <line x1="533" y1="100" x2="533" y2="124" stroke="#2a9d8f" stroke-width="3" marker-end="url(#arrp)"/>
+          <rect x="400" y="126" width="266" height="38" rx="8" fill="#fffdf8"/>
+          <text x="533" y="150" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Join(EMP,DEPT): 400 → 350</text>
+          <text x="533" y="190" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">a better algorithm was found for this box</text>
+          <text x="533" y="212" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">its parents are re-priced; their parents too</text>
+          <text x="533" y="238" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">stops when no price changes</text>
+        </svg>
+        <figcaption>The scheduler pops and fires matches until the queue is empty; propagation repairs prices upward so no stale cost survives.</figcaption>
+      </figure>
+
+      <pre><code>// IterativeRuleDriver.java:49 — the worklist loop
+while (true) {
+  VolcanoRuleMatch match = ruleQueue.popMatch();
+  if (match == null) break;              // fixpoint
+  match.onMatch();                       // fire → may register new plans
+  planner.canonize();                    // fix references after merges
+}
+
+// VolcanoPlanner.java:954 — propagation upward
+PriorityQueue&lt;RelNode&gt; propagateHeap = new PriorityQueue&lt;&gt;(... cost ...);
+while ((relNode = propagateHeap.poll()) != null) {
+  subset.bestCost = cost; subset.best = relNode;
+  for (RelNode parent : subset.getParents()) {          // relax neighbours
+    RelOptCost newCost = getCostOrInfinite(parent, mq);
+    if (newCost.isLt(existing)) propagateHeap.offer(parent);
+  }
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 8. BRANCH AND BOUND ============ -->
+  <section id="s8">
+    <div class="section-head"><span class="num t">8</span><h2>Branch and bound — how it stops early</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Even with memoization, each sub-problem may have several algorithms, and the search would still explore branches that cannot win. Cheaper would be to abandon them as soon as they are provably hopeless.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> Every box carries a <strong>ceiling</strong> (the best price found so far) and computes a <strong>floor</strong> (self + the floors of its inputs). The budget handed to a child = ceiling − the parent's self cost − the floors of the other inputs. If the budget is below the child's floors, the branch is <strong>pruned</strong>.</div>
+        <div class="step solved"><b>SOLVED.</b> Dead branches are abandoned before their inputs are optimized. Because the floor is a true lower bound, pruning never drops the real optimum — it only saves work. And a pruned box is not dead forever: a later, larger ceiling can retry it.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Ceiling 1200 on the root: budget 1100 after self cost 100; floors 400 plus 450 equal 850 so it is not pruned; left child gets 650, right child 700. Inside the left join a nested loop alternative with self 800 gives budget minus 150 against floors 300, so it is pruned">
+          <rect x="230" y="14" width="300" height="40" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="39" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">ceiling = best so far = 1200</text>
+          <line x1="380" y1="54" x2="380" y2="72" stroke="#8a5a44" stroke-width="2.5"/>
+          <rect x="170" y="74" width="420" height="56" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="96" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">root Join · self 100</text>
+          <text x="380" y="116" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">budget = 1200 − 100 = 1100 · floors = 400 + 450 = 850 → keep</text>
+          <line x1="300" y1="130" x2="200" y2="164" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="460" y1="130" x2="560" y2="164" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <rect x="40" y="166" width="320" height="62" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="200" y="190" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">left Join(EMP,DEPT) · ceiling 650</text>
+          <text x="200" y="210" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">650 = 1100 − 850 + 400</text>
+          <rect x="400" y="166" width="320" height="62" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="560" y="190" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">right Join(BONUS,SALES) · ceiling 700</text>
+          <text x="560" y="210" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">700 = 1100 − 850 + 450</text>
+
+          <line x1="200" y1="228" x2="200" y2="250" stroke="#8a5a44" stroke-width="2.5"/>
+          <rect x="40" y="252" width="320" height="62" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="200" y="276" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">NestedLoop alternative · self 800</text>
+          <text x="200" y="296" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">budget 650 − 800 = −150 &lt; floors 300 → PRUNE</text>
+          <text x="560" y="276" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">the cheap algorithm keeps going</text>
+          <text x="560" y="296" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">its inputs are optimized normally</text>
+          <text x="380" y="322" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">a pruned box can be retried later if a larger ceiling arrives</text>
+        </svg>
+        <figcaption>The budget shrinks as it descends. A branch whose own cost already exceeds the budget is cut before its inputs are touched.</figcaption>
+      </figure>
+
+      <pre><code>// RelSubset.java:520 — the ceiling only ever rises, clamped to bestCost
+void startOptimize(RelOptCost ub) {
+  if (upperBound.isLt(ub)) { upperBound = ub; if (bestCost.isLt(upperBound)) upperBound = bestCost; }
+}
+
+// TopDownRuleDriver.java:712 — prune when the budget can't cover the floors
+if (upperForInput.isLt(lowerBoundSum)) return;
+
+// OptimizeInputs.java:743 — budget split per child
+upper = upperForInput.minus(lowerBoundSum).plus(lowerBounds.get(processingChild));
+
+// RelMdLowerBoundCost.java:59 — the floor: self + floors of inputs (logical → null → 0)</code></pre>
+
+      <div class="callout">
+        <strong>Admissibility is the contract.</strong> The floor must never <em>over</em>estimate the true minimum. If it did, a branch that could still win would be pruned and the optimizer would silently return a worse plan. An underestimating floor is merely conservative.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. WHOLE PICTURE ============ -->
+  <section id="s9">
+    <div class="section-head"><span class="num p">9</span><h2>The whole picture: the tree after all eight</h2></div>
+    <div class="panel">
+      <p>At the end the memo holds a DAG of boxes, each with a winner. Building the answer is a walk <em>down</em> the memo, taking <code>best</code> at every box.</p>
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="The final cheapest plan: EnumerableHashJoin over EnumerableHashJoin over scans of EMP and DEPT and EnumerableHashJoin over scans of BONUS and SALES, with total cost 950">
+          <rect x="270" y="16" width="220" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="380" y="38" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">EnumerableHashJoin</text>
+          <text x="380" y="56" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">cost 950</text>
+          <line x1="330" y1="68" x2="210" y2="112" stroke="#2a9d8f" stroke-width="2.5"/>
+          <line x1="430" y1="68" x2="550" y2="112" stroke="#2a9d8f" stroke-width="2.5"/>
+          <rect x="110" y="112" width="200" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="210" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">EnumerableHashJoin</text>
+          <text x="210" y="152" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">cost 400</text>
+          <rect x="450" y="112" width="220" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="560" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">EnumerableHashJoin</text>
+          <text x="560" y="152" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">cost 450</text>
+          <line x1="170" y1="164" x2="100" y2="208" stroke="#2a9d8f" stroke-width="2"/>
+          <line x1="250" y1="164" x2="290" y2="208" stroke="#2a9d8f" stroke-width="2"/>
+          <line x1="510" y1="164" x2="470" y2="208" stroke="#2a9d8f" stroke-width="2"/>
+          <line x1="600" y1="164" x2="660" y2="208" stroke="#2a9d8f" stroke-width="2"/>
+          <g font-family="Nunito" font-size="12" font-weight="700" text-anchor="middle" fill="#1c6f66">
+            <rect x="30" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="100" y="235" fill="#4d6220">Scan(EMP) 200</text>
+            <rect x="220" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="290" y="235" fill="#4d6220">Scan(DEPT) 100</text>
+            <rect x="410" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="480" y="235" fill="#4d6220">Scan(BONUS) 300</text>
+            <rect x="600" y="208" width="140" height="44" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="670" y="235" fill="#4d6220">Scan(SALES) 50</text>
+          </g>
+          <text x="380" y="284" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">buildCheapestPlan() walks the memo down, taking each box's <tspan font-weight="700">best</tspan></text>
+        </svg>
+        <figcaption>The result: an executable plan, chosen because every box's winner was compared against its alternatives.</figcaption>
+      </figure>
+      <p style="color:var(--ink-soft)">Compare with the starting tree: the shape is similar, but every node is now <strong>executable</strong> (<code>Enumerable</code>), every node has a <strong>price</strong>, and the plan was <strong>chosen</strong> rather than accepted.</p>
+    </div>
+  </section>
+
+  <!-- ============ 10. RECAP ============ -->
+  <section id="s10">
+    <div class="section-head"><span class="num b">10</span><h2>Recap: why / how / solved</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Concept</th><th>Why (problem)</th><th>How (mechanism)</th><th>Solved (outcome)</th><th>Code anchor</th></tr></thead>
+          <tbody>
+            <tr><td><strong>1 · Memoization</strong></td><td>120 complete trees re-derive the same 11 sub-joins</td><td>table keyed by (class, traits); solve once</td><td>sub-problems shared → tree becomes a DAG</td><td><code>RelSubset.bestCost</code>, <code>getWinnerCost()</code></td></tr>
+            <tr><td><strong>2 · Digest</strong></td><td>two rules build the same plan</td><td>structural key (class + traits + row type + terms + children)</td><td>memo is a set; no duplicate plan, no loop</td><td><code>deepEquals</code>, <code>mapDigestToRel</code></td></tr>
+            <tr><td><strong>3 · Equivalence</strong></td><td>same answer, different plan, separate places</td><td>one RelSet per answer; merge via <code>equivalentSet</code></td><td>all alternatives together; <code>canonize()</code> keeps references valid</td><td><code>RelSet.mergeWith</code>, <code>canonize</code></td></tr>
+            <tr><td><strong>4 · Rewriting</strong></td><td>only one plan exists initially</td><td>pattern + guard + replacement; <code>transformTo</code></td><td>class fills with equivalent alternatives</td><td><code>RelOptRuleOperand</code>, <code>transformTo</code></td></tr>
+            <tr><td><strong>5 · Traits</strong></td><td>sorted vs unsorted, logical vs executable</td><td>one RelSubset per trait set; converters bridge conventions</td><td>“best” is per box; logical costs ∞</td><td><code>RelTraitSet.satisfies</code>, <code>ConverterRule</code></td></tr>
+            <tr><td><strong>6 · Cost</strong></td><td>no way to rank alternatives</td><td>self + Σ inputs; rows from statistics × selectivity</td><td>every box can rank its members</td><td><code>computeSelfCost</code>, <code>getCost</code></td></tr>
+            <tr><td><strong>7 · Worklist</strong></td><td>who tries what next; stale parent prices</td><td>pop/fire/register until empty; heap propagation upward</td><td>terminates; every price tag is current</td><td><code>IterativeRuleDriver.drive</code>, <code>propagateCostImprovements</code></td></tr>
+            <tr><td><strong>8 · Branch &amp; bound</strong></td><td>hopeless branches still cost work</td><td>ceiling vs floor; budget split; prune when budget &lt; floors</td><td>dead branches cut early; optimum never lost</td><td><code>upperBound</code>, <code>OptimizeInputs:712</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        <strong>One sentence for the whole optimizer:</strong> build a table of sub-problems (1, 2, 3), fill it with equivalent alternatives (4), split it by physical properties (5), score each entry (6), run it to a fixpoint and keep prices current (7), and stop exploring anything you can prove cannot win (8).
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    One Query, Eight Concepts · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts
+  </footer>
+
+</div>
+</body>
+</html>
