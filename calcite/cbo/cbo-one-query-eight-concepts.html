@@ -163,6 +163,7 @@
     <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
     <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
     <a class="here" href="#top">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down →</a>
   </nav>
 
   <nav class="toc" aria-label="Contents">
@@ -476,45 +477,98 @@ if (equivExp != null) return registerSubset(set, getSubsetNonNull(equivExp));</c
     <div class="section-head"><span class="num p">3</span><h2>Equivalence classes + union-find</h2></div>
     <div class="panel">
       <div class="steps">
-        <div class="step why"><b>WHY — the problem.</b> <code>Join(EMP,DEPT)</code> and <code>Join(DEPT,EMP)</code> are different <em>plans</em> but the same <em>answer</em>. If they live in separate places, a consumer holding a reference to one cannot see the other's cheaper plan, and every merge has to be found twice.</div>
-        <div class="step how"><b>HOW — the mechanism.</b> One <strong>RelSet</strong> per answer holds all equivalent plans. When two sets turn out to be the same answer, they <strong>merge</strong>: the loser's <code>equivalentSet</code> pointer is aimed at the winner, its subsets and rels are re-homed, and <code>canonize()</code> redirects any stale reference.</div>
-        <div class="step solved"><b>SOLVED.</b> All alternatives for one answer sit together, so "the cheapest plan for this answer" is well defined; merging two classes is O(1) in pointers plus re-homing, and no one ever works on a dead class.</div>
+        <div class="step why"><b>WHY — the problem.</b> <code>Join(EMP,DEPT)</code> and <code>Join(DEPT,EMP)</code> are different <em>plans</em> but the same <em>answer</em>. If they live in separate classes, a parent that points at one of them <strong>cannot see the other's cheaper plan</strong>. And equivalence can be discovered <em>late</em> (a rule, or a child-set merge, proves two classes are the same) — so the grouping must be maintainable dynamically.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> One <strong>RelSet</strong> per answer holds all equivalent plans. When two sets turn out to be the same answer, <strong>merge</strong> them (union-find): the loser's <code>equivalentSet</code> points at the winner, its subsets and rels are re-homed, <code>best</code> becomes the cheaper of the two, and <code>canonize()</code> redirects any stale reference by walking the pointers to the leader.</div>
+        <div class="step solved"><b>SOLVED.</b> Every alternative for one answer sits in one class with one <code>best</code>: a parent sees the cheapest plan no matter which rule produced it, merges cost one pointer plus re-homing, and no one works on a dead class.</div>
       </div>
 
+      <h3>The whole story in 3 panels — before, merge, after</h3>
       <figure>
-        <svg viewBox="0 0 760 300" role="img" aria-label="Left: one RelSet containing Join EMP DEPT and Join DEPT EMP. Right: a merge where setA points its equivalentSet at setB and canonize redirects stale subsets">
-          <rect x="20" y="16" width="330" height="268" rx="14" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
-          <text x="185" y="42" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">one RelSet = one answer</text>
-          <rect x="44" y="60" width="282" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="185" y="84" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">Join(EMP, DEPT)</text>
-          <text x="185" y="102" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">same rows, order of inputs differs</text>
-          <rect x="44" y="124" width="282" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="185" y="148" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">Join(DEPT, EMP)</text>
-          <text x="185" y="166" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">produced by a commute rule</text>
-          <rect x="44" y="196" width="282" height="66" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
-          <text x="185" y="220" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">best = the cheaper of the two</text>
-          <text x="185" y="242" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">a consumer sees one answer with many plans</text>
+        <svg viewBox="0 0 960 430" role="img" aria-label="Storyboard: before, two RelSets for the same answer, the parent sees only one; merge, setB points its equivalentSet at setA and best becomes the minimum; after, one RelSet holds both plans and one best, canonize redirects stale references">
+          <!-- panels -->
+          <rect x="10" y="10" width="300" height="410" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="410" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="410" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
 
-          <rect x="390" y="16" width="350" height="268" rx="14" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
-          <text x="565" y="42" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#9a2f22">merging two classes</text>
-          <rect x="414" y="58" width="130" height="46" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
-          <text x="479" y="80" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">setA (loser)</text>
-          <text x="479" y="96" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">equivalentSet → B</text>
-          <rect x="586" y="58" width="130" height="46" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="651" y="80" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">setB (winner)</text>
-          <text x="651" y="96" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">survives</text>
-          <line x1="546" y1="81" x2="584" y2="81" stroke="#d9503f" stroke-width="3"/>
-          <rect x="414" y="124" width="302" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
-          <text x="565" y="148" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">re-home</text>
-          <text x="565" y="168" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">A's subsets and rels move into B; parents renamed</text>
-          <rect x="414" y="200" width="302" height="62" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
-          <text x="565" y="224" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">canonize()</text>
-          <text x="565" y="244" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">any stale reference follows the pointer to B</text>
+          <!-- animated spotlight -->
+          <rect x="10" y="10" width="300" height="410" rx="16" fill="none" stroke="#e6a817" stroke-width="5">
+            <animate attributeName="x" values="10;330;650" keyTimes="0;0.333;0.666" dur="9s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <defs>
+            <marker id="arre" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+            <marker id="arreR" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- ===== panel 1: BEFORE ===== -->
+          <text x="160" y="38" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">① BEFORE — same answer, two classes</text>
+          <rect x="55" y="52" width="210" height="34" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="160" y="74" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">parent plan (root Join)</text>
+          <line x1="160" y1="86" x2="160" y2="108" stroke="#8a5a44" stroke-width="2" marker-end="url(#arre)"/>
+
+          <rect x="35" y="110" width="250" height="66" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="160" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">setA = { Join(EMP,DEPT) }</text>
+          <text x="160" y="156" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">best = 400 ← parent sees this</text>
+
+          <rect x="35" y="196" width="250" height="66" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="160" y="220" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">setB = { Join(DEPT,EMP) }</text>
+          <text x="160" y="242" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">best = 350 — INVISIBLE</text>
+
+          <line x1="85" y1="178" x2="85" y2="194" stroke="#d9503f" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="160" y="292" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">no link between the two classes</text>
+          <text x="160" y="318" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">different trees, identical rows</text>
+          <text x="160" y="350" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">costs cannot be compared across classes</text>
+          <text x="160" y="392" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">why: a consumer holding one reference sees one answer</text>
+
+          <!-- ===== panel 2: MERGE ===== -->
+          <text x="480" y="38" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">② merge(A, B) — the union</text>
+          <rect x="350" y="52" width="260" height="126" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="480" y="76" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">setA (winner)</text>
+          <text x="480" y="98" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">Join(EMP,DEPT) · 400</text>
+          <text x="480" y="118" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">Join(DEPT,EMP) · 350</text>
+          <rect x="368" y="132" width="224" height="30" rx="8" fill="#fffdf8"/>
+          <text x="480" y="152" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">best = min(400, 350) = 350</text>
+
+          <rect x="350" y="212" width="260" height="46" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="480" y="232" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#9a2f22">setB (loser)</text>
+          <text x="480" y="250" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">equivalentSet → setA</text>
+          <line x1="480" y1="210" x2="480" y2="182" stroke="#d9503f" stroke-width="3" marker-end="url(#arreR)"/>
+
+          <text x="480" y="282" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">isSmaller: fewer parents · fewer rels · older id loses</text>
+          <text x="480" y="308" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">subsets and rels re-homed into A · parents renamed</text>
+          <text x="480" y="334" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">A keeps the cheaper best of the two</text>
+          <text x="480" y="368" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#d9503f">one pointer + re-home = the merge</text>
+          <text x="480" y="392" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">how: union-find; canonicalize stale references lazily</text>
+
+          <!-- ===== panel 3: AFTER ===== -->
+          <text x="800" y="38" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">③ AFTER — one class, one best</text>
+          <rect x="695" y="52" width="210" height="34" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="800" y="74" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">parent plan (root Join)</text>
+          <line x1="800" y1="86" x2="800" y2="108" stroke="#8a5a44" stroke-width="2" marker-end="url(#arre)"/>
+
+          <rect x="675" y="110" width="250" height="112" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="800" y="134" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">setA = the whole answer</text>
+          <text x="800" y="156" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">Join(EMP,DEPT) · 400</text>
+          <text x="800" y="176" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">Join(DEPT,EMP) · 350</text>
+          <rect x="693" y="186" width="214" height="28" rx="8" fill="#fffdf8"/>
+          <text x="800" y="205" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">best = 350 ← parent gets it ✓</text>
+
+          <rect x="690" y="252" width="220" height="44" rx="8" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="800" y="270" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">a stale reference to setB</text>
+          <text x="800" y="288" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">canonize() → A’s subset</text>
+          <line x1="800" y1="250" x2="800" y2="224" stroke="#8a5a44" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arre)"/>
+
+          <text x="800" y="334" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">all plans · one answer · one best</text>
+          <text x="800" y="356" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">no dead classes, no dangling references</text>
+          <text x="800" y="392" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">solved: cheapest across all truly equivalent plans</text>
         </svg>
-        <figcaption>Equivalence classes group all plans with the same answer; union-find keeps references valid when classes merge.</figcaption>
+        <figcaption>Why → how → solved in three panels. Before: two classes for one answer, so the parent cannot see the cheaper plan. Merge: one pointer plus re-homing, best becomes the minimum. After: one class, one best, stale references resolved by canonize().</figcaption>
       </figure>
 
-      <pre><code>// RelSet.java:364 — union: the loser points at the winner
+      <pre><code>// RelSet.java:77 — the link the merge creates
+@MonotonicNonNull RelSet equivalentSet;
+
+// RelSet.java:364 — union: the loser points at the winner
 otherSet.equivalentSet = this;
 
 // VolcanoPlanner.java:1083 — find: follow the pointers to the leader

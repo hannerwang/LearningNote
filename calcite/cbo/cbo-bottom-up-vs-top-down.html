@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bottom-up vs Top-down CBO — a TPC-DS query step by step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.84rem;line-height:1.55;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Left: bottom-up goes from leaves to root level by level. Right: top-down goes from the root goal down to leaves with ceiling and floor pruning">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+      <!-- left: bottom-up -->
+      <rect x="12" y="14" width="390" height="202" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="207" y="40" text-anchor="middle" font-family="Fredoka" font-size="16" font-weight="700" fill="#1c6f66">Bottom-up · leaves → root</text>
+      <rect x="147" y="54" width="120" height="30" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="2"/>
+      <text x="207" y="74" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">full set (root)</text>
+      <rect x="147" y="104" width="120" height="30" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="2"/>
+      <text x="207" y="124" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">pairs (subsets)</text>
+      <g font-family="Nunito" font-size="10" font-weight="700" text-anchor="middle" fill="#1c6f66">
+        <rect x="42" y="158" width="80" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="82" y="176" fill="#4d6220">D</text>
+        <rect x="167" y="158" width="80" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="207" y="176" fill="#4d6220">I</text>
+        <rect x="292" y="158" width="80" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/><text x="332" y="176" fill="#4d6220">S</text>
+      </g>
+      <line x1="82" y1="156" x2="170" y2="136" stroke="#1c6f66" stroke-width="1.5"/>
+      <line x1="207" y1="156" x2="207" y2="136" stroke="#1c6f66" stroke-width="1.5"/>
+      <line x1="332" y1="156" x2="244" y2="136" stroke="#1c6f66" stroke-width="1.5"/>
+      <line x1="207" y1="102" x2="207" y2="86" stroke="#1c6f66" stroke-width="2"/>
+      <text x="207" y="206" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">level by level · cost computed after inputs (post-order)</text>
+
+      <!-- right: top-down -->
+      <rect x="418" y="14" width="390" height="202" rx="14" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+      <text x="613" y="40" text-anchor="middle" font-family="Fredoka" font-size="16" font-weight="700" fill="#9a2f22">Top-down · root → leaves</text>
+      <rect x="533" y="54" width="160" height="32" rx="8" fill="#fffdf8" stroke="#9a2f22" stroke-width="2"/>
+      <text x="613" y="74" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">goal (root) · ceiling ∞</text>
+      <line x1="570" y1="88" x2="490" y2="122" stroke="#9a2f22" stroke-width="2"/>
+      <line x1="656" y1="88" x2="736" y2="122" stroke="#9a2f22" stroke-width="2"/>
+      <rect x="432" y="124" width="118" height="40" rx="8" fill="#fffdf8" stroke="#9a2f22" stroke-width="2"/>
+      <text x="491" y="140" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">alternative A</text>
+      <text x="491" y="155" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">try under budget</text>
+      <rect x="677" y="124" width="118" height="40" rx="8" fill="#fffdf8" stroke="#9a2f22" stroke-width="2"/>
+      <text x="736" y="140" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">alternative B</text>
+      <text x="736" y="155" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">budget = ceil − self</text>
+      <text x="613" y="206" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">ceiling vs floor prune before children are optimized</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan</div>
+    <h1>Bottom-up <span class="accent">vs</span> Top-down CBO</h1>
+    <p class="sub">Two directions of the same search — on one real TPC-DS query, with the cost tree from the “Cost” section, worked step by step in both directions.</p>
+    <div class="goal">
+      <strong>Same ingredients, opposite direction.</strong> Both use a memo (equivalence classes), a cost model (self + Σ inputs), and the same final answer. <strong>Bottom-up</strong> computes every subset from the leaves up; <strong>top-down</strong> starts at the goal and pushes budgets down, pruning with ceiling and floor.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a class="here" href="#top">Bottom-up vs Top-down</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#q">The query — TPC-DS Q3</a></li>
+      <li><a href="#setup">The shared setup &amp; numbers</a></li>
+      <li><a href="#bu">Bottom-up (System R DP) step by step</a></li>
+      <li><a href="#td">Top-down (Cascades / Calcite) step by step</a></li>
+      <li><a href="#diff">The difference, side by side</a></li>
+      <li><a href="#same">Same answer both ways</a></li>
+      <li><a href="#calcite">What Calcite actually runs</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. THE QUERY ============ -->
+  <section id="q">
+    <div class="section-head"><span class="num o">1</span><h2>The query — TPC-DS Q3</h2></div>
+    <p class="lead">A real, representative TPC-DS query from this repo (<span class="inl">plus/src/test/resources/sql/tpcds/03.sql</span>): three tables, two join predicates, two pushed-down filters.</p>
+    <div class="panel">
+      <pre><code>select  dt.d_year
+     ,item.i_brand_id brand_id
+     ,item.i_brand brand
+     ,sum(ss_sales_price) sum_agg
+from  date_dim dt
+     ,store_sales
+     ,item
+where dt.d_date_sk = store_sales.ss_sold_date_sk
+  and store_sales.ss_item_sk = item.i_item_sk
+  and item.i_manufact_id = 30
+  and dt.d_moy=12
+group by dt.d_year
+     ,item.i_brand
+     ,item.i_brand_id
+order by dt.d_year
+         ,sum_agg desc
+         ,brand_id
+LIMIT 100</code></pre>
+
+      <p>After filters are pushed down, the logical plan is: Sort → Aggregate → <strong>the join</strong>. The join order is the only real decision here:</p>
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Logical plan of TPC-DS Q3: Sort with limit over Aggregate over a join of date_dim filtered, store_sales and item filtered; the join order is the question">
+          <rect x="270" y="14" width="220" height="40" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="39" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">Sort(LIMIT 100)</text>
+          <line x1="380" y1="54" x2="380" y2="72" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="250" y="74" width="260" height="40" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="99" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">Aggregate(SUM(ss_sales_price))</text>
+          <line x1="380" y1="114" x2="380" y2="132" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="240" y="134" width="280" height="40" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="380" y="159" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">Join (3 tables) ← the question</text>
+
+          <line x1="380" y1="174" x2="135" y2="212" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="380" y1="174" x2="380" y2="212" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="380" y1="174" x2="625" y2="212" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="40" y="214" width="190" height="60" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="135" y="238" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Filter(d_moy = 12)</text>
+          <text x="135" y="258" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">date_dim  (D)</text>
+
+          <rect x="290" y="214" width="180" height="60" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="238" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">store_sales</text>
+          <text x="380" y="258" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">(S)</text>
+
+          <rect x="530" y="214" width="190" height="60" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="625" y="238" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Filter(i_manufact_id = 30)</text>
+          <text x="625" y="258" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">item  (I)</text>
+
+          <text x="380" y="304" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">predicates: D.d_date_sk = S.ss_sold_date_sk   ·   S.ss_item_sk = I.i_item_sk</text>
+          <text x="380" y="322" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">join graph: D — S — I (no direct predicate between D and I)</text>
+        </svg>
+        <figcaption>We focus on the 3-table join. Sort and Aggregate sit above it and do not change the join-order question.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 2. SHARED SETUP ============ -->
+  <section id="setup">
+    <div class="section-head"><span class="num b">2</span><h2>The shared setup &amp; numbers</h2></div>
+    <div class="panel">
+      <p>Both algorithms use the same cost model as the “Cost” section: <strong>total(node) = self(node) + Σ total(inputs)</strong>, with the default cost = <code>rows</code>. The numbers below are illustrative, chosen to make the arithmetic visible.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Node</th><th>Rows out</th><th>Self cost</th><th>Total cost</th></tr></thead>
+          <tbody>
+            <tr><td>D = date_dim, Filter(d_moy=12) + Scan</td><td>1,000</td><td>1,000</td><td><strong>1,000</strong></td></tr>
+            <tr><td>I = item, Filter(i_manufact_id=30) + Scan</td><td>100</td><td>100</td><td><strong>100</strong></td></tr>
+            <tr><td>S = store_sales, Scan</td><td>100,000</td><td>100,000</td><td><strong>100,000</strong></td></tr>
+            <tr><td>Join(D, S)</td><td>50,000</td><td>50,000</td><td><strong>50,000 + 1,000 + 100,000 = 151,000</strong></td></tr>
+            <tr><td>Join(I, S)</td><td>556</td><td>556</td><td><strong>556 + 100 + 100,000 = 100,656</strong></td></tr>
+            <tr><td>Join over (D,S) with I</td><td>280</td><td>280</td><td><strong>151,000 + 100 + 280 = 151,380</strong></td></tr>
+            <tr class="hot"><td>Join over (I,S) with D</td><td>280</td><td>280</td><td><strong>100,656 + 1,000 + 280 = 101,936</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">The join order <strong>(I ⋈ S) ⋈ D</strong> is cheaper: it joins the heavily filtered <code>item</code> with the big fact table first, shrinking 100,000 rows to 556 before touching <code>date_dim</code>. <code>D ⋈ I</code> has no join predicate → a Cartesian product → not a useful join candidate.</p>
+    </div>
+  </section>
+
+  <!-- ============ 3. BOTTOM-UP ============ -->
+  <section id="bu">
+    <div class="section-head"><span class="num teal">3</span><h2>Bottom-up (System R DP) step by step</h2></div>
+    <p class="lead">Classic dynamic programming by subset size: solve all 1-table subsets, then all 2-table subsets, then the full set. Each subset's cheapest plan is stored once and reused by bigger subsets.</p>
+    <div class="panel">
+
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> The number of join orders grows factorially. A DP avoids re-deriving the same sub-join: any optimal plan for a larger set must contain an optimal plan for its subset (<strong>optimal substructure</strong>).</div>
+        <div class="step how"><b>HOW — the mechanism.</b> A table <code>DP[subset]</code>. Level 1 = single-table scans. Level k = for each k-table subset, combine each best (k−1)-table plan with the remaining table; keep the cheapest. All costs are computed bottom-up: leaves first, then their parents (post-order).</div>
+        <div class="step solved"><b>SOLVED.</b> The full-set entry is the cheapest plan. Read back the choices (back-pointers) to get the ordered join tree. Lookup order is deterministic: level 1 → 2 → 3.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 520" role="img" aria-label="Bottom-up DP levels for TPC-DS Q3: level 1 leaves D 1000, I 100, S 100000; level 2 pairs D-S 151000 and I-S 100656; level 3 root picks min 151380 and 101936 equals 101936">
+          <!-- level 3: root -->
+          <rect x="170" y="18" width="420" height="92" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+          <text x="380" y="44" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#4d6220">level 3 · full set {D, I, S}</text>
+          <text x="380" y="66" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">candidate via {D,S}: 151,000 + 100 + 280 = 151,380</text>
+          <text x="380" y="84" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">candidate via {I,S}: 100,656 + 1,000 + 280 = 101,936 ✓</text>
+          <text x="380" y="102" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">pick min → DP[{D,I,S}] = 101,936</text>
+
+          <!-- arrows level 2 -> level 3 -->
+          <line x1="200" y1="200" x2="300" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="560" y1="200" x2="460" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <!-- level 2 -->
+          <rect x="24" y="200" width="340" height="88" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="194" y="226" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">level 2 · DP[{D, S}]</text>
+          <text x="194" y="248" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">self 50,000 + 1,000 + 100,000</text>
+          <text x="194" y="270" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="700" fill="#1c6f66">= 151,000</text>
+
+          <rect x="396" y="200" width="340" height="88" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="566" y="226" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">level 2 · DP[{I, S}]</text>
+          <text x="566" y="248" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">self 556 + 100 + 100,000</text>
+          <text x="566" y="270" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="700" fill="#1c6f66">= 100,656</text>
+
+          <!-- note {D,I} -->
+          <rect x="150" y="306" width="460" height="40" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="380" y="331" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">DP[{D, I}]: no join predicate → Cartesian product → not kept</text>
+
+          <!-- arrows leaves -> level 2 -->
+          <line x1="130" y1="420" x2="140" y2="290" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="300" y1="420" x2="330" y2="290" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="460" y1="420" x2="430" y2="290" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="630" y1="420" x2="590" y2="290" stroke="#8a5a44" stroke-width="1.5"/>
+
+          <!-- level 1 leaves -->
+          <rect x="24" y="420" width="230" height="70" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="139" y="446" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">level 1 · D (date_dim)</text>
+          <text x="139" y="468" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">rows 1,000 · cost 1,000</text>
+          <rect x="265" y="420" width="230" height="70" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="446" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">level 1 · I (item)</text>
+          <text x="380" y="468" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">rows 100 · cost 100</text>
+          <rect x="506" y="420" width="230" height="70" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="621" y="446" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">level 1 · S (store_sales)</text>
+          <text x="621" y="468" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">rows 100,000 · cost 100,000</text>
+
+          <text x="380" y="512" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">compute direction: level 1 → level 2 → level 3 · cache every subset's best · read back-pointers for the plan</text>
+        </svg>
+        <figcaption>Bottom-up on TPC-DS Q3: three levels, cheapest plan per subset, full set last. Cost of each node = self + children, so costs are naturally computed post-order from the leaves.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>What "best per subset" means.</strong> Once <code>DP[{D,S}] = 151,000</code> is kept, the level-3 candidate only needs that one number — not the two alternative plans for <code>{D,S}</code>. That is optimal substructure: a larger optimal plan can only use the optimal plan of each subset (with <em>interesting orders</em> — e.g. sorted variants — kept as extra states if the physical properties need them).
+      </div>
+
+      <div class="callout olive">
+        <strong>Bottom-up in one line:</strong> fill the DP table level by level, smallest subsets first; when the full set is filled, read the choices back. Deterministic, exhaustive over connected subsets, no global bound pruning.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. TOP-DOWN ============ -->
+  <section id="td">
+    <div class="section-head"><span class="num t">4</span><h2>Top-down (Cascades / Calcite) step by step</h2></div>
+    <p class="lead">Start at the root goal and push a budget down. The first physical plan found sets the ceiling; every later alternative must beat it, and is pruned as soon as its floor (the cheapest it could possibly be) already exceeds its budget.</p>
+    <div class="panel">
+
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Bottom-up must fill every subset before it knows the full set's price. Top-down knows a <em>ceiling</em> as soon as one complete plan is found, so it can abandon any branch whose <em>floor</em> can no longer beat it.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> A goal group at the root is optimized first, with a ceiling. Rules generate alternatives on demand. For each alternative, the budget for inputs = <code>ceiling − self − Σ floor(other inputs)</code>. If the budget is below the inputs' floors → prune.</div>
+        <div class="step solved"><b>SOLVED.</b> Only alternatives that can still win are expanded; the root's <code>best</code> is the cheapest plan. The answer is identical to bottom-up — the saving is work, not correctness.</div>
+      </div>
+
+      <!-- Step-by-step narration -->
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Step</th><th>What happens at the top-down driver</th><th>Numbers on TPC-DS Q3</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Root group <code>G0</code> = the 3-table join answer. Its ceiling is ∞ (nothing found yet).</td><td>ceiling = ∞</td></tr>
+            <tr><td>2</td><td>Rules (commute / associate) put both logical orders in the same equivalence class: <strong>A</strong> = <code>(D⋈S)⋈I</code> and <strong>B</strong> = <code>(I⋈S)⋈D</code>.</td><td>two alternatives, one class</td></tr>
+            <tr><td>3</td><td>Optimize <strong>A</strong> first. With ceiling ∞ nothing is pruned: optimize <code>D⋈S</code> → 151,000, then the root → 151,380. <strong>The ceiling becomes 151,380.</strong></td><td>ceiling = 151,380</td></tr>
+            <tr class="hot"><td>4</td><td>Try <strong>B</strong>. Budget for the root's inputs = 151,380 − 280 = <strong>151,100</strong>. Floors of the inputs = floor(I⋈S) 100,656 + floor(D) 1,000 = <strong>101,656</strong>. 151,100 ≥ 101,656 → <strong>not pruned</strong>; B's inner join gets budget 150,100 (formula below) and succeeds at 100,656.</td><td>B total = 101,936 &lt; ceiling → <strong>ceiling = 101,936</strong></td></tr>
+            <tr><td>5</td><td>If B had been tried first, the order would prune A: ceiling 101,936 → budget for A's inputs = 101,936 − 280 = <strong>101,656</strong>; floors of A's inputs = floor(D⋈S) 151,000 + floor(I) 100 = <strong>151,100</strong>; <strong>101,656 &lt; 151,100 → PRUNE</strong>.</td><td>A would be dropped before its inputs are optimized</td></tr>
+            <tr><td>6</td><td>Stack empties. <code>G0.best = B</code> (101,936); walk down the memo taking <code>best</code> at each box → the plan.</td><td>final plan: <code>Join(Join(I,S),D)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 520" role="img" aria-label="Top-down on TPC-DS Q3: root ceiling infinity, alternative A sets ceiling 151380, alternative B checked with budget 151100 vs floors 101656, then B sets ceiling 101936; if B were first, A budget 101656 is below floors 151100 and is pruned">
+          <!-- start -->
+          <rect x="190" y="14" width="380" height="44" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="380" y="42" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">root group G0 · ceiling = ∞</text>
+
+          <!-- arrows to alternatives -->
+          <line x1="300" y1="58" x2="185" y2="96" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="460" y1="58" x2="575" y2="96" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <!-- A -->
+          <rect x="40" y="98" width="290" height="96" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="185" y="122" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">A = (D⋈S)⋈I</text>
+          <text x="185" y="144" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">D⋈S: 50,000 + 1,000 + 100,000 = 151,000</text>
+          <text x="185" y="164" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">root: 280 + 151,000 + 100</text>
+          <text x="185" y="184" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">total = 151,380</text>
+
+          <!-- B -->
+          <rect x="430" y="98" width="290" height="96" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="575" y="122" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">B = (I⋈S)⋈D</text>
+          <text x="575" y="144" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">I⋈S: 556 + 100 + 100,000 = 100,656</text>
+          <text x="575" y="164" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">root: 280 + 100,656 + 1,000</text>
+          <text x="575" y="184" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">total = 101,936 ✓</text>
+
+          <!-- ceiling after A -->
+          <rect x="40" y="216" width="290" height="52" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="185" y="238" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">ceiling ← 151,380</text>
+          <text x="185" y="256" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">A is a complete plan → sets the bound</text>
+
+          <!-- B budget check -->
+          <rect x="430" y="216" width="290" height="92" rx="9" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="575" y="238" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">try B under ceiling 151,380</text>
+          <text x="575" y="258" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">budget = 151,380 − 280 = 151,100</text>
+          <text x="575" y="278" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">floors = 100,656 + 1,000 = 101,656</text>
+          <text x="575" y="297" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">151,100 ≥ 101,656 → not pruned ✓</text>
+
+          <!-- new ceiling -->
+          <rect x="190" y="326" width="380" height="44" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="380" y="354" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">B completes → ceiling ← 101,936</text>
+
+          <!-- reverse-order prune -->
+          <rect x="40" y="392" width="680" height="102" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="380" y="418" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">if B were tried first → A would be pruned</text>
+          <text x="380" y="442" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">ceiling 101,936 → budget for A’s inputs = 101,936 − 280 = 101,656</text>
+          <text x="380" y="462" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">floors of A’s inputs = floor(D⋈S) 151,000 + floor(I) 100 = 151,100</text>
+          <text x="380" y="482" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">101,656 &lt; 151,100 → PRUNE before optimizing inputs</text>
+
+          <text x="380" y="512" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">budget(child) = ceiling − self − Σ floor(other inputs) · prune at OptimizeInputs.perform():712</text>
+        </svg>
+        <figcaption>Top-down on TPC-DS Q3: try A (ceiling 151,380), then B (fits under budget, ceiling 101,936). Reverse the order and A is pruned — same winner, less work.</figcaption>
+      </figure>
+
+      <pre><code>// OptimizeInputs.java:743 — the budget split handed to each child
+upper = upperForInput.minus(lowerBoundSum).plus(lowerBounds.get(processingChild));
+//      = (ceiling − self(parent)) − Σ floor(other inputs) + floor(this input)
+
+// TopDownRuleDriver.java:712 — prune when the budget can't cover the floors
+if (upperForInput.isLt(lowerBoundSum)) return;
+
+// RelSubset.java:520 — the ceiling only ever tightens
+void startOptimize(RelOptCost ub) {
+  if (upperBound.isLt(ub)) { upperBound = ub; if (bestCost.isLt(upperBound)) upperBound = bestCost; }
+}</code></pre>
+
+      <div class="callout">
+        <strong>Why pruning is sound.</strong> The floor is a true lower bound (self + the inputs' floors, never above the real cost). If even the floor exceeds the budget, no completion of this branch can beat the current ceiling — so dropping it cannot lose the optimum. An <em>over</em>estimating floor would be unsound; an under-estimating one is merely conservative.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. DIFF ============ -->
+  <section id="diff">
+    <div class="section-head"><span class="num p">5</span><h2>The difference, side by side</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Aspect</th><th>Bottom-up (System R DP)</th><th>Top-down (Cascades / Calcite TopDownRuleDriver)</th></tr></thead>
+          <tbody>
+            <tr><td>Direction</td><td>leaves → root, level by level (subset size 1, 2, 3 …)</td><td>root → leaves, goal group first</td></tr>
+            <tr><td>Starting point</td><td>single-table scans</td><td>the root logical expression + its required properties</td></tr>
+            <tr><td>What drives exploration</td><td>a fixed DP loop over subsets</td><td>rules generating alternatives on demand</td></tr>
+            <tr><td>What is memoized</td><td><code>DP[subset]</code> (one best plan per subset / interesting order)</td><td>box by (equivalence class, trait set): <code>best</code> / <code>bestCost</code></td></tr>
+            <tr><td>Pruning</td><td>keep only the cheapest plan per subset (dominance)</td><td>ceiling vs floor branch-and-bound; budget split per child</td></tr>
+            <tr><td>When cost is known</td><td>after inputs — post-order, naturally</td><td>as soon as a plan completes; it then raises the ceiling for everyone else</td></tr>
+            <tr><td>Order sensitivity</td><td>none (level order is fixed)</td><td>yes: the first plan sets the ceiling; pruning depends on it</td></tr>
+            <tr><td>Properties (sort, …)</td><td>“interesting orders”: keep the cheapest plan per order per subset</td><td>requirements pushed top-down; enforcers / converters bridge</td></tr>
+            <tr><td>Logical vs physical</td><td>usually two phases (enumerate orders, then pick algorithms)</td><td>unified: the same rules rewrite logical → physical</td></tr>
+            <tr><td>Work</td><td>all connected subsets (~2<sup>n</sup>)</td><td>only groups the goal reaches, minus everything pruned</td></tr>
+            <tr><td>Termination</td><td>full set filled</td><td>root group has its winner</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. SAME ANSWER ============ -->
+  <section id="same">
+    <div class="section-head"><span class="num o">6</span><h2>Same answer both ways</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 250" role="img" aria-label="Both bottom-up and top-down converge on the same plan Join(Join(I,S),D) with cost 101936">
+          <rect x="30" y="24" width="250" height="66" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="155" y="52" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">Bottom-up DP</text>
+          <text x="155" y="74" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">fills every subset, picks 101,936</text>
+          <rect x="480" y="24" width="250" height="66" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="605" y="52" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">Top-down driver</text>
+          <text x="605" y="74" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">tries A, then B; prunes what can’t win</text>
+
+          <line x1="280" y1="58" x2="380" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+          <line x1="480" y1="58" x2="380" y2="112" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <rect x="180" y="114" width="400" height="62" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+          <text x="380" y="140" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#4d6220">Join( Join(I, S), D ) · 101,936</text>
+          <text x="380" y="162" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">the same cheapest plan, reached two different ways</text>
+
+          <text x="380" y="220" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">same cost model (self + Σ inputs) · same memo (classes + traits) · different direction and pruning</text>
+        </svg>
+        <figcaption>Both algorithms arrive at the same cheapest join order. They differ in how much work is done on the way.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 7. CALCITE ============ -->
+  <section id="calcite">
+    <div class="section-head"><span class="num b">7</span><h2>What Calcite actually runs</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Driver</th><th>How it explores</th><th>Which idea it matches</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><code>IterativeRuleDriver</code></td><td>pops rule matches from a FIFO queue and fires them until the queue is empty — no ceiling, no pruning</td><td>the “bottom-up” side in spirit: unbounded saturation over the rule space (not literally System R's subset DP)</td><td><strong>default</strong> (<code>calcite.planner.topdown.opt=false</code>)</td></tr>
+            <tr><td><code>TopDownRuleDriver</code></td><td>task stack from the root, ceiling/floor branch-and-bound, budget split per child</td><td>the Cascades top-down model</td><td>opt-in (CALCITE-3916, 1.24; enabling by default is CALCITE-4052, still open)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">Both are rule-driven and both use the same memo; the difference is <em>how the driver schedules and prunes</em>. System R's subset DP is the classic text-book bottom-up algorithm; Calcite's planners are rule-based rather than a hand-written DP loop.</p>
+    </div>
+  </section>
+
+  <footer>
+    Bottom-up vs Top-down CBO · a TPC-DS Q3 walk-through<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down
+  </footer>
+
+</div>
+</body>
+</html>
