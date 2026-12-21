@@ -233,6 +233,207 @@ private static RelSubset canonize(final RelSubset subset) {
         <code>assertThat(setA.equivalentSet, sameInstance(setB));</code>
         Supporting unit test: <code>RelSetTest.testAddRelNodeWithDifferentRowType</code> — adding a rel with a different row type throws <code>AssertionError</code> (one class must produce one row type).
       </div>
+
+      <h3>The test in full — <code>VolcanoPlannerTest.testSetMergeWithCycle</code></h3>
+      <pre><code>  /** Test case for
+   * &lt;a href="https://issues.apache.org/jira/browse/CALCITE-4514"&gt;[CALCITE-4514]
+   * Fine tune the merge order of two RelSets&lt;/a&gt;. When the merging RelSets,
+   * if they are both parents of each other (that is, there is a 1-cycle), we
+   * should merge the less popular/smaller/younger set into the more
+   * popular/bigger/older one. */
+  @Test void testSetMergeWithCycle() {
+    VolcanoPlanner planner = new VolcanoPlanner();
+    planner.addRelTraitDef(ConventionTraitDef.INSTANCE);
+    RelOptCluster cluster = newCluster(planner);
+
+    NoneLeafRel leafRel = new NoneLeafRel(cluster, "a");
+    NoneSingleRel singleRelA = new NoneSingleRel(cluster, leafRel);
+    NoneSingleRel singleRelB = new NoneSingleRel(cluster, singleRelA);
+
+    planner.setRoot(singleRelA);
+    RelSet setA = planner.ensureRegistered(singleRelA, null).getSet();
+    RelSet setB = planner.ensureRegistered(leafRel, null).getSet();
+
+    // Create the relSet dependency cycle, so that both sets are parent of each
+    // other.
+    planner.ensureRegistered(singleRelB, leafRel);
+
+    // trigger the set merge
+    planner.ensureRegistered(singleRelB, singleRelA);
+
+    // setA and setB have the same popularity (parentRels.size()).
+    // Since setB is larger than setA, setA should be merged into setB.
+    assertThat(setA.equivalentSet, sameInstance(setB));
+  }</code></pre>
+
+      <p style="color:var(--ink-soft)"><code>NoneLeafRel</code> / <code>NoneSingleRel</code> are tiny test rels from <code>PlannerTests</code>: trait <code>Convention.NONE</code>, infinite cost. That is why the test is about the <strong>memo</strong>, not costing.</p>
+
+      <h3>Line by line → the design</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Test line</th><th>What happens in the planner</th><th>Design element</th></tr></thead>
+          <tbody>
+            <tr><td><code>new VolcanoPlanner(); addRelTraitDef(ConventionTraitDef.INSTANCE)</code></td><td>A planner that knows the convention trait (NONE vs physical)</td><td>the CBO shell</td></tr>
+            <tr><td><code>leafRel = new NoneLeafRel(cluster, "a")</code></td><td>A leaf in <code>Convention.NONE</code> (cost ∞)</td><td>a logical plan</td></tr>
+            <tr><td><code>singleRelA = new NoneSingleRel(leafRel)</code></td><td>A one-input node over the leaf</td><td>logical plan (one input)</td></tr>
+            <tr><td><code>singleRelB = new NoneSingleRel(singleRelA)</code></td><td>Another one-input node</td><td>the third rel</td></tr>
+            <tr><td><code>planner.setRoot(singleRelA)</code></td><td>Registers <code>singleRelA</code> and recursively <code>leafRel</code>; creates two <code>RelSet</code>s</td><td><code>registerImpl</code> builds setA (singleRelA) and setB (leafRel); one NONE subset each</td></tr>
+            <tr><td><code>setA = ensureRegistered(singleRelA, null).getSet()</code></td><td>Returns the set of singleRelA</td><td><code>RelSet</code> A</td></tr>
+            <tr><td><code>setB = ensureRegistered(leafRel, null).getSet()</code></td><td>Returns the set of leafRel</td><td><code>RelSet</code> B</td></tr>
+            <tr><td><code>ensureRegistered(singleRelB, leafRel)</code></td><td>singleRelB is new → <code>register(singleRelB, equivRel=leafRel)</code> puts it into setB (they are now equivalent). Now setA is a parent of setB and setB is a parent of setA → <strong>cycle</strong></td><td><code>ensureRegistered</code> + <code>register(rel, equivRel)</code>; the cycle</td></tr>
+            <tr class="hot"><td><code>ensureRegistered(singleRelB, singleRelA)</code></td><td>singleRelB is already in setB; equivRel singleRelA is in setA; sets differ → <code>merge(setA, setB)</code></td><td><code>merge()</code> — the union</td></tr>
+            <tr><td><code>merge</code> internals</td><td>Detects the 1-cycle → <code>swap = isSmaller(setA, setB)</code>: same <code>parents.size</code>; <code>rels.size</code> 1 &lt; 2 → setA is smaller → swap so setB survives</td><td><code>isSmaller()</code> + merge direction (CALCITE-4514)</td></tr>
+            <tr><td><code>assertThat(setA.equivalentSet, sameInstance(setB))</code></td><td>Loser points at winner</td><td>the union-find pointer; <code>canonize()</code> follows it</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <pre><code>// VolcanoPlanner.java:601 — what ensureRegistered does when the rel already exists
+if (subset != null) {
+  if (equivRel != null) {
+    final RelSubset equivSubset = getSubsetNonNull(equivRel);
+    if (subset.set != equivSubset.set) {
+      merge(equivSubset.set, subset.set);    // ← the test's last line triggers this
+    }
+  }
+  result = canonize(subset);
+}
+
+// VolcanoPlanner.java:1208 — how "smaller" is decided
+private static boolean isSmaller(RelSet set1, RelSet set2) {
+  if (set1.parents.size() != set2.parents.size()) return set1.parents.size() &lt; set2.parents.size();
+  if (set1.rels.size() != set2.rels.size()) return set1.rels.size() &lt; set2.rels.size();
+  return set1.id &gt; set2.id;
+}</code></pre>
+
+      <h3>Watch it happen — the test as a 3-step storyboard</h3>
+      <figure>
+        <svg viewBox="0 0 960 400" role="img" aria-label="Storyboard of testSetMergeWithCycle: step 1 setRoot creates setA for singleRelA and setB for leafRel; step 2 ensureRegistered(singleRelB, leafRel) puts singleRelB into setB and creates a cycle; step 3 ensureRegistered(singleRelB, singleRelA) merges setA into setB, so setA.equivalentSet points to setB">
+          <rect x="10" y="10" width="300" height="380" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="380" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="380" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <!-- animated spotlight cycling through the 3 panels -->
+          <rect x="10" y="10" width="300" height="380" rx="16" fill="none" stroke="#e6a817" stroke-width="5">
+            <animate attributeName="x" values="10;330;650" keyTimes="0;0.333;0.666" dur="9s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <defs>
+            <marker id="arrc" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- ===== panel 1 ===== -->
+          <text x="160" y="40" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">① setRoot(singleRelA)</text>
+          <rect x="60" y="56" width="200" height="30" rx="8" fill="#fffdf8" stroke="#b0824f" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="160" y="76" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">singleRelB (not registered)</text>
+          <line x1="160" y1="86" x2="160" y2="100" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="60" y="100" width="200" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="160" y="120" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">singleRelA</text>
+          <line x1="160" y1="130" x2="160" y2="144" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="60" y="144" width="200" height="30" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="160" y="164" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">leafRel</text>
+          <rect x="30" y="210" width="260" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="160" y="232" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">setA = { singleRelA }</text>
+          <text x="160" y="250" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">one RelSet</text>
+          <rect x="30" y="280" width="260" height="52" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="160" y="302" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">setB = { leafRel }</text>
+          <text x="160" y="320" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">one RelSet</text>
+          <text x="160" y="366" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">registerImpl: one set per answer</text>
+
+          <!-- ===== panel 2 ===== -->
+          <text x="480" y="40" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">② ensureRegistered(singleRelB, leafRel)</text>
+          <rect x="350" y="60" width="260" height="58" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="480" y="84" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">setA = { singleRelA }</text>
+          <text x="480" y="102" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">singleRelA’s input is in setB</text>
+          <rect x="350" y="160" width="260" height="84" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="480" y="184" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">setB = { leafRel, singleRelB }</text>
+          <rect x="390" y="196" width="180" height="30" rx="8" fill="#fffdf8" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="480" y="216" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">+ singleRelB (equivalent)</text>
+          <path d="M 604 120 Q 624 140 604 158" fill="none" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrc)"/>
+          <path d="M 356 158 Q 336 140 356 120" fill="none" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrc)"/>
+          <text x="480" y="272" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">cycle: setA ↔ setB</text>
+          <text x="480" y="294" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">singleRelA needs setB; singleRelB needs setA</text>
+          <text x="480" y="366" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">now each set is a parent of the other</text>
+
+          <!-- ===== panel 3 ===== -->
+          <text x="800" y="40" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">③ ensureRegistered(singleRelB, singleRelA)</text>
+          <rect x="670" y="56" width="260" height="50" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="800" y="78" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">setA (size 1) — the loser</text>
+          <text x="800" y="96" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">isSmaller(setA, setB) = true</text>
+          <line x1="800" y1="108" x2="800" y2="146" stroke="#d9503f" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrc)">
+            <animate attributeName="stroke-dashoffset" from="0" to="28" dur="1.2s" repeatCount="indefinite"/>
+          </line>
+          <text x="812" y="130" font-family="Nunito" font-size="10" font-weight="700" fill="#d9503f">equivalentSet</text>
+          <rect x="670" y="150" width="260" height="60" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="800" y="174" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">setB (size 2) — the winner</text>
+          <text x="800" y="194" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">parents.size equal; rels.size 1 &lt; 2</text>
+          <rect x="670" y="240" width="260" height="96" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="800" y="264" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">assert ✓</text>
+          <text x="800" y="286" text-anchor="middle" font-family="Nunito" font-size="11" fill="#4d6220">setA.equivalentSet == setB</text>
+          <text x="800" y="306" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">canonize() now follows the pointer</text>
+          <text x="800" y="366" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">union-find: the loser points at the winner</text>
+        </svg>
+        <figcaption>Animated spotlight cycles through the 3 steps. Step 2 creates the cycle; step 3 merges setA into setB because setB is larger.</figcaption>
+      </figure>
+
+      <h3>The supporting unit test — <code>RelSetTest</code></h3>
+      <pre><code>  /** Tests for adding RelNode with same RelDataType. */
+  @Test void testAddRelNodeWithSameRowType() {
+    RelBuilder builder = createRelBuilder();
+    RelNode relNodeA =
+        builder.scan("myTable").project(builder.field("a")).build();
+    RelNode relNodeE =
+        builder.scan("myTable").project(builder.field("e")).build();
+    RelSet relSet =
+        new RelSet(1,
+            Util.minus(RelOptUtil.getVariablesSet(relNodeA),
+                relNodeA.getVariablesSet()),
+            RelOptUtil.getVariablesUsed(relNodeA));
+    relSet.add(relNodeA);
+    relSet.add(relNodeE);
+  }
+
+  /** Tests for adding RelNode with different RelDataType. */
+  @Test void testAddRelNodeWithDifferentRowType() {
+    RelBuilder builder = createRelBuilder();
+    RelNode relNodeA =
+        builder.scan("myTable").project(builder.field("a")).build();
+    RelNode relNodeN =
+        builder.scan("myTable").project(builder.field("n1")).build();
+    RelSet relSet =
+        new RelSet(1,
+            Util.minus(RelOptUtil.getVariablesSet(relNodeA),
+                relNodeA.getVariablesSet()),
+            RelOptUtil.getVariablesUsed(relNodeA));
+    relSet.add(relNodeA);
+    assertThrows(AssertionError.class, () -> relSet.add(relNodeN));
+  }</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 180" role="img" aria-label="RelSetTest: project(a) and project(e) both produce one BIGINT column, so they share a RelSet; project(n1) produces a nested ROW type, so adding it throws AssertionError">
+          <rect x="20" y="20" width="220" height="58" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="130" y="44" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">project(a)</text>
+          <text x="130" y="64" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">1 column: BIGINT</text>
+          <rect x="20" y="92" width="220" height="58" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="130" y="116" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">project(e)</text>
+          <text x="130" y="136" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">1 column: BIGINT</text>
+          <text x="130" y="172" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">same row type (names differ) → one set ✓</text>
+
+          <rect x="520" y="20" width="220" height="58" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="630" y="44" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">project(n1)</text>
+          <text x="630" y="64" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">1 column: nested ROW type</text>
+          <line x1="244" y1="50" x2="516" y2="50" stroke="#8a5a44" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="380" y="42" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">add → AssertionError ✗</text>
+          <text x="630" y="104" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">verifyTypeEquivalence throws</text>
+          <text x="380" y="140" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">a RelSet = one answer = one row type (field names may differ)</text>
+        </svg>
+        <figcaption>RelSetTest pins the invariant: all members of a RelSet must have the same row type, except field names.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>How RelSetTest maps to the design:</strong> <code>myTable</code> has columns <code>a</code> and <code>e</code> both <code>BIGINT</code>, and <code>n1</code> a nested ROW. So <code>project(a)</code> and <code>project(e)</code> have the <em>same row type except field names</em> → both may join one <code>RelSet</code>. <code>project(n1)</code> has a different type → <code>RelSet.addInternal</code> calls <code>RelOptUtil.verifyTypeEquivalence</code> and throws. That is the “same answer” invariant: everything in a set must be interchangeable, so a row type mismatch is a bug, not a choice.
+      </div>
+
       <div class="callout olive"><strong>You've got it if:</strong> you can explain why merging = “add the items <em>and</em> fix every pointer,” and why <code>canonize()</code> does that lazily.</div>
     </div>
   </section>
