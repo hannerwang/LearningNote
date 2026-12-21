@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 1 — The Memo: RelSet, RelSubset, traits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.84rem;line-height:1.55;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 220" role="img" aria-label="The memo: a RelSet box containing RelSubset boxes for different trait sets, each storing best and best cost">
+      <rect x="0" y="0" width="820" height="220" rx="20" fill="#fffdf8"/>
+      <text x="410" y="36" text-anchor="middle" font-family="Fredoka" font-size="18" font-weight="700" fill="#8a5a44">The memo · one answer → many trait boxes → one best each</text>
+      <rect x="24" y="52" width="772" height="148" rx="14" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+      <text x="410" y="78" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">RelSet = one answer (the equivalence class)</text>
+      <rect x="48" y="94" width="220" height="88" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+      <text x="158" y="118" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">RelSubset · NONE</text>
+      <text x="158" y="140" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">logical sketch</text>
+      <text x="158" y="162" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">bestCost = ∞</text>
+      <rect x="296" y="94" width="220" height="88" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="406" y="118" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">RelSubset · ENUM []</text>
+      <text x="406" y="140" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">best = HashJoin</text>
+      <text x="406" y="162" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">bestCost = 1200</text>
+      <rect x="544" y="94" width="220" height="88" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+      <text x="654" y="118" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">RelSubset · ENUM [x]</text>
+      <text x="654" y="140" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">best = MergeJoin</text>
+      <text x="654" y="162" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">bestCost = 1300</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan · Step 1</div>
+    <h1>Step 1 — <span class="accent">The Memo</span></h1>
+    <p class="sub">RelSet, RelSubset, and traits: how a RelNode lands in the memo, what each box remembers, and why the two-level structure makes the whole optimizer work.</p>
+    <div class="goal">
+      <strong>Goal:</strong> after this page you can explain — without code — how a RelNode gets placed into the memo, what a RelSet and a RelSubset each remember, and why a RelSubset is also a RelNode.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a class="here" href="#top">Step 1 · The Memo</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#levels">The two levels: RelSet vs RelSubset</a></li>
+      <li><a href="#fields">What each remembers</a></li>
+      <li><a href="#register">How a rel lands in the memo</a></li>
+      <li><a href="#isrel">Why RelSubset is also a RelNode</a></li>
+      <li><a href="#traits">Traits split the set into subsets</a></li>
+      <li><a href="#states">States: DELIVERED, REQUIRED, taskState</a></li>
+      <li><a href="#tests">Tests that prove it &amp; Jira</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. TWO LEVELS ============ -->
+  <section id="levels">
+    <div class="section-head"><span class="num">1</span><h2>The two levels: RelSet vs RelSubset</h2></div>
+    <p class="lead">The memo is not a tree of plans. It is a two-level container: one class per answer, one box per (answer, trait set).</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> Many plans produce the <em>same answer</em> (join commuted, filter pushed down). And plans differ in <em>physical properties</em> (is it executable? sorted? partitioned?). A consumer asks for a specific property set, so “cheapest” is only meaningful <em>within one property set</em>. One flat list would mix incomparable plans.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> A <strong>RelSet</strong> holds everything that produces the same answer. Inside it, each distinct <strong>trait set</strong> (convention, collation, …) gets its own <strong>RelSubset</strong>. A subset stores its cheapest plan (<code>best</code>) and its price (<code>bestCost</code>). A plan joins the subset whose trait set equals its own.</div>
+        <div class="step solved"><b>SOLVED.</b> “The cheapest plan for this answer with these properties” is well defined; consumers look in exactly one box; the same answer never has two competing classes.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 400" role="img" aria-label="One RelSet for one answer containing three RelSubsets by trait set: NONE logical with infinite cost, ENUM unsorted with HashJoin 1200, ENUM sorted by x with MergeJoin 1300; a parent reads one matching subset">
+          <rect x="20" y="16" width="720" height="368" rx="16" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+          <text x="380" y="46" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#4d6220">RelSet — one answer (an equivalence class)</text>
+
+          <rect x="44" y="66" width="214" height="150" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="151" y="94" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">RelSubset · NONE · [ ]</text>
+          <text x="151" y="118" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">logical sketch — cost ∞</text>
+          <rect x="62" y="132" width="178" height="30" rx="8" fill="#fffdf8"/>
+          <text x="151" y="152" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">best = LogicalJoin</text>
+          <text x="151" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">never chosen as the answer</text>
+
+          <rect x="273" y="66" width="214" height="150" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="94" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">RelSubset · ENUM · [ ]</text>
+          <text x="380" y="118" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">executable · unsorted</text>
+          <rect x="291" y="132" width="178" height="30" rx="8" fill="#fffdf8"/>
+          <text x="380" y="152" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">best = HashJoin · 1200</text>
+          <text x="380" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">the root reads this one</text>
+
+          <rect x="502" y="66" width="214" height="150" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="609" y="94" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">RelSubset · ENUM · [x]</text>
+          <text x="609" y="118" text-anchor="middle" font-family="Nunito" font-size="11" fill="#8a6a1a">executable · sorted by x</text>
+          <rect x="520" y="132" width="178" height="30" rx="8" fill="#fffdf8"/>
+          <text x="609" y="152" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">best = MergeJoin · 1300</text>
+          <text x="609" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">a sorted consumer reads this one</text>
+
+          <text x="380" y="250" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">one RelSet per answer · one RelSubset per distinct trait set</text>
+          <text x="380" y="274" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">the subset a rel joins is the one whose trait set equals the rel’s own trait set</text>
+          <text x="380" y="298" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">getOrCreateSubset: exact match by trait-set equality; otherwise create a new subset</text>
+          <text x="380" y="336" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">why two levels: a consumer can only use a plan that delivers the properties it needs</text>
+          <rect x="240" y="352" width="280" height="22" rx="8" fill="#fffdf8"/>
+          <text x="380" y="368" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">costs are compared only inside one subset</text>
+        </svg>
+        <figcaption>One RelSet (one answer) is split into one RelSubset per trait set. Each subset has its own <code>best</code> and <code>bestCost</code>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 2. FIELDS ============ -->
+  <section id="fields">
+    <div class="section-head"><span class="num o">2</span><h2>What each remembers</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>RelSet field</th><th>Meaning</th><th>RelSubset field</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>rels</code></td><td>every plan (RelNode) with this answer</td><td><code>set</code></td><td>back-pointer to its RelSet</td></tr>
+            <tr><td><code>subsets</code></td><td>one RelSubset per trait set</td><td><code>best</code></td><td>cheapest plan found in this subset</td></tr>
+            <tr><td><code>parents</code></td><td>rels in other sets that consume this set (<em>multi-set</em>)</td><td><code>bestCost</code></td><td>price of <code>best</code></td></tr>
+            <tr><td><code>equivalentSet</code></td><td>merge pointer (union-find, Step 0)</td><td><code>upperBound</code></td><td>ceiling used by top-down pruning</td></tr>
+            <tr><td><code>rel</code></td><td>representative plan (first one added)</td><td><code>taskState</code></td><td>OPTIMIZING / COMPLETED (top-down)</td></tr>
+            <tr><td><code>exploringState</code></td><td>EXPLORING / EXPLORED (logical exploration once)</td><td><code>state</code></td><td>DELIVERED / REQUIRED bits</td></tr>
+            <tr><td><code>conversions</code></td><td>trait conversions already done for this set</td><td><code>timestamp</code></td><td>bumped when best changes (metadata cache validity)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="RelSet and RelSubset side by side with their fields; the subset has a set back-pointer to its RelSet">
+          <rect x="20" y="16" width="340" height="268" rx="14" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+          <text x="190" y="44" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#4d6220">RelSet = one answer</text>
+          <g font-family="Nunito" font-size="11" fill="#3b2f2a">
+            <rect x="36" y="58" width="308" height="28" rx="7" fill="#fffdf8"/><text x="48" y="77">rels — every plan with this answer</text>
+            <rect x="36" y="90" width="308" height="28" rx="7" fill="#fffdf8"/><text x="48" y="109">subsets — one box per trait set</text>
+            <rect x="36" y="122" width="308" height="28" rx="7" fill="#fffdf8"/><text x="48" y="141">parents — who consumes this answer</text>
+            <rect x="36" y="154" width="308" height="28" rx="7" fill="#fffdf8"/><text x="48" y="173">equivalentSet — merge pointer</text>
+            <rect x="36" y="186" width="308" height="28" rx="7" fill="#fffdf8"/><text x="48" y="205">rel — representative plan</text>
+            <rect x="36" y="218" width="308" height="28" rx="7" fill="#fffdf8"/><text x="48" y="237">exploringState — explored once?</text>
+          </g>
+
+          <rect x="400" y="16" width="340" height="268" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="570" y="44" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#1c6f66">RelSubset = answer + traits</text>
+          <g font-family="Nunito" font-size="11" fill="#3b2f2a">
+            <rect x="416" y="58" width="308" height="28" rx="7" fill="#fffdf8"/><text x="428" y="77">set — its RelSet</text>
+            <rect x="416" y="90" width="308" height="28" rx="7" fill="#fffdf8"/><text x="428" y="109">best — cheapest plan in this box</text>
+            <rect x="416" y="122" width="308" height="28" rx="7" fill="#fffdf8"/><text x="428" y="141">bestCost — price of best</text>
+            <rect x="416" y="154" width="308" height="28" rx="7" fill="#fffdf8"/><text x="428" y="173">upperBound — the ceiling</text>
+            <rect x="416" y="186" width="308" height="28" rx="7" fill="#fffdf8"/><text x="428" y="205">taskState — OPTIMIZING / COMPLETED</text>
+            <rect x="416" y="218" width="308" height="28" rx="7" fill="#fffdf8"/><text x="428" y="237">state — DELIVERED / REQUIRED</text>
+          </g>
+          <text x="190" y="280" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">1 RelSet → N RelSubsets</text>
+          <text x="570" y="280" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">each subset points back via set</text>
+        </svg>
+        <figcaption>RelSet holds the class-level facts; RelSubset holds the per-property answer (best plan, cost, ceiling, task state).</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 3. HOW A REL LANDS ============ -->
+  <section id="register">
+    <div class="section-head"><span class="num m">3</span><h2>How a rel lands in the memo</h2></div>
+    <div class="panel">
+      <p>The entry point is <code>VolcanoPlanner.registerImpl(rel, set)</code>. A rel arrives either as the root or from a rule (<code>transformTo</code>). The path:</p>
+      <pre><code>// VolcanoPlanner.java:1306 — step 1: digest dedupe
+RelDigest digest = rel.getRelDigest();
+RelNode equivExp = mapDigestToRel.get(digest);
+if (equivExp != null) return registerSubset(set, getSubsetNonNull(equivExp));
+//   ↑ same meaning already in the memo → reuse it (this is the set-ness of the memo)
+
+// VolcanoPlanner.java:1367 — step 2: a new RelSet if none
+if (set == null) {
+  set = new RelSet(nextSetId++, ...);
+  this.allSets.add(set);
+}
+
+// RelSet.java:179 — step 3: trait set decides the subset
+public RelSubset add(RelNode rel) {
+  final RelTraitSet traitSet = rel.getTraitSet().simplify();
+  final RelSubset subset = getOrCreateSubset(rel.getCluster(), traitSet, rel.isEnforcer());
+  subset.add(rel);                       // → set.addInternal(rel): verify row types match
+  return subset;
+}
+
+// RelSet.java:157 — exact trait-set match
+public @Nullable RelSubset getSubset(RelTraitSet traits) {
+  for (RelSubset subset : subsets) {
+    if (subset.getTraitSet().equals(traits)) return subset;
+  }
+  return null;
+}
+
+// VolcanoPlanner.java:1433 — step 4: remember + wake the driver
+RelSubset subset = set.add(rel);          // addRelToSet
+mapRel2Subset.put(rel, subset);
+propagateCostImprovements(rel);
+if (ruleDriver != null) ruleDriver.onProduce(rel, subset);   // → fireRules(rel)</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 470" role="img" aria-label="Registration flow: rel arrives, digest lookup, if found return existing subset, else new RelSet, set.add picks getOrCreateSubset by trait set, subset.add, mapRel2Subset, propagate, fireRules">
+          <rect x="250" y="10" width="260" height="36" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="380" y="33" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a6a1a">rel arrives (root or rule output)</text>
+          <line x1="380" y1="46" x2="380" y2="62" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="230" y="64" width="300" height="42" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="82" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">① digest lookup: mapDigestToRel</text>
+          <text x="380" y="99" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">same meaning already stored?</text>
+          <line x1="380" y1="106" x2="380" y2="122" stroke="#8a5a44" stroke-width="2"/>
+          <text x="560" y="100" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">yes → return its subset (stop)</text>
+
+          <rect x="230" y="124" width="300" height="42" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="142" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">② no RelSet yet? → new RelSet</text>
+          <text x="380" y="159" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">allSets.add(set)</text>
+          <line x1="380" y1="166" x2="380" y2="182" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="200" y="184" width="360" height="58" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="204" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">③ set.add(rel): traitSet.simplify()</text>
+          <text x="380" y="222" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">getOrCreateSubset(cluster, traitSet, isEnforcer)</text>
+          <text x="380" y="236" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">exact match by trait-set equality → else new RelSubset</text>
+          <line x1="380" y1="242" x2="380" y2="258" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="230" y="260" width="300" height="42" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="278" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">④ subset.add(rel) → set.addInternal</text>
+          <text x="380" y="295" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">verify same row type (field names may differ)</text>
+          <line x1="380" y1="302" x2="380" y2="318" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="200" y="320" width="360" height="56" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="340" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">⑤ mapRel2Subset.put(rel, subset)</text>
+          <text x="380" y="358" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">propagateCostImprovements(rel)</text>
+          <text x="380" y="372" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">ruleDriver.onProduce(rel, subset) → fireRules(rel)</text>
+
+          <text x="380" y="412" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">the memo now holds it under (answer, trait set)</text>
+          <text x="380" y="438" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">test that proves this path: </text>
+          <text x="380" y="456" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">VolcanoPlannerTest.testTransformLeaf · testSubsetRule</text>
+        </svg>
+        <figcaption>Registration is: digest dedupe → RelSet → trait-set subset → addInternal → remember it → propagate → fire rules.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>Where the memo lives.</strong> Three planner fields: <code>allSets</code> (every RelSet), <code>mapDigestToRel</code> (digest → canonical plan), <code>mapRel2Subset</code> (plan → its RelSubset, an <code>IdentityHashMap</code>). The memo is a <em>set</em> + two indexes.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. RELSUBSET IS A RELNODE ============ -->
+  <section id="isrel">
+    <div class="section-head"><span class="num p">4</span><h2>Why RelSubset is also a RelNode</h2></div>
+    <div class="panel">
+      <p><code>class RelSubset extends AbstractRelNode</code> (RelSubset.java:85). That is the design's most important trick:</p>
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> A parent plan needs some input. If it stored a concrete child plan, then when a <em>cheaper</em> plan for that child is discovered later, the parent would be stale — you would have to rewrite the whole tree.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> A parent's input is the <strong>RelSubset</strong> (the box), not a concrete rel. The subset is a RelNode stand-in: its <code>computeSelfCost</code> is zero and the planner's <code>getCost</code> returns <code>subset.bestCost</code>; its <code>estimateRowCount</code> delegates to <code>best</code> (or the set's representative). When a new best appears, propagation re-prices the parents — all of them, since they all share the same box.</div>
+        <div class="step solved"><b>SOLVED.</b> Every parent automatically sees the latest cheapest plan in its input box. Nothing is rewritten. This is what makes cost propagation (and memoization) work.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="A parent rel whose input is a RelSubset box; the box contains two plans and its best cost is 350; the parent cost reads the subset's bestCost">
+          <rect x="240" y="14" width="280" height="44" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">parent rel (e.g. Filter)</text>
+          <text x="380" y="50" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">input[0] is the RelSubset, not a rel</text>
+          <line x1="380" y1="58" x2="380" y2="84" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="180" y="86" width="400" height="150" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="380" y="112" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">RelSubset (the box)</text>
+          <rect x="200" y="124" width="170" height="32" rx="8" fill="#fffdf8"/>
+          <text x="285" y="144" text-anchor="middle" font-family="Nunito" font-size="10" fill="#3b2f2a">Join(EMP,DEPT) · 400</text>
+          <rect x="390" y="124" width="170" height="32" rx="8" fill="#fffdf8"/>
+          <text x="475" y="144" text-anchor="middle" font-family="Nunito" font-size="10" fill="#3b2f2a">Join(DEPT,EMP) · 350</text>
+          <rect x="240" y="166" width="280" height="30" rx="8" fill="#fffdf8" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="380" y="186" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">best = the cheaper one · bestCost = 350</text>
+          <text x="380" y="222" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">a cheaper plan appearing here is seen by every parent</text>
+
+          <text x="380" y="258" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">getCost(subset) = subset.bestCost   ·   subset.computeSelfCost(…) = 0</text>
+          <text x="380" y="280" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">parents hold the box as a child → cost propagation updates them automatically</text>
+        </svg>
+        <figcaption>A subset is both a container and a RelNode. Parents point at the box, not at a concrete plan.</figcaption>
+      </figure>
+
+      <pre><code>// RelSubset.java:85 — a subset IS a RelNode
+public class RelSubset extends AbstractRelNode { ... }
+
+// RelSubset.java:253 — its own cost is zero; the cost lives in best
+public @Nullable RelOptCost computeSelfCost(RelOptPlanner planner, RelMetadataQuery mq) {
+  return planner.getCostFactory().makeZeroCost();
+}
+
+// RelSubset.java:258 — its row count follows best
+public double estimateRowCount(RelMetadataQuery mq) {
+  if (best != null) return mq.getRowCount(best);
+  else return mq.getRowCount(castNonNull(set.rel));
+}
+
+// VolcanoPlanner.java:722 — cost lookup for a subset returns bestCost
+if (rel instanceof RelSubset) return ((RelSubset) rel).bestCost;</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 5. TRAITS SPLIT ============ -->
+  <section id="traits">
+    <div class="section-head"><span class="num t">5</span><h2>Traits split the set into subsets</h2></div>
+    <div class="panel">
+      <p>A RelSet's <code>rels</code> list holds every plan (regardless of traits). A RelSubset is a <em>view</em> over that list: <code>getRels()</code> filters by trait satisfaction.</p>
+      <pre><code>// RelSubset.java:461 — a subset is a filtered view of the set's rels
+public Iterable&lt;RelNode&gt; getRels() {
+  return () -> Linq4j.asEnumerable(set.rels)
+      .where(v1 -> v1.getTraitSet().satisfies(traitSet))
+      .iterator();
+}
+
+// RelTraitSet.java:545 — satisfaction (every trait dimension must satisfy)
+public boolean satisfies(RelTraitSet that) {
+  for (int i = 0; i &lt; n; i++) {
+    if (!this.traits[i].satisfies(that.traits[i])) return false;
+  }
+  return true;
+}</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 320" role="img" aria-label="One RelSet's rels list contains plans with different trait sets; each RelSubset is a view that keeps only the rels whose traits satisfy its trait set">
+          <rect x="20" y="16" width="720" height="70" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="48" y="42" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">set.rels — every plan in the class</text>
+          <rect x="48" y="52" width="180" height="24" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="138" y="68" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">LogicalJoin · NONE []</text>
+          <rect x="238" y="52" width="180" height="24" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="328" y="68" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">EnumerableHashJoin · ENUM []</text>
+          <rect x="428" y="52" width="180" height="24" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="518" y="68" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">EnumerableMergeJoin · ENUM [x]</text>
+          <rect x="618" y="52" width="102" height="24" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="669" y="68" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">… more</text>
+
+          <line x1="138" y1="78" x2="180" y2="130" stroke="#d9503f" stroke-width="2"/>
+          <line x1="328" y1="78" x2="380" y2="130" stroke="#2a9d8f" stroke-width="2"/>
+          <line x1="518" y1="78" x2="580" y2="130" stroke="#e6a817" stroke-width="2"/>
+          <line x1="328" y1="78" x2="580" y2="130" stroke="#e6a817" stroke-width="1" stroke-dasharray="4 4"/>
+
+          <rect x="120" y="132" width="200" height="70" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="220" y="158" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#9a2f22">RelSubset · NONE []</text>
+          <text x="220" y="180" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">getRels() → LogicalJoin</text>
+
+          <rect x="340" y="132" width="240" height="70" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="460" y="158" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">RelSubset · ENUM []</text>
+          <text x="460" y="180" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">getRels() → the ENUM plans satisfying []</text>
+
+          <rect x="500" y="224" width="220" height="70" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="610" y="250" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a6a1a">RelSubset · ENUM [x]</text>
+          <text x="610" y="272" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">getRels() → plans satisfying [x]</text>
+          <line x1="580" y1="202" x2="600" y2="222" stroke="#e6a817" stroke-width="2"/>
+
+          <text x="380" y="306" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">a rel goes into the subset whose trait set equals its own · a subset’s members are a filtered view (satisfies)</text>
+        </svg>
+        <figcaption>The RelSet keeps all plans; each RelSubset is a trait-filtered view. New subsets appear as new trait sets arise (e.g. converters).</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 6. STATES ============ -->
+  <section id="states">
+    <div class="section-head"><span class="num b">6</span><h2>States: DELIVERED, REQUIRED, taskState</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>State</th><th>Where</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>state &amp; DELIVERED</code> (1)</td><td>RelSubset</td><td>a plan in this subset produces these traits (from below or itself)</td></tr>
+            <tr><td><code>state &amp; REQUIRED</code> (2)</td><td>RelSubset</td><td>some consumer above requires these traits</td></tr>
+            <tr><td><code>taskState</code></td><td>RelSubset</td><td>top-down driver: OPTIMIZING → COMPLETED (the “already solved” guard)</td></tr>
+            <tr><td><code>exploringState</code></td><td>RelSet</td><td>EXPLORING → EXPLORED: the logical exploration of this answer happens once</td></tr>
+            <tr><td><code>upperBound</code></td><td>RelSubset</td><td>ceiling for branch-and-bound (Step 6)</td></tr>
+            <tr><td><code>timestamp</code></td><td>RelSubset</td><td>incremented when <code>best</code> changes — metadata cache validity</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        <strong>Why two bits?</strong> A subset can be <em>required</em> by a parent (someone above needs sorted-by-x), even before it is <em>delivered</em> (no plan in this box produces sorted-by-x yet). The combination drives converter/enforcer creation and the top-down trait derivation.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. TESTS & JIRA ============ -->
+  <section id="tests">
+    <div class="section-head"><span class="num o">7</span><h2>Tests that prove it &amp; Jira</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Design point</th><th>Test</th><th>What it proves</th><th>Jira</th></tr></thead>
+          <tbody>
+            <tr><td>One RelSet = one answer (same row type)</td><td><code>RelSetTest.testAddRelNodeWithSameRowType</code> / <code>testAddRelNodeWithDifferentRowType</code></td><td>same row type (names may differ) can join; different type throws <code>AssertionError</code></td><td>—</td></tr>
+            <tr><td>A rel joins the subset matching its trait set</td><td><code>VolcanoPlannerTest.testTransformLeaf</code></td><td>a leaf registered in NONE gets a PHYS subset with a converter / implementation</td><td>—</td></tr>
+            <tr><td>One subset per trait set; rules fire once per subset</td><td><code>VolcanoPlannerTest.testSubsetRule</code></td><td>a rule sees exactly the subsets <code>NONE.[]</code>, <code>PHYS.[0]</code>, <code>PHYS.[]</code></td><td>—</td></tr>
+            <tr><td>Shared sub-problem: the same subset is one object</td><td><code>VolcanoPlannerTest.testMemoizeInputRelNodes</code></td><td>two inputs of a parent are the same object (<code>is(result.getInput(0))</code>)</td><td>—</td></tr>
+            <tr><td>Merging two classes</td><td><code>VolcanoPlannerTest.testSetMergeWithCycle</code></td><td>merging points the loser’s <code>equivalentSet</code> at the winner</td><td><a href="https://issues.apache.org/jira/browse/CALCITE-4514">CALCITE-4514</a></td></tr>
+            <tr><td>Trait satisfaction — no redundant enforcer</td><td><code>MultipleTraitConversionTest.testMultipleTraitConversion</code></td><td>collation [0,1] satisfies [0] → no enforcer added (2 rels only)</td><td><a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a></td></tr>
+            <tr><td>Subsets per trait set with converters</td><td><code>TraitConversionTest.testTraitConversion</code>, <code>CollationConversionTest</code></td><td>new subsets appear for new trait sets</td><td>—</td></tr>
+            <tr><td>Logical (NONE) cannot be the answer</td><td><code>VolcanoPlannerTraitTest.testPlanWithNoneConvention</code></td><td>NONE convention ⇒ infinite cost</td><td>—</td></tr>
+            <tr><td>Rule matching is per subset</td><td><code>VolcanoPlannerTest.testMatchedOperandsDifferent</code></td><td>ambiguity resolved by looking at the <code>RelSubset</code>, not the whole <code>RelSet</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">Related: <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a> (duplicate rule matches after a RelSet merge), <a href="https://issues.apache.org/jira/browse/CALCITE-3756">CALCITE-3756</a> (RelSubset should not match <code>operand(RelNode.class)</code>), <a href="https://issues.apache.org/jira/browse/CALCITE-3668">CALCITE-3668</a> (match all RelSubsets), <a href="https://issues.apache.org/jira/browse/CALCITE-4111">CALCITE-4111</a> (removed VolcanoPlannerPhase).</p>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What is the difference between a <strong>RelSet</strong> and a <strong>RelSubset</strong>, and what decides which subset a rel joins?</li>
+        <li>A parent rel's input — is it a concrete <code>RelNode</code> or a <code>RelSubset</code>? Why is that a key design choice?</li>
+        <li>Where are <code>best</code> and <code>bestCost</code> stored, and how does a parent's cost see them?</li>
+        <li>What do the <code>DELIVERED</code> and <code>REQUIRED</code> bits on a subset mean, and why need both?</li>
+        <li>In order: what happens when a new rel is registered? (digest → RelSet → subset → addInternal → remember → fireRules)</li>
+        <li>Why does <code>RelSet.addInternal</code> call <code>RelOptUtil.verifyTypeEquivalence</code>? Which test pins this invariant?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Step 1 — The Memo · RelSet, RelSubset, traits · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Step 1
+  </footer>
+
+</div>
+</body>
+</html>
