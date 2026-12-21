@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBO Foundations — Step 0: the 8 load-bearing concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:680px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:700px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.84rem;line-height:1.55;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .callout ul{margin:.3em 0 0;padding-left:1.2em;font-weight:600}
+
+  .pill{display:inline-block;background:var(--mustard-soft);color:var(--brown);border:1px solid #e8cf8a;border-radius:999px;
+    padding:2px 11px;font-size:.82rem;font-weight:700;font-family:"Fredoka"}
+  .pill.red{background:var(--tomato-soft);border-color:#e9b4a9;color:#9a2f22}
+  .pill.teal{background:var(--teal-soft);border-color:#9fd8cf;color:#1c6f66}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 200" role="img" aria-label="Eight concept chips: union-find, digest, memoization, rewriting, branch and bound, worklist, traits, cost">
+      <rect x="0" y="0" width="820" height="200" rx="20" fill="#fffdf8"/>
+      <text x="410" y="42" text-anchor="middle" font-family="Fredoka" font-size="20" font-weight="700" fill="#8a5a44">Step 0 · the 8 load-bearing concepts</text>
+      <g font-family="Fredoka" font-size="13" font-weight="600" text-anchor="middle">
+        <rect x="22" y="72" width="180" height="44" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/><text x="112" y="99" fill="#1c6f66">1 · union-find</text>
+        <rect x="212" y="72" width="180" height="44" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="302" y="99" fill="#4d6220">2 · digest</text>
+        <rect x="402" y="72" width="180" height="44" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/><text x="492" y="99" fill="#8a6a1a">3 · memoization</text>
+        <rect x="592" y="72" width="206" height="44" rx="12" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/><text x="695" y="99" fill="#5e3569">4 · rewriting</text>
+        <rect x="22" y="128" width="180" height="44" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/><text x="112" y="155" fill="#9a2f22">5 · branch &amp; bound</text>
+        <rect x="212" y="128" width="180" height="44" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/><text x="302" y="155" fill="#1c6f66">6 · worklist</text>
+        <rect x="402" y="128" width="180" height="44" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/><text x="492" y="155" fill="#4d6220">7 · traits</text>
+        <rect x="592" y="128" width="206" height="44" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/><text x="695" y="155" fill="#8a6a1a">8 · cost model</text>
+      </g>
+      <text x="410" y="190" text-anchor="middle" font-family="Nunito" font-size="12" fill="#6b5b52">each one → a test that proves it · a Jira that shaped it</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan · Step 0</div>
+    <h1>CBO <span class="accent">Foundations</span></h1>
+    <p class="sub">The 8 concepts underneath Calcite's cost-based optimizer — each mapped to the test that proves it and the Jira that shaped it.</p>
+    <div class="goal">
+      <strong>How to read this page:</strong> for each concept — the idea, a diagram, the real code, the <em>test that proves it</em>, the <em>Jira/background</em>, and a "you've got it if" check.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a class="here" href="#top">Foundations · Step 0</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#background">Background &amp; owners</a></li>
+      <li><a href="#c1">1 · Equivalence class + union-find</a></li>
+      <li><a href="#c2">2 · Hash-consing / the digest</a></li>
+      <li><a href="#c3">3 · Memoization / DP</a></li>
+      <li><a href="#c4">4 · Term rewriting + matching</a></li>
+      <li><a href="#c5">5 · Branch and bound + lower bound</a></li>
+      <li><a href="#c6">6 · Worklist / fixpoint + propagation</a></li>
+      <li><a href="#c7">7 · Traits / interesting orders</a></li>
+      <li><a href="#c8">8 · Cost model + cardinality</a></li>
+      <li><a href="#map">The master map</a></li>
+      <li><a href="#run">How to run a test</a></li>
+      <li><a href="#caveats">Two honest caveats</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ BACKGROUND ============ -->
+  <section id="background">
+    <div class="section-head"><span class="num b">§</span><h2>Background &amp; owners</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Jira</th><th>Title</th><th>Who / when</th><th>Initial design / why</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-3916">CALCITE-3916</a></td><td>Support cascades style top-down driven rule apply (release note: “top-down rule applying and upper bound space pruning”)</td><td>Reported <strong>Haisheng Yuan</strong>, assigned <strong>Jinpeng Wu</strong>; fixed 1.24.0; PRs #1950, #1991, #2070</td><td>Apply rules leaf-to-root by RelSet; “No RuleQueue and DeferringRuleCall is needed anymore… This will make space pruning and rule mutual exclusivity check possible.” The shipped version kept a <code>TopDownRuleQueue</code> inside the driver. Blocks CALCITE-4052.</td></tr>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-4111">CALCITE-4111</a></td><td>Remove <code>VolcanoPlannerPhase</code> in VolcanoPlanner</td><td><strong>Jiatao Tao</strong>; 1.25.0; PR #2076</td><td>The old fixed phase pipeline (logical → physical → conversion) was removed; phases became task scheduling inside <code>RuleDriver</code>.</td></tr>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-3923">CALCITE-3923</a></td><td>Refactor how planner rules are parameterized</td><td><strong>Julian Hyde</strong>; 1.25.0</td><td>Each rule gets one <strong>immutable config object</strong>: copy it, tweak one property, build a new rule. That is why every rule today is a <code>RelRule&lt;Config&gt;</code> with <code>Config.DEFAULT</code> / <code>withOperandSupplier</code>.</td></tr>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a></td><td>Duplicate RuleMatches when <code>RelSet</code> gets merged</td><td>Reported <strong>Haisheng Yuan</strong>; 1.22.0; PR #1772</td><td>After a merge, a match's digest changed (its child subset changed), so dedupe missed it. Proposed: digest should rely only on relnode IDs; drop <code>recomputeDigest</code> in <code>popMatch</code>.</td></tr>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-4514">CALCITE-4514</a></td><td>When merging <code>RelSets</code>, fine-tune which set is merged into which</td><td><strong>Botong Huang</strong>; 1.27.0; PR #2358</td><td>Two ordering preferences: parent → child, and newer → older; make the merge direction deterministic to avoid churn.</td></tr>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a></td><td><code>VolcanoRuleCall</code> should look at <code>RelSubset</code> rather than <code>RelSet</code> when checking child ordinal</td><td><strong>Botong Huang</strong></td><td>Matching is per-subset, not per-set.</td></tr>
+            <tr><td><a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a></td><td>Do not invoke <code>RelTraitDef#convert</code> when the source trait satisfies the target</td><td><strong>Vladimir Ozerov</strong></td><td>Don't add an enforcer for a trait that is already satisfied.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        <strong>Lineage</strong> (general background, not from this repo): the VolcanoPlanner architecture follows Graefe's <strong>Cascades</strong> framework (1995) and Graefe &amp; McKenna's <strong>Volcano</strong> optimizer generator (1993); Calcite's implementation was adapted from LucidDB's optimizer. Calcite started as Optiq (2014), founded by Julian Hyde.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 1 ============ -->
+  <section id="c1">
+    <div class="section-head"><span class="num">1</span><h2>Equivalence class + union-find</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> Two plans are the same answer if they produce identical rows — put them in one class. When a rule discovers class A and class B are the same, <strong>merge</strong> them and make every reference that pointed at B point at A instead.</p>
+      <figure>
+        <svg viewBox="0 0 760 220" role="img" aria-label="Union-find: set B gets equivalentSet pointer to set A; canonize redirects a stale subset">
+          <rect x="40" y="30" width="240" height="64" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="160" y="58" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#1c6f66">Set A (winner)</text>
+          <text x="160" y="78" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">survives the merge</text>
+          <rect x="470" y="30" width="240" height="64" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="590" y="58" text-anchor="middle" font-family="Fredoka" font-size="15" font-weight="700" fill="#9a2f22">Set B (loser)</text>
+          <text x="590" y="78" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">equivalentSet → A</text>
+          <line x1="468" y1="62" x2="286" y2="62" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr1)"/>
+          <defs><marker id="arr1" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <text x="377" y="52" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">B.equivalentSet = A</text>
+          <rect x="440" y="140" width="300" height="52" rx="10" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="590" y="162" text-anchor="middle" font-family="Nunito" font-size="11" fill="#3b2f2a">stale subset still points at B</text>
+          <text x="590" y="180" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">canonize() → A's subset</text>
+          <line x1="588" y1="138" x2="588" y2="98" stroke="#8a5a44" stroke-width="2" stroke-dasharray="6 4"/>
+        </svg>
+        <figcaption>Union sets one root's <code>equivalentSet</code> to the other; <code>canonize()</code> follows the pointers to the leader.</figcaption>
+      </figure>
+      <pre><code>// RelSet.java:77  — the pointer field
+@MonotonicNonNull RelSet equivalentSet;
+
+// RelSet.java:364  — union: point the loser at the winner
+otherSet.equivalentSet = this;
+
+// VolcanoPlanner.java:1218  — find with cycle detection
+static RelSet equivRoot(RelSet s) {
+  RelSet p = s;                       // second pointer moves twice as fast
+  while (s.equivalentSet != null) { p = forward2(s, p); s = s.equivalentSet; }
+  return s;
+}
+
+// VolcanoPlanner.java:1083  — lazy re-point after merge
+private static RelSubset canonize(final RelSubset subset) {
+  RelSet set = subset.set;
+  if (set.equivalentSet == null) return subset;
+  do { set = set.equivalentSet; } while (set.equivalentSet != null);
+  return set.getOrCreateSubset(subset.getCluster(), subset.getTraitSet(), subset.isRequired());
+}</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>VolcanoPlannerTest.testSetMergeWithCycle</code> (<a href="https://issues.apache.org/jira/browse/CALCITE-4514">CALCITE-4514</a>) — its own comment states the rule (“merge the less popular/smaller/younger set into the more popular/bigger/older one”) and asserts
+        <code>assertThat(setA.equivalentSet, sameInstance(setB));</code>
+        Supporting unit test: <code>RelSetTest.testAddRelNodeWithDifferentRowType</code> — adding a rel with a different row type throws <code>AssertionError</code> (one class must produce one row type).
+      </div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can explain why merging = “add the items <em>and</em> fix every pointer,” and why <code>canonize()</code> does that lazily.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 2 ============ -->
+  <section id="c2">
+    <div class="section-head"><span class="num o">2</span><h2>Hash-consing / canonical interning (the digest)</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> Two structurally identical plans must collapse into <em>one</em> object in the memo. Compute a structural key (digest) — operator class, traits, row type, semantic terms, recursively children — and look it up.</p>
+      <figure>
+        <svg viewBox="0 0 760 220" role="img" aria-label="Two identical filter plans hash to the same digest and collapse into one canonical plan">
+          <rect x="30" y="26" width="220" height="56" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="140" y="50" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">Filter(deptno=10, Scan)</text>
+          <text x="140" y="68" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">produced by rule A</text>
+          <rect x="510" y="26" width="220" height="56" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="620" y="50" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">Filter(deptno=10, Scan)</text>
+          <text x="620" y="68" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">produced by rule B</text>
+          <line x1="140" y1="84" x2="340" y2="118" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="620" y1="84" x2="420" y2="118" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="280" y="118" width="200" height="44" rx="10" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+          <text x="380" y="146" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#5e3569">same digest</text>
+          <line x1="380" y1="164" x2="380" y2="184" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="250" y="184" width="260" height="34" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="206" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">ONE canonical plan in the memo</text>
+        </svg>
+        <figcaption>Digest = class + traits + row type + terms (recursing into children). Same digest ⇒ same plan.</figcaption>
+      </figure>
+      <pre><code>// AbstractRelNode.java:363 — what the digest key includes
+boolean result = this.getTraitSet().equals(that.getTraitSet())
+    && this.getRowType().equalsSansFieldNames(that.getRowType());
+PairList&lt;String, Object&gt; items1 = this.getDigestItems();  // from explainTerms()
+for (...) {
+  if (attr1.getValue() instanceof RelNode) {
+    result = ((RelNode) attr1.getValue()).deepEquals(attr2.getValue());  // recurse into children
+  } else {
+    result = attr1.equals(attr2);
+  }
+}
+
+// VolcanoPlanner.java:1306 — dedupe at registration
+RelDigest digest = rel.getRelDigest();
+RelNode equivExp = mapDigestToRel.get(digest);
+if (equivExp != null) return registerSubset(set, getSubsetNonNull(equivExp));</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>VolcanoPlannerTest.testMemoizeInputRelNodes</code> — builds <code>PhysBiRel(singlePhy, singlePhy)</code> (same input twice) and asserts <code>assertThat(result.getInput(1), is(result.getInput(0)))</code>: identical meaning ⇒ one canonical plan, shared. Also <code>testEmptyRowTypePolicy</code> (<a href="https://issues.apache.org/jira/browse/CALCITE-4597">CALCITE-4597</a>) and <code>testTypeMismatch</code>.
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-4129">CALCITE-4129</a> (deep equality for RelNode — `deepEquals`), <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a> (digest instability after merge), <a href="https://issues.apache.org/jira/browse/CALCITE-7393">CALCITE-7393</a> (RelDataTypeDigest).</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can list the four parts of the digest and explain why recursion into children matters.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 3 ============ -->
+  <section id="c3">
+    <div class="section-head"><span class="num m">3</span><h2>Memoization / dynamic programming</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> The memo is a <em>table</em> keyed by (meaning = class, properties = traits). Solve each subproblem once, store the answer, reuse it for every parent that needs it.</p>
+      <figure>
+        <svg viewBox="0 0 760 220" role="img" aria-label="Two parent plans point at one shared subset; the subset stores its best plan and best cost, computed once">
+          <rect x="30" y="20" width="200" height="44" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="130" y="47" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">parent plan 1</text>
+          <rect x="30" y="80" width="200" height="44" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="130" y="107" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#8a5a44">parent plan 2</text>
+          <line x1="232" y1="42" x2="420" y2="100" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="232" y1="102" x2="420" y2="100" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="424" y="60" width="300" height="120" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="3"/>
+          <text x="574" y="88" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">shared subset (class + traits)</text>
+          <text x="574" y="114" text-anchor="middle" font-family="Nunito" font-size="12" fill="#1c6f66">optimized ONCE</text>
+          <rect x="444" y="128" width="260" height="38" rx="8" fill="#fffdf8"/>
+          <text x="574" y="152" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#1c6f66">best = plan · bestCost = 400</text>
+          <text x="380" y="206" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">without memoization both parents would re-derive the same subproblem</text>
+        </svg>
+        <figcaption>The memo is the DP table: key = (equivalence class, trait set); value = best plan + bestCost.</figcaption>
+      </figure>
+      <pre><code>// RelSubset.java:174 — the stored answer for one subset
+private void computeBestCost(RelOptCluster cluster, RelOptPlanner planner) {
+  bestCost = planner.getCostFactory().makeInfiniteCost();
+  for (RelNode rel : getRels()) {
+    final RelOptCost cost = planner.getCost(rel, mq);
+    if (cost.isLt(bestCost)) { bestCost = cost; best = rel; }
+  }
+}
+
+// RelSubset.java:512 — the "optimized once" guard
+public RelOptCost getWinnerCost() {
+  if (taskState == OptimizeState.COMPLETED && bestCost.isLe(upperBound)) {
+    return bestCost;      // already solved → reuse
+  }
+  return null;
+}</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>VolcanoPlannerTest.testSubsetRule</code> — a rule records every subset it fires on; the test asserts the buffer is exactly three entries (<code>NoneSingleRel:RelSubset#0.NONE.[]</code>, <code>…PHYS.[0]</code>, <code>…PHYS.[]</code>) — “a rule is fired once per subset.” Also <code>testMemoizeInputRelNodes</code>.
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a> (per-subset matching), <a href="https://issues.apache.org/jira/browse/CALCITE-3756">CALCITE-3756</a> (RelSubset should not match operand(RelNode.class)), <a href="https://issues.apache.org/jira/browse/CALCITE-3668">CALCITE-3668</a> (match all RelSubsets).</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can name the two keys of the memo and the “optimized once” guard.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 4 ============ -->
+  <section id="c4">
+    <div class="section-head"><span class="num p">4</span><h2>Term rewriting + pattern matching</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> A rule is <em>pattern + guard + replacement</em>. Match a subtree shape, check a condition, produce an <em>equivalent</em> replacement; keep firing until no rule matches.</p>
+      <figure>
+        <svg viewBox="0 0 760 210" role="img" aria-label="A pattern Filter over Filter matches a rule card and produces a merged Filter">
+          <rect x="24" y="30" width="210" height="120" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="129" y="56" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">PATTERN</text>
+          <rect x="64" y="68" width="130" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="129" y="87" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">Filter</text>
+          <rect x="84" y="104" width="90" height="28" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="129" y="123" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">Filter</text>
+          <line x1="238" y1="90" x2="298" y2="90" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr4)"/>
+          <defs><marker id="arr4" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <rect x="302" y="46" width="150" height="96" rx="12" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+          <text x="377" y="78" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#5e3569">RULE</text>
+          <text x="377" y="102" text-anchor="middle" font-family="Nunito" font-size="11" fill="#5e3569">guard: matches()</text>
+          <text x="377" y="122" text-anchor="middle" font-family="Nunito" font-size="11" fill="#5e3569">FilterMergeRule</text>
+          <line x1="456" y1="90" x2="516" y2="90" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr4)"/>
+          <rect x="520" y="30" width="216" height="120" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="628" y="56" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">REPLACEMENT</text>
+          <rect x="578" y="74" width="100" height="34" rx="8" fill="#fffdf8" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="628" y="96" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Filter (both)</text>
+          <text x="628" y="132" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">→ transformTo(new plan)</text>
+        </svg>
+        <figcaption>Pattern → guard → replacement; the produced plan is registered into the memo and wakes more rules.</figcaption>
+      </figure>
+      <pre><code>// FilterMergeRule.java — the pattern
+withOperandSupplier(b0 ->
+    b0.operand(filterClass).oneInput(b1 ->
+        b1.operand(filterClass).anyInputs()))
+
+// RelOptRuleOperand.java:277 — the guard
+public boolean matches(RelNode rel) {
+  if (!clazz.isInstance(rel)) return false;
+  if ((trait != null) && !rel.getTraitSet().contains(trait)) return false;
+  return predicate.test(rel);
+}
+
+// FilterMergeRule.java — the replacement
+public void onMatch(RelOptRuleCall call) {
+  Filter top = call.rel(0), bottom = call.rel(1);
+  relBuilder.push(bottom.getInput())
+      .filter(bottom.getCondition(), top.getCondition());
+  call.transformTo(relBuilder.build());
+}
+
+// VolcanoPlanner.java:424 — the inverted index: class → operands
+classOperands.put(subClass, operand);</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>VolcanoPlannerTest.testMatchedOperandsDifferent</code> (<a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a>) — matching happens against <strong>subsets</strong>; <code>testSetMergeMatchSubsetRule</code> — rules fire on subsets after a merge; <code>ComboRuleTest.testCombo</code> — rule chaining; <code>testPruneNode</code> — a pruned node's match is never popped.
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-3923">CALCITE-3923</a> (the rule <code>Config</code> design), <a href="https://issues.apache.org/jira/browse/CALCITE-4111">CALCITE-4111</a> (removed VolcanoPlannerPhase), <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a> (duplicate matches), <a href="https://issues.apache.org/jira/browse/CALCITE-1166">CALCITE-1166</a> (operand deprecation note).</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can say any rule as “if you see X with child Y, replace with Z,” and explain why a rule must preserve semantics and why termination is the memo's job.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 5 ============ -->
+  <section id="c5">
+    <div class="section-head"><span class="num t">5</span><h2>Branch and bound + admissible lower bound</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> Search with a <em>ceiling</em> (best complete solution so far) and a <em>floor</em> (optimistic minimum for a partial branch). If floor ≥ ceiling, prune. The floor must be <strong>admissible</strong> — never overestimate the true minimum.</p>
+      <figure>
+        <svg viewBox="0 0 760 210" role="img" aria-label="Ceiling line at 1200: a candidate with floor 850 is kept, a candidate with floor 11100 is pruned">
+          <line x1="24" y1="104" x2="736" y2="104" stroke="#7a9a3a" stroke-width="4" stroke-dasharray="12 8"/>
+          <rect x="180" y="80" width="400" height="28" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="99" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">ceiling = best price so far = 1200</text>
+          <rect x="40" y="130" width="320" height="62" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="200" y="156" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">HashJoin · floor 850</text>
+          <text x="200" y="178" text-anchor="middle" font-family="Nunito" font-size="12" fill="#1c6f66">850 ≤ 1200 → keep ✓</text>
+          <rect x="400" y="30" width="320" height="62" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="560" y="56" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">NestedLoop · floor 11100</text>
+          <text x="560" y="78" text-anchor="middle" font-family="Nunito" font-size="12" fill="#9a2f22">11100 &gt; 1200 → prune ✂</text>
+        </svg>
+        <figcaption>Branch and bound: a candidate whose floor already exceeds the ceiling can never win.</figcaption>
+      </figure>
+      <pre><code>// RelSubset.java:137,520 — the ceiling
+RelOptCost upperBound;
+void startOptimize(RelOptCost ub) {
+  if (upperBound.isLt(ub)) {
+    upperBound = ub;
+    if (bestCost.isLt(upperBound)) upperBound = bestCost;
+  }
+}
+
+// TopDownRuleDriver.java:712 — the prune test
+if (upperForInput.isLt(lowerBoundSum)) return;   // ← PRUNE
+
+// RelMdLowerBoundCost.java:59 — the floor
+selfCost = mq.getNonCumulativeCost(node);
+for (RelNode input : node.getInputs()) {
+  RelOptCost lb = mq.getLowerBoundCost(input, planner);
+  if (lb != null) selfCost = selfCost.plus(lb);
+}
+
+// OptimizeInputs.java:743 — the budget split
+upper = upperForInput.minus(lowerBoundSum).plus(lowerBounds.get(processingChild));</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>TopDownOptTest</code> (integration — real SQL through the top-down planner; <code>testSortMergeJoin</code>, <code>testMergeJoinDeriveLeft1</code>…) — there is <strong>no dedicated unit test</strong> for <code>RelMdLowerBoundCost</code>; pruning is exercised only end-to-end.
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-3916">CALCITE-3916</a> (the design), <a href="https://issues.apache.org/jira/browse/CALCITE-4052">CALCITE-4052</a> (enable by default — still open), <a href="https://issues.apache.org/jira/browse/CALCITE-6897">CALCITE-6897</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-7047">CALCITE-7047</a>.</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can compute the split arithmetic and explain why a floor that overestimates is unsound.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 6 ============ -->
+  <section id="c6">
+    <div class="section-head"><span class="num teal">6</span><h2>Worklist / fixpoint + priority-queue propagation</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> Keep a set of pending items; pop one, process it, maybe enqueue more; stop when empty. A priority queue processes cheaper first (Dijkstra-style) and re-relaxes neighbours when a cost improves.</p>
+      <figure>
+        <svg viewBox="0 0 760 210" role="img" aria-label="A worklist queue on the left; on the right a cheaper child re-prices its parent through a priority queue">
+          <rect x="24" y="26" width="250" height="160" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="149" y="52" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">worklist (rule queue)</text>
+          <rect x="48" y="66" width="200" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="148" y="84" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">match #1</text>
+          <rect x="48" y="100" width="200" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="148" y="118" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">match #2</text>
+          <rect x="48" y="134" width="200" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="148" y="152" text-anchor="middle" font-family="Nunito" font-size="11" fill="#9a2f22">match #3 …</text>
+          <text x="149" y="178" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">pop → fire → register → repeat</text>
+          <line x1="276" y1="106" x2="330" y2="106" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr6)"/>
+          <defs><marker id="arr6" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <rect x="334" y="26" width="402" height="160" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="535" y="52" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">propagateCostImprovements (heap)</text>
+          <rect x="400" y="132" width="140" height="34" rx="8" fill="#fffdf8"/>
+          <text x="470" y="154" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">child: 900 → 700</text>
+          <line x1="470" y1="130" x2="470" y2="96" stroke="#2a9d8f" stroke-width="3" marker-end="url(#arr6)"/>
+          <rect x="400" y="64" width="140" height="34" rx="8" fill="#fffdf8"/>
+          <text x="470" y="86" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">parent: re-price</text>
+          <text x="660" y="112" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">heap pops the</text>
+          <text x="660" y="130" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">cheapest first;</text>
+          <text x="660" y="148" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">stops when nothing changes</text>
+        </svg>
+        <figcaption>Rule queue = the worklist; propagation = a priority-queue walk up to parents.</figcaption>
+      </figure>
+      <pre><code>// IterativeRuleDriver.java:49 — the worklist loop
+public void drive() {
+  while (true) {
+    VolcanoRuleMatch match = ruleQueue.popMatch();
+    if (match == null) break;              // fixpoint: queue empty
+    match.onMatch();
+    planner.canonize();
+  }
+}
+
+// VolcanoPlanner.java:954 — priority-queue propagation
+PriorityQueue&lt;RelNode&gt; propagateHeap = new PriorityQueue&lt;&gt;(... cost ...);
+propagateHeap.offer(rel);
+while ((relNode = propagateHeap.poll()) != null) {
+  ...
+  subset.bestCost = cost; subset.best = relNode;
+  for (RelNode parent : subset.getParents()) {        // relax neighbours
+    RelOptCost newCost = getCostOrInfinite(parent, mq);
+    if (newCost.isLt(existing)) propagateHeap.offer(parent);
+  }
+}</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>VolcanoPlannerTest.testPruneNode</code> — after <code>planner.prune(leafRel)</code>, no popped match contains that node (<code>skipMatch</code> in the queue). Also <code>testTransformLeaf</code>/<code>testTransformSingleGood</code> (loop until empty), <code>TraitPropagationTest.testOne</code> (propagation end-to-end).
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-2927">CALCITE-2927</a> (RuleQueue.computeImportance — historical importance queue, now removed), <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-4501">CALCITE-4501</a>.</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can explain why propagation terminates (costs only decrease; finite plans) and why cheaper-first helps pruning.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 7 ============ -->
+  <section id="c7">
+    <div class="section-head"><span class="num o">7</span><h2>Physical properties / interesting orders (traits)</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> Plans differ in <em>what</em> they compute and <em>how</em> they deliver it — sorted by X, partitioned by Y, logical vs executable. A consumer may require properties; the optimizer tracks plans per property combination and adds converters/enforcers when needed.</p>
+      <figure>
+        <svg viewBox="0 0 760 210" role="img" aria-label="A plan with collation 0,1 satisfies a required collation 0 without an enforcer; a logical plan needs a converter to become executable">
+          <rect x="24" y="24" width="300" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="174" y="52" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">plan traits: collation [0,1]</text>
+          <text x="174" y="76" text-anchor="middle" font-family="Nunito" font-size="12" fill="#1c6f66">satisfies required [0] ✓ → no enforcer</text>
+          <rect x="24" y="118" width="300" height="70" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="174" y="146" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#9a2f22">logical plan: Convention.NONE</text>
+          <text x="174" y="170" text-anchor="middle" font-family="Nunito" font-size="12" fill="#9a2f22">cost = ∞ → needs a ConverterRule</text>
+          <line x1="328" y1="153" x2="404" y2="153" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr7)"/>
+          <defs><marker id="arr7" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <rect x="408" y="118" width="328" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="572" y="146" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">ConverterRule → Enumerable subset</text>
+          <text x="572" y="170" text-anchor="middle" font-family="Nunito" font-size="12" fill="#1c6f66">same class, different trait set (other box)</text>
+        </svg>
+        <figcaption>Traits partition each class into subsets; satisfaction avoids redundant enforcers; Convention.NONE costs ∞.</figcaption>
+      </figure>
+      <pre><code>// RelTraitSet.java:545 — satisfaction
+public boolean satisfies(RelTraitSet that) {
+  for (int i = 0; i &lt; n; i++) {
+    if (!this.traits[i].satisfies(that.traits[i])) return false;
+  }
+  return true;
+}
+
+// Convention.java — logical trait: always infinite cost
+Convention NONE = new Impl("NONE", RelNode.class);
+
+// VolcanoPlanner.java:725 — NONE ⇒ infinite cost
+if (... rel.getTraitSet().getTrait(ConventionTraitDef.INSTANCE) == Convention.NONE)
+  return costFactory.makeInfiniteCost();
+
+// ConverterRule.java — convert one convention to another, same semantics
+public abstract class ConverterRule extends RelRule&lt;ConverterRule.Config&gt; {
+  private final RelTrait inTrait;
+  private final RelTrait outTrait;
+}</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>MultipleTraitConversionTest.testMultipleTraitConversion</code> (<a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a>) — with collation <code>[0,1]</code> → required <code>[0]</code>, asserts the equivalence set has <strong>exactly 2 rels</strong> (original + custom enforcer; no collation enforcer). Also <code>TraitConversionTest.testTraitConversion</code>, <code>CollationConversionTest</code>, <code>VolcanoPlannerTraitTest.testPlanWithNoneConvention</code>, <code>TopDownOptTest</code>.
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a> (Vladimir Ozerov), <a href="https://issues.apache.org/jira/browse/CALCITE-7047">CALCITE-7047</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-6897">CALCITE-6897</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-3768">CALCITE-3768</a>.</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can explain why a sorted plan and an unsorted plan can't be compared directly, and why a logical plan's cost is ∞.</div>
+    </div>
+  </section>
+
+  <!-- ============ CONCEPT 8 ============ -->
+  <section id="c8">
+    <div class="section-head"><span class="num m">8</span><h2>Cost model + cardinality estimation</h2></div>
+    <div class="panel">
+      <p><strong>The idea:</strong> Cost is an <em>additive</em> objective: total = self + Σ inputs. Self cost comes from <em>rows</em>, which come from <em>statistics</em> via <em>selectivity</em>. The cost class is pluggable; statistics are queried on demand.</p>
+      <figure>
+        <svg viewBox="0 0 760 200" role="img" aria-label="Scan with 1000 rows times selectivity 0.1 gives Filter with 100 rows; cost = self plus inputs">
+          <rect x="24" y="30" width="190" height="56" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="119" y="54" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">Scan(EMP)</text>
+          <text x="119" y="74" text-anchor="middle" font-family="Nunito" font-size="11" fill="#1c6f66">rows = 1000</text>
+          <line x1="216" y1="58" x2="288" y2="58" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr8)"/>
+          <defs><marker id="arr8" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <text x="252" y="48" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">× 0.1</text>
+          <rect x="292" y="30" width="190" height="56" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="387" y="54" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">Filter</text>
+          <text x="387" y="74" text-anchor="middle" font-family="Nunito" font-size="11" fill="#8a6a1a">rows = 100</text>
+          <text x="387" y="106" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">selectivity from RelMdSelectivity</text>
+          <rect x="510" y="26" width="226" height="146" rx="12" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="623" y="54" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">cost</text>
+          <text x="623" y="80" text-anchor="middle" font-family="Nunito" font-size="11" fill="#3b2f2a">self = makeCost(rows, rows, 0)</text>
+          <text x="623" y="102" text-anchor="middle" font-family="Nunito" font-size="11" fill="#3b2f2a">total = self + Σ input costs</text>
+          <text x="623" y="126" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">VolcanoCost.isLt → rows only</text>
+          <text x="623" y="148" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">pluggable via RelOptCostFactory</text>
+        </svg>
+        <figcaption>Rows come from statistics (count × selectivity); cost composes self + inputs; the factory is pluggable.</figcaption>
+      </figure>
+      <pre><code>// AbstractRelNode.java:226 — default self cost
+public RelOptCost computeSelfCost(RelOptPlanner planner, RelMetadataQuery mq) {
+  double rowCount = mq.getRowCount(this);
+  return planner.getCostFactory().makeCost(rowCount, rowCount, 0);
+}
+
+// RelMdUtil.java:913 — rows = count × selectivity
+public static double estimateFilteredRows(RelNode child, RexNode condition, RelMetadataQuery mq) {
+  return multiply(mq.getRowCount(child), mq.getSelectivity(child, condition));
+}
+
+// VolcanoCost.java:112 — compare rows only
+public boolean isLt(RelOptCost other) {
+  return this.rowCount &lt; ((VolcanoCost) other).rowCount;
+}
+
+// VolcanoPlanner.java:720 — cumulative cost
+RelOptCost cost = mq.getNonCumulativeCost(rel);
+for (int i = 0; i &lt; rel.getInputCount(); i++) cost = cost.plus(getCost(rel.getInput(i), mq));</code></pre>
+      <div class="callout teal">
+        <strong>Test that proves it:</strong> <code>RelMetadataTest</code> (row count, percentage-original-rows, functional dependency), <code>RelMdSelectivityTest.testAggregateSelectivityWithPredicate</code>, <code>RelMdUtilTest</code> (<code>testNumDistinctVals</code>, <code>testSetAggChildKeys</code>), and the test double <code>MockRelOptCost</code> (whose <code>isLe</code>/<code>isLt</code> are trivial — showing the cost interface is small and pluggable).
+      </div>
+      <div class="callout olive"><strong>Jira:</strong> <a href="https://issues.apache.org/jira/browse/CALCITE-7687">CALCITE-7687</a> (aggregate selectivity column refs), <a href="https://issues.apache.org/jira/browse/CALCITE-6586">CALCITE-6586</a> (RelMdPredicates returning null), <a href="https://issues.apache.org/jira/browse/CALCITE-6788">CALCITE-6788</a> (delegate costs to the planner).</div>
+      <div class="callout olive"><strong>You've got it if:</strong> you can write the cost formula for a node, say where each number comes from, and explain why the cost factory is pluggable.</div>
+    </div>
+  </section>
+
+  <!-- ============ MASTER MAP ============ -->
+  <section id="map">
+    <div class="section-head"><span class="num p">§</span><h2>The master map: concept → test → Jira</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Concept</th><th>Best unit test</th><th>Best integration test</th><th>Jira</th><th>What the test proves</th></tr></thead>
+          <tbody>
+            <tr><td>Union-find / RelSet</td><td><code>RelSetTest.testAddRelNodeWithDifferentRowType</code></td><td><code>VolcanoPlannerTest.testSetMergeWithCycle</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-4514">CALCITE-4514</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a></td><td>merge direction; row-type invariant; loser points to winner</td></tr>
+            <tr><td>Digest / hash-consing</td><td><code>RelSetTest</code></td><td><code>VolcanoPlannerTest.testMemoizeInputRelNodes</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-4129">CALCITE-4129</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a></td><td>identical meaning ⇒ one canonical plan</td></tr>
+            <tr><td>Memoization / DP</td><td><code>VolcanoPlannerTest.testSubsetRule</code></td><td><code>TopDownOptTest</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-3756">CALCITE-3756</a></td><td>once per subset; table keyed by (class, traits)</td></tr>
+            <tr><td>Rewriting / matching</td><td><code>ComboRuleTest.testCombo</code></td><td><code>testMatchedOperandsDifferent</code>, <code>testSetMergeMatchSubsetRule</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3923">CALCITE-3923</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-4111">CALCITE-4111</a></td><td>per-subset matching; rule chaining</td></tr>
+            <tr><td>Branch &amp; bound</td><td><em>(none direct)</em></td><td><code>TopDownOptTest</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3916">CALCITE-3916</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-4052">CALCITE-4052</a></td><td>ceiling/floor pruning end-to-end</td></tr>
+            <tr><td>Worklist / propagation</td><td><code>testPruneNode</code></td><td><code>TraitPropagationTest.testOne</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-2927">CALCITE-2927</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-4501">CALCITE-4501</a></td><td>queue skip; propagation</td></tr>
+            <tr><td>Traits / converters</td><td><code>MultipleTraitConversionTest</code></td><td><code>TraitConversionTest</code>, <code>CollationConversionTest</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-7047">CALCITE-7047</a></td><td>no enforcer when satisfied</td></tr>
+            <tr><td>Cost / cardinality</td><td><code>RelMdUtilTest</code>, <code>RelMdSelectivityTest</code></td><td><code>RelMetadataTest</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-7687">CALCITE-7687</a>, <a href="https://issues.apache.org/jira/browse/CALCITE-6586">CALCITE-6586</a></td><td>row = count × selectivity; pluggable cost</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RUN ============ -->
+  <section id="run">
+    <div class="section-head"><span class="num b">▶</span><h2>How to run one test (to see it yourself)</h2></div>
+    <div class="panel">
+      <pre><code>./gradlew :core:test --tests "org.apache.calcite.plan.volcano.VolcanoPlannerTest.testSetMergeWithCycle"
+./gradlew :core:test --tests "org.apache.calcite.plan.volcano.MultipleTraitConversionTest"
+./gradlew :core:test --tests "org.apache.calcite.test.TopDownOptTest.testSortMergeJoin"</code></pre>
+      <p>A test is often the best documentation: its comments state the rule, its assertions pin the invariant, and its Jira number tells you the history.</p>
+    </div>
+  </section>
+
+  <!-- ============ CAVEATS ============ -->
+  <section id="caveats">
+    <div class="section-head"><span class="num b">⚑</span><h2>Two honest caveats</h2></div>
+    <div class="panel">
+      <div class="callout mustard">
+        <strong>1. Branch-and-bound has no direct unit test.</strong> It is covered only via <code>TopDownOptTest</code>, and top-down is <strong>off by default</strong> (<span class="inl">calcite.planner.topdown.opt=false</span>, CALCITE-4052 still open). So that concept is “designed and tested, not yet the default.”
+      </div>
+      <div class="callout mustard">
+        <strong>2. The rule-matching tests mostly run with <code>setTopDownOpt(false)</code>.</strong> The suite's default path is <code>IterativeRuleDriver</code>. Several trait tests explicitly disable top-down.
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    CBO Foundations (Step 0) · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations
+  </footer>
+
+</div>
+</body>
+</html>
