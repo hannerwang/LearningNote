@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step 2 — Rules &amp; Matching: pattern, guard, replacement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.84rem;line-height:1.55;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 200" role="img" aria-label="A rule card: a pattern tree of Filter over Filter, a guard, and a replacement tree of one Filter with both conditions">
+      <rect x="0" y="0" width="820" height="200" rx="20" fill="#fffdf8"/>
+      <text x="410" y="34" text-anchor="middle" font-family="Fredoka" font-size="18" font-weight="700" fill="#8a5a44">A rule = pattern + guard + replacement</text>
+      <!-- pattern -->
+      <rect x="30" y="56" width="210" height="110" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+      <text x="135" y="80" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">PATTERN</text>
+      <rect x="70" y="90" width="130" height="24" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="135" y="107" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">Filter</text>
+      <rect x="85" y="122" width="100" height="24" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="135" y="139" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">Filter</text>
+      <line x1="240" y1="110" x2="282" y2="110" stroke="#8a5a44" stroke-width="3"/>
+      <rect x="286" y="72" width="160" height="80" rx="12" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+      <text x="366" y="98" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#5e3569">GUARD</text>
+      <text x="366" y="120" text-anchor="middle" font-family="Nunito" font-size="10" fill="#5e3569">matches() · trait · predicate</text>
+      <text x="366" y="138" text-anchor="middle" font-family="Nunito" font-size="10" fill="#5e3569">FilterMergeRule</text>
+      <line x1="446" y1="110" x2="488" y2="110" stroke="#8a5a44" stroke-width="3"/>
+      <rect x="492" y="56" width="210" height="110" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="597" y="80" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">REPLACEMENT</text>
+      <rect x="530" y="100" width="134" height="30" rx="6" fill="#fffdf8" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="597" y="120" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">Filter (both conds)</text>
+      <text x="597" y="150" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">→ transformTo(newRel)</text>
+      <text x="410" y="188" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">the produced plan is semantically equivalent → it joins the same RelSet</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan · Step 2</div>
+    <h1>Step 2 — <span class="accent">Rules &amp; Matching</span></h1>
+    <p class="sub">How alternatives are created: what a rule is, how its pattern is matched against the memo, and how a match is deferred, queued, and fired.</p>
+    <div class="goal">
+      <strong>Goal:</strong> after this page you can read any Calcite rule and say — in plain words — what its pattern matches, what its guard checks, what it produces, and how the planner finds and fires it.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo</a>
+    <a class="here" href="#top">Step 2 · Rules &amp; Matching</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#idea">A rule = pattern + guard + replacement</a></li>
+      <li><a href="#pattern">Pattern anatomy — RelOptRuleOperand</a></li>
+      <li><a href="#kinds">Rule kinds — transformation, substitution, converter</a></li>
+      <li><a href="#find">Finding a match — the class index &amp; fireRules</a></li>
+      <li><a href="#fire">Firing a match — onMatch &amp; transformTo</a></li>
+      <li><a href="#walk">Walk-through: FilterMergeRule</a></li>
+      <li><a href="#tests">Tests that prove it &amp; Jira</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. IDEA ============ -->
+  <section id="idea">
+    <div class="section-head"><span class="num">1</span><h2>A rule = pattern + guard + replacement</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> The planner starts with one plan. To explore equivalent plans it needs to know <em>which rewrites are legal</em> — and it must not hard-code them into the planner. Rules are the pluggable “if you see this shape, you may replace it with that”.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> A rule has an <strong>operand tree</strong> (the pattern), a <strong>guard</strong> (does it really apply?), and an <strong>onMatch</strong> body that builds the replacement and calls <code>transformTo</code>. The planner indexes rules by node class, tests patterns, queues matches, and fires them.</div>
+        <div class="step solved"><b>SOLVED.</b> Every produced plan is equivalent (same answer) and is registered into the same RelSet; alternatives accumulate until no rule matches. Rewriting is data-driven: add a rule, no planner change.</div>
+      </div>
+
+      <div class="callout">
+        <strong>The one invariant:</strong> a rule may only produce a plan that answers the <em>same query</em>. That is why a rule's output lands in the same equivalence class (Step 1) as its input — only its shape or cost differs.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. PATTERN ============ -->
+  <section id="pattern">
+    <div class="section-head"><span class="num o">2</span><h2>Pattern anatomy — RelOptRuleOperand</h2></div>
+    <div class="panel">
+      <p>A pattern is a tree of <code>RelOptRuleOperand</code>s. Each operand says: <strong>which class</strong>, optionally <strong>which trait</strong>, an optional <strong>predicate</strong>, and a <strong>child policy</strong>.</p>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="An operand tree: root operand Filter with one input operand Filter with any inputs; annotations show class, trait, predicate, child policy">
+          <rect x="250" y="18" width="260" height="44" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="38" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">operand 0 · Filter</text>
+          <text x="380" y="54" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">childPolicy = SOME (exactly one)</text>
+          <line x1="380" y1="62" x2="380" y2="86" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="250" y="88" width="260" height="44" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="108" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">operand 1 · Filter</text>
+          <text x="380" y="124" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">childPolicy = ANY (any inputs)</text>
+
+          <!-- annotation boxes -->
+          <rect x="20" y="150" width="230" height="120" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="135" y="174" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">what an operand holds</text>
+          <text x="36" y="198" font-family="Nunito" font-size="11" fill="#3b2f2a">clazz — must be instanceof</text>
+          <text x="36" y="218" font-family="Nunito" font-size="11" fill="#3b2f2a">trait — must contain (optional)</text>
+          <text x="36" y="238" font-family="Nunito" font-size="11" fill="#3b2f2a">predicate — must pass (optional)</text>
+          <text x="36" y="258" font-family="Nunito" font-size="11" fill="#3b2f2a">children — child operands</text>
+
+          <rect x="510" y="150" width="230" height="120" rx="10" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="625" y="174" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">child policies</text>
+          <text x="526" y="198" font-family="Nunito" font-size="11" fill="#3b2f2a">ANY — any number of inputs</text>
+          <text x="526" y="218" font-family="Nunito" font-size="11" fill="#3b2f2a">SOME — exactly the listed ones</text>
+          <text x="526" y="238" font-family="Nunito" font-size="11" fill="#3b2f2a">UNORDERED — listed, any order</text>
+          <text x="526" y="258" font-family="Nunito" font-size="11" fill="#3b2f2a">LEAF — no inputs</text>
+        </svg>
+        <figcaption>A pattern is an operand tree. The root operand is the top of the matched subtree; children describe its inputs.</figcaption>
+      </figure>
+
+      <pre><code>// RelOptRuleOperand.java:277 — the guard for one operand
+public boolean matches(RelNode rel) {
+  if (!clazz.isInstance(rel)) return false;
+  if ((trait != null) &amp;&amp; !rel.getTraitSet().contains(trait)) return false;
+  return predicate.test(rel);
+}
+
+// FilterMergeRule.java — the pattern built with the config DSL
+b0.operand(filterClass).oneInput(b1 -&gt;
+    b1.operand(filterClass).anyInputs())
+
+// RelOptRule.java:530 — a rule-level guard hook (default true)
+public boolean matches(RelOptRuleCall call) { return true; }</code></pre>
+
+      <div class="callout olive">
+        <strong>Two levels of guard:</strong> the per-operand <code>matches(RelNode)</code> (class, trait, predicate) decides whether the <em>shape</em> matches; the rule-level <code>matches(RelOptRuleCall)</code> lets a rule add its own condition on the whole match.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. KINDS ============ -->
+  <section id="kinds">
+    <div class="section-head"><span class="num m">3</span><h2>Rule kinds — transformation, substitution, converter</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Kind</th><th>What it produces</th><th>Where it lands</th><th>Note</th></tr></thead>
+          <tbody>
+            <tr><td><code>TransformationRule</code></td><td>a logical alternative (same convention)</td><td>same RelSet (same answer)</td><td>may <strong>not</strong> produce a <code>PhysicalNode</code></td></tr>
+            <tr><td><code>SubstitutionRule</code></td><td>extends TransformationRule</td><td>same RelSet</td><td>can auto-prune the old rel (<code>autoPruneOld()</code>)</td></tr>
+            <tr><td><code>ConverterRule</code></td><td>the same answer in a different trait (convention)</td><td>another RelSubset of the same RelSet</td><td>registered with the trait def; bridges logical → executable</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 260" role="img" aria-label="Three rule kinds: transformation stays in the same RelSet and convention, substitution replaces and can prune old, converter changes convention into another subset">
+          <rect x="20" y="20" width="230" height="220" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="135" y="46" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">TransformationRule</text>
+          <rect x="45" y="70" width="180" height="34" rx="8" fill="#fffdf8"/>
+          <text x="135" y="92" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">Filter(Filter(scan))</text>
+          <text x="135" y="130" text-anchor="middle" font-family="Nunito" font-size="14" fill="#4d6220">↓</text>
+          <rect x="45" y="148" width="180" height="34" rx="8" fill="#fffdf8"/>
+          <text x="135" y="170" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">Filter(both conditions, scan)</text>
+          <text x="135" y="216" text-anchor="middle" font-family="Nunito" font-size="10" fill="#4d6220">same answer · same convention</text>
+
+          <rect x="265" y="20" width="230" height="220" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="380" y="46" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a6a1a">SubstitutionRule</text>
+          <rect x="290" y="70" width="180" height="34" rx="8" fill="#fffdf8"/>
+          <text x="380" y="92" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">old rel</text>
+          <text x="380" y="130" text-anchor="middle" font-family="Nunito" font-size="14" fill="#8a6a1a">↓ autoPruneOld()</text>
+          <rect x="290" y="148" width="180" height="34" rx="8" fill="#fffdf8"/>
+          <text x="380" y="170" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">new rel</text>
+          <text x="380" y="216" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">replaces the old plan</text>
+
+          <rect x="510" y="20" width="230" height="220" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="625" y="46" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">ConverterRule</text>
+          <rect x="535" y="70" width="180" height="34" rx="8" fill="#fffdf8"/>
+          <text x="625" y="92" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">NONE (logical)</text>
+          <text x="625" y="130" text-anchor="middle" font-family="Nunito" font-size="14" fill="#1c6f66">↓ change convention</text>
+          <rect x="535" y="148" width="180" height="34" rx="8" fill="#fffdf8"/>
+          <text x="625" y="170" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">Enumerable (physical)</text>
+          <text x="625" y="216" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">same answer · another subset</text>
+        </svg>
+        <figcaption>Transformation rewrites inside one class; a converter crosses trait sets (into another subset); a substitution may prune the old plan.</figcaption>
+      </figure>
+
+      <pre><code>// VolcanoRuleCall.java:101 — a transformation rule may not produce a PhysicalNode
+if (rel instanceof PhysicalNode &amp;&amp; rule instanceof TransformationRule) {
+  throw new RuntimeException(rel + " is a PhysicalNode, which is not allowed in " + rule);
+}
+
+// VolcanoRuleCall.java:129 — SubstitutionRule can prune the old plan
+if (this.getRule() instanceof SubstitutionRule
+    &amp;&amp; ((SubstitutionRule) getRule()).autoPruneOld()) {
+  volcanoPlanner.prune(rels[0]);
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 4. FIND ============ -->
+  <section id="find">
+    <div class="section-head"><span class="num p">4</span><h2>Finding a match — the class index &amp; fireRules</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — the problem.</b> There are 150+ rules. Testing every rule against every new rel would be O(rules × rels) — too slow.</div>
+        <div class="step how"><b>HOW — the mechanism.</b> When a rule is added, each of its operands is registered in a multimap <code>classOperands</code> keyed by <strong>the operand’s matched class</strong> (and subclasses). When a rel arrives, <code>fireRules</code> looks up only the operands indexed under <em>that rel’s class</em>, tests each, and for a match creates a deferred rule call that queues a <code>VolcanoRuleMatch</code>.</div>
+        <div class="step solved"><b>SOLVED.</b> Matching is an inverted-index lookup; a match is not fired immediately but queued, so the driver controls order (and can dedupe/skip).</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="A rel arrives; fireRules looks up classOperands by rel class; matching operands create DeferringRuleCall which makes a VolcanoRuleMatch and adds it to the rule queue; the driver later pops it">
+          <rect x="20" y="110" width="150" height="54" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="95" y="134" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">new rel</text>
+          <text x="95" y="152" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a6a1a">e.g. LogicalFilter</text>
+          <line x1="172" y1="137" x2="212" y2="137" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <rect x="216" y="100" width="180" height="74" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="306" y="124" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">fireRules(rel)</text>
+          <text x="306" y="144" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">classOperands.get(rel.getClass())</text>
+          <text x="306" y="160" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">only matching-class operands</text>
+          <line x1="398" y1="137" x2="438" y2="137" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <rect x="442" y="100" width="170" height="74" rx="10" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+          <text x="527" y="124" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#5e3569">operand.matches(rel)?</text>
+          <text x="527" y="144" text-anchor="middle" font-family="Nunito" font-size="10" fill="#5e3569">DeferringRuleCall</text>
+          <text x="527" y="160" text-anchor="middle" font-family="Nunito" font-size="10" fill="#5e3569">collects the operand rels</text>
+          <line x1="614" y1="137" x2="654" y2="137" stroke="#8a5a44" stroke-width="2.5"/>
+
+          <rect x="658" y="100" width="90" height="74" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="703" y="124" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">VolcanoRule</text>
+          <text x="703" y="140" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">Match</text>
+          <text x="703" y="158" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">→ rule queue</text>
+
+          <rect x="250" y="214" width="260" height="52" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="380" y="236" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">driver pops a match later</text>
+          <text x="380" y="254" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">→ VolcanoRuleCall.onMatch()</text>
+          <line x1="703" y1="176" x2="510" y2="214" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="380" y="292" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">matching is an index lookup; firing is deferred to the driver</text>
+        </svg>
+        <figcaption>fireRules: look up operands by class, test them, and enqueue a <code>VolcanoRuleMatch</code> instead of firing immediately.</figcaption>
+      </figure>
+
+      <pre><code>// VolcanoPlanner.java:424 — when a rule is added, index its operands by class
+for (RelOptRuleOperand operand : rule.getOperands()) {
+  for (Class&lt;? extends RelNode&gt; subClass : subClasses(operand.getMatchedClass())) {
+    if (isTransFormRule &amp;&amp; PhysicalNode.class.isAssignableFrom(subClass)) continue;
+    classOperands.put(subClass, operand);
+  }
+}
+
+// VolcanoPlanner.java:1101 — when a rel is registered, find its rules
+void fireRules(RelNode rel) {
+  for (RelOptRuleOperand operand : classOperands.get(rel.getClass())) {
+    if (operand.matches(rel)) {
+      final VolcanoRuleCall ruleCall = new DeferringRuleCall(this, operand);
+      ruleCall.match(rel);
+    }
+  }
+}
+
+// VolcanoPlanner.java:1640 — DeferringRuleCall queues, does not fire
+@Override protected void onMatch() {
+  final VolcanoRuleMatch match = new VolcanoRuleMatch(volcanoPlanner, getOperand0(), rels, nodeInputs);
+  volcanoPlanner.ruleDriver.getRuleQueue().addMatch(match);
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 5. FIRE ============ -->
+  <section id="fire">
+    <div class="section-head"><span class="num t">5</span><h2>Firing a match — onMatch &amp; transformTo</h2></div>
+    <div class="panel">
+      <p>When the driver pops a match it calls <code>VolcanoRuleCall.onMatch()</code>. That method first <strong>re-validates</strong> the match (the memo may have changed since it was queued), then calls the rule’s <code>onMatch(call)</code>.</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Guard before the rule runs</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>operand has no subset</td><td>rel is not in the memo any more</td></tr>
+            <tr><td><code>subset.set.equivalentSet != null</code></td><td>the set was merged — obsolete</td></tr>
+            <tr><td>subset no longer contains the rel</td><td>rel was renamed/removed</td></tr>
+            <tr><td><code>prunedNodes.contains(rel)</code></td><td>rel was pruned</td></tr>
+            <tr><td>rule excluded / hint excludes it</td><td>planner configuration</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="VolcanoRuleCall.onMatch re-validates the match, calls rule.onMatch(call), the rule builds a new rel and calls transformTo, which registers it and fires rules again">
+          <rect x="20" y="20" width="720" height="290" rx="14" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="48" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#8a5a44">VolcanoRuleCall.onMatch()</text>
+
+          <rect x="44" y="64" width="180" height="56" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="134" y="86" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">re-validate</text>
+          <text x="134" y="104" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">obsolete set? pruned? excluded?</text>
+          <line x1="226" y1="92" x2="266" y2="92" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="270" y="64" width="200" height="56" rx="9" fill="#efe2f2" stroke="#7b4b8a" stroke-width="2"/>
+          <text x="370" y="86" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#5e3569">getRule().onMatch(this)</text>
+          <text x="370" y="104" text-anchor="middle" font-family="Nunito" font-size="9" fill="#5e3569">the rule body runs</text>
+          <line x1="472" y1="92" x2="512" y2="92" stroke="#8a5a44" stroke-width="2"/>
+
+          <rect x="516" y="64" width="200" height="56" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="616" y="86" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">call.transformTo(newRel)</text>
+          <text x="616" y="104" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">register the replacement</text>
+
+          <line x1="616" y1="122" x2="616" y2="152" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="470" y="154" width="246" height="70" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="593" y="176" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">ensureRegistered(newRel, rels[0])</text>
+          <text x="593" y="194" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">same RelSet (equivalent to rels[0])</text>
+          <text x="593" y="212" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">→ fireRules(newRel) again ↺</text>
+
+          <line x1="470" y1="190" x2="430" y2="190" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <rect x="60" y="154" width="350" height="70" rx="9" fill="#fffdf8" stroke="#b0824f" stroke-width="2"/>
+          <text x="235" y="178" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">the loop feeds itself</text>
+          <text x="235" y="198" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">a new plan is registered → its rules are matched</text>
+          <text x="235" y="214" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">→ new matches → new plans → …</text>
+
+          <text x="380" y="256" text-anchor="middle" font-family="Nunito" font-size="11" fill="#6b5b52">termination is the memo’s job: digest dedupe + each box optimized once</text>
+          <text x="380" y="282" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a5a44">the rule never edits the memo directly — transformTo is the only door</text>
+        </svg>
+        <figcaption>Firing: re-validate → rule.onMatch(call) → transformTo → register → fireRules again.</figcaption>
+      </figure>
+
+      <pre><code>// VolcanoRuleCall.java:99 — transformTo is the only way a rule changes the memo
+public void transformTo(RelNode rel, Map&lt;RelNode, RelNode&gt; equiv, RelHintsPropagator handler) {
+  rel = handler.propagate(rels[0], rel);
+  if (this.getRule() instanceof SubstitutionRule &amp;&amp; ((SubstitutionRule) getRule()).autoPruneOld()) {
+    volcanoPlanner.prune(rels[0]);
+  }
+  for (Map.Entry&lt;RelNode, RelNode&gt; entry : equiv.entrySet()) {
+    volcanoPlanner.ensureRegistered(entry.getKey(), entry.getValue());
+  }
+  RelSubset subset = volcanoPlanner.ensureRegistered(rel, rels[0]);  // ← into the same RelSet
+}</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 6. WALKTHROUGH ============ -->
+  <section id="walk">
+    <div class="section-head"><span class="num o">6</span><h2>Walk-through: FilterMergeRule</h2></div>
+    <div class="panel">
+      <p>The whole rule, from pattern to replacement:</p>
+      <pre><code>// FilterMergeRule.java — pattern
+withOperandSupplier(b0 -&gt;
+    b0.operand(filterClass).oneInput(b1 -&gt;
+        b1.operand(filterClass).anyInputs()))
+
+// onMatch — the replacement
+@Override public void onMatch(RelOptRuleCall call) {
+  final Filter topFilter = call.rel(0);
+  final Filter bottomFilter = call.rel(1);
+  final RelBuilder relBuilder = call.builder();
+  relBuilder.push(bottomFilter.getInput())
+      .filter(bottomFilter.getCondition(), topFilter.getCondition());
+  call.transformTo(relBuilder.build());
+}</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 260" role="img" aria-label="FilterMergeRule: a Filter whose input is a Filter is replaced by a single Filter with both conditions">
+          <rect x="30" y="20" width="300" height="220" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="180" y="46" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">matches: Filter over Filter</text>
+          <rect x="110" y="64" width="140" height="34" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="180" y="86" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">Filter(cond A)</text>
+          <line x1="180" y1="98" x2="180" y2="120" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="110" y="122" width="140" height="34" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="180" y="144" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">Filter(cond B)</text>
+          <line x1="180" y1="156" x2="180" y2="178" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="110" y="180" width="140" height="30" rx="8" fill="#fffdf8" stroke="#b0824f" stroke-width="1.5"/>
+          <text x="180" y="200" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">any input (scan)</text>
+          <text x="180" y="232" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">call.rel(0) = top · call.rel(1) = bottom</text>
+
+          <line x1="334" y1="130" x2="400" y2="130" stroke="#8a5a44" stroke-width="3" marker-end="url(#arr2)"/>
+          <defs><marker id="arr2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker></defs>
+          <text x="367" y="118" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">transformTo</text>
+
+          <rect x="404" y="20" width="330" height="220" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="569" y="46" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">produces: one Filter</text>
+          <rect x="464" y="70" width="210" height="40" rx="8" fill="#fffdf8" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="569" y="95" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Filter(cond B AND cond A)</text>
+          <line x1="569" y1="110" x2="569" y2="132" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="464" y="134" width="210" height="34" rx="8" fill="#fffdf8" stroke="#b0824f" stroke-width="1.5"/>
+          <text x="569" y="156" text-anchor="middle" font-family="Nunito" font-size="10" fill="#8a5a44">same input (scan)</text>
+          <text x="569" y="200" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">same answer → same RelSet</text>
+          <text x="569" y="222" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">one fewer operator → cheaper</text>
+        </svg>
+        <figcaption>FilterMergeRule: pattern (two stacked Filters) → replacement (one Filter with both conditions).</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>Why it terminates.</strong> The replacement is registered into the same RelSet. When a rule could undo another (e.g. split then merge), the digest dedupe finds the original plan already present, so the plan set stays finite.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. TESTS & JIRA ============ -->
+  <section id="tests">
+    <div class="section-head"><span class="num b">7</span><h2>Tests that prove it &amp; Jira</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Design point</th><th>Test</th><th>What it proves</th><th>Jira</th></tr></thead>
+          <tbody>
+            <tr><td>Matching is per subset, not per set</td><td><code>VolcanoPlannerTest.testMatchedOperandsDifferent</code></td><td>a rule match resolves ambiguous child operands by the <code>RelSubset</code></td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3118">CALCITE-3118</a></td></tr>
+            <tr><td>Rules fire from subsets after a set merge</td><td><code>VolcanoPlannerTest.testSetMergeMatchSubsetRule</code></td><td>matches are re-created for the merged class</td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a></td></tr>
+            <tr><td>Multi-input parent matching</td><td><code>VolcanoPlannerTest.testMultiInputsParentOpMatching</code></td><td>operand trees with several children match correctly</td><td>—</td></tr>
+            <tr><td>Subset rules fire once per subset</td><td><code>VolcanoPlannerTest.testSubsetRule</code></td><td>a rule sees each subset once</td><td>—</td></tr>
+            <tr><td>Pruned nodes never fire</td><td><code>VolcanoPlannerTest.testPruneNode</code></td><td>a match on a pruned rel is skipped</td><td>—</td></tr>
+            <tr><td>Rule chaining</td><td><code>ComboRuleTest.testCombo</code></td><td>one rule’s output triggers another rule</td><td>—</td></tr>
+            <tr><td>Rule configuration DSL</td><td><code>RelOptRulesTest</code> / <code>RuleMatchVisualizerTest</code></td><td>rules built with <code>Config.withOperandSupplier</code>; match visualizer output</td><td><a href="https://issues.apache.org/jira/browse/CALCITE-3923">CALCITE-3923</a></td></tr>
+            <tr><td>Converter rules per trait</td><td><code>TraitConversionTest</code>, <code>CollationConversionTest</code></td><td>converter rules produce plans in another subset</td><td><a href="https://issues.apache.org/jira/browse/CALCITE-4466">CALCITE-4466</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">Related: <a href="https://issues.apache.org/jira/browse/CALCITE-4111">CALCITE-4111</a> (removed VolcanoPlannerPhase), <a href="https://issues.apache.org/jira/browse/CALCITE-3756">CALCITE-3756</a> (RelSubset should not match <code>operand(RelNode.class)</code>), <a href="https://issues.apache.org/jira/browse/CALCITE-3668">CALCITE-3668</a> (matchRecursive), <a href="https://issues.apache.org/jira/browse/CALCITE-1166">CALCITE-1166</a> (operand subclass deprecation).</p>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What are the three parts of a rule, and where does each live?</li>
+        <li>What does <code>RelOptRuleOperand.matches(RelNode)</code> check, in order? Name the four child policies.</li>
+        <li>How does the planner avoid testing all 150+ rules against every new rel?</li>
+        <li>Why is a match <em>queued</em> (DeferringRuleCall → VolcanoRuleMatch) instead of fired immediately?</li>
+        <li>Name three guards <code>VolcanoRuleCall.onMatch()</code> checks before calling the rule.</li>
+        <li>Why can’t a <code>TransformationRule</code> produce a <code>PhysicalNode</code>?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Step 2 — Rules &amp; Matching · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Step 1 · Step 2
+  </footer>
+
+</div>
+</body>
+</html>
