@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skeleton CBO — six bones, no noise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.8rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* keep / drop two-column */
+  .kd{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .kd>div{border-radius:14px;padding:14px 18px}
+  .kd .keep{background:var(--teal-soft);border:2px solid var(--teal)}
+  .kd .drop{background:var(--tomato-soft);border:2px dashed var(--tomato)}
+  .kd h4{margin:0 0 8px;font-family:"Fredoka";font-size:1rem}
+  .kd .keep h4{color:#1c6f66} .kd .drop h4{color:#9a2f22}
+  .kd ul{margin:0;padding-left:1.1em}
+  .kd li{margin:.28em 0;font-size:.93rem}
+  @media (max-width:640px){ .kd{grid-template-columns:1fr} }
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Left: one input plan tree Join over Scan emp and Scan dept. Middle: the SkeletonPlanner with its six bones RelNode, Group, Memo, Rule, Explore, Optimize. Right: the output cheapest plan tree HashJoin over Scan emp and Scan dept with cost 350.">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+
+      <!-- left: input tree -->
+      <rect x="8" y="10" width="228" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="122" y="34" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">input · one plan tree</text>
+      <rect x="49" y="46" width="146" height="30" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+      <text x="122" y="66" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">Join(emp, dept)</text>
+      <line x1="122" y1="76" x2="66" y2="106" stroke="#8a5a44" stroke-width="1.5"/>
+      <line x1="122" y1="76" x2="178" y2="106" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="18" y="106" width="96" height="28" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+      <text x="66" y="125" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">Scan(emp)</text>
+      <rect x="130" y="106" width="96" height="28" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+      <text x="178" y="125" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">Scan(dept)</text>
+      <text x="122" y="172" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">the only candidate we start with</text>
+      <text x="122" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">a tree of RelNodes</text>
+
+      <defs>
+        <marker id="arrh" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2a9d8f"/></marker>
+      </defs>
+      <line x1="238" y1="115" x2="266" y2="115" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#arrh)"/>
+      <text x="252" y="104" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">register</text>
+
+      <!-- middle: planner -->
+      <rect x="272" y="10" width="296" height="210" rx="16" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="420" y="34" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">SkeletonPlanner · 6 bones</text>
+
+      <rect x="282" y="48" width="88" height="32" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="326" y="68" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">① RelNode</text>
+      <rect x="376" y="48" width="88" height="32" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="420" y="68" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">② Group</text>
+      <rect x="470" y="48" width="88" height="32" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="514" y="68" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">③ Memo</text>
+      <rect x="282" y="88" width="88" height="32" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="326" y="108" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">④ Rule</text>
+      <rect x="376" y="88" width="88" height="32" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="420" y="108" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">⑤ Explore</text>
+      <rect x="470" y="88" width="88" height="32" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="514" y="108" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">⑥ Optimize</text>
+
+      <text x="420" y="142" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">rules add equivalent plans → memo</text>
+      <text x="420" y="160" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">explore: fire rules till fixpoint</text>
+      <text x="420" y="178" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">optimize: cost = self + Σ inputs</text>
+      <text x="420" y="204" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">≈ 70 lines of logic</text>
+
+      <line x1="568" y1="115" x2="590" y2="115" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#arrh)"/>
+
+      <!-- right: output tree -->
+      <rect x="592" y="10" width="220" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="702" y="34" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#4d6220">output · cheapest plan</text>
+      <rect x="616" y="46" width="172" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+      <text x="702" y="66" text-anchor="middle" font-family="Nunito" font-size="10.5" font-weight="700" fill="#4d6220">HashJoin(emp, dept) · 350</text>
+      <line x1="702" y1="76" x2="654" y2="106" stroke="#8a5a44" stroke-width="1.5"/>
+      <line x1="702" y1="76" x2="752" y2="106" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="604" y="106" width="100" height="28" rx="8" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="654" y="125" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">Scan(emp) 100</text>
+      <rect x="704" y="106" width="100" height="28" rx="8" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="754" y="125" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">Scan(dept) 50</text>
+      <text x="702" y="172" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">total 350 = 200 + 100 + 50</text>
+      <text x="702" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">follow best pointers down</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan</div>
+    <h1>The <span class="accent">Skeleton</span> CBO</h1>
+    <p class="sub">Six bones, no noise: a plan tree, a group, a memo, a rule, an explore loop, a optimize DP. Everything else in Calcite is flesh bolted onto this.</p>
+    <div class="goal">
+      <strong>The whole CBO in one sentence:</strong> given one plan tree, <strong>generate equivalent plan trees with rules</strong>, <strong>collect them in a memo</strong>, and <strong>pick the cheapest bottom-up</strong>.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a class="here" href="#top">Skeleton CBO</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#keep">What we keep, what we drop</a></li>
+      <li><a href="#bones">The six bones</a></li>
+      <li><a href="#code">The whole skeleton (~70 lines)</a></li>
+      <li><a href="#map">Skeleton → Calcite, bone by bone</a></li>
+      <li><a href="#story">Storyboard: 6 frames of plan change</a></li>
+      <li><a href="#wave">The DP cost wave</a></li>
+      <li><a href="#flesh">Adding the flesh — 8 plates</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. KEEP / DROP ============ -->
+  <section id="keep">
+    <div class="section-head"><span class="num o">1</span><h2>What we keep, what we drop</h2></div>
+    <p class="lead">Strip a cost-based optimizer to the parts without which nothing works. What is left fits in your head — and in ~70 lines of code. Everything in the right column will come back later, one plate at a time.</p>
+    <div class="panel">
+      <div class="kd">
+        <div class="keep">
+          <h4>KEEP — the bones</h4>
+          <ul>
+            <li><strong>① Plan tree</strong> — <code>RelNode</code>: operator + inputs + digest + selfCost</li>
+            <li><strong>② Group</strong> — <code>RelSet</code>: all plans that answer the same question (+ <code>best</code>, <code>bestCost</code>)</li>
+            <li><strong>③ Memo</strong> — <code>digest → group</code> and <code>rel → group</code></li>
+            <li><strong>④ Rule</strong> — pattern → rewrite; its output is <em>equivalent</em> to the match</li>
+            <li><strong>⑤ Explore</strong> — fire rules on every rel until nothing new appears (fixpoint)</li>
+            <li><strong>⑥ Optimize</strong> — DP: <code>cost(G) = min over rel ∈ G ( selfCost + Σ cost(input group) )</code></li>
+          </ul>
+        </div>
+        <div class="drop">
+          <h4>DROP — flesh to add later</h4>
+          <ul>
+            <li>traits, <code>RelSubset</code>, conventions, converters, enforcers</li>
+            <li>union-find set merging (<code>RelSet.mergeWith</code>, <code>canonize</code>)</li>
+            <li>operand trees (<code>RelOptRuleOperand</code>), class index, rule configs</li>
+            <li>the rule queue, <code>VolcanoRuleMatch</code>, deferred calls</li>
+            <li>metadata: row counts, selectivity (<code>RelMdRowCount</code> …)</li>
+            <li>incremental cost propagation (<code>propagateCostImprovements</code>)</li>
+            <li>top-down + branch-and-bound pruning (<code>TopDownRuleDriver</code>)</li>
+            <li>pruning &amp; substitution rules (<code>SubstitutionRule.autoPruneOld</code>)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout teal">
+        <strong>Why the bones are enough:</strong> two ideas carry the whole design. <strong>The memo</strong> makes every sub-question be solved once and reused by every parent (memoized DP). <strong>Equivalence by construction</strong> makes a rule's output land in the matched rel's group without any proof.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. THE SIX BONES ============ -->
+  <section id="bones">
+    <div class="section-head"><span class="num teal">2</span><h2>The six bones</h2></div>
+    <p class="lead">One picture: a plan goes into the memo, rules rewrite plans inside their group, the explore loop runs to a fixpoint, then the DP reads the cheapest plan out.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="The six bones: 1 plan tree of RelNodes, 2 group of equivalent plans, 3 memo mapping digest to group, 4 rule rewriting a match into an equivalent plan, 5 explore loop firing rules until fixpoint, 6 optimize DP cost of a group equals min self cost plus input group costs">
+          <!-- 1 plan tree -->
+          <rect x="10" y="26" width="190" height="120" rx="14" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="105" y="48" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">① Plan tree</text>
+          <rect x="55" y="58" width="100" height="22" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="105" y="73" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">Join</text>
+          <line x1="105" y1="80" x2="70" y2="100" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="105" y1="80" x2="140" y2="100" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="30" y="100" width="72" height="20" rx="6" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="66" y="114" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a5a44">Scan(emp)</text>
+          <rect x="108" y="100" width="72" height="20" rx="6" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="144" y="114" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a5a44">Scan(dept)</text>
+          <text x="105" y="138" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">digest · selfCost</text>
+
+          <!-- 2 group -->
+          <rect x="10" y="160" width="190" height="116" rx="14" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="105" y="182" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">② Group</text>
+          <text x="105" y="204" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#6b5b52">all plans that answer</text>
+          <text x="105" y="220" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#6b5b52">the same question</text>
+          <text x="105" y="244" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a5a44">rels · best · bestCost</text>
+          <text x="105" y="264" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">Calcite: RelSet</text>
+
+          <!-- arrows left -> memo -->
+          <line x1="200" y1="86" x2="218" y2="86" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="208" y="76" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">register</text>
+          <line x1="200" y1="218" x2="218" y2="218" stroke="#2a9d8f" stroke-width="2"/>
+
+          <!-- memo -->
+          <rect x="220" y="26" width="320" height="250" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="50" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#1c6f66">③ Memo</text>
+          <text x="380" y="68" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">digest → group  ·  rel → group</text>
+
+          <!-- G0 -->
+          <rect x="238" y="80" width="284" height="112" rx="10" fill="#fffdf8" stroke="#1c6f66" stroke-width="2"/>
+          <text x="250" y="100" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0 · the root group</text>
+          <text x="250" y="119" font-family="Nunito" font-size="8.5" fill="#6b5b52">rels: Join(e,d) · Join(d,e) · Hash(e,d) · Hash(d,e)</text>
+          <text x="250" y="138" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">best → HashJoin(emp, dept)</text>
+          <text x="250" y="156" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">bestCost = 350</text>
+          <text x="250" y="175" font-family="Nunito" font-size="8.5" fill="#6b5b52">one answer — four alternative plans</text>
+
+          <!-- G1 G2 -->
+          <rect x="238" y="204" width="134" height="56" rx="10" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="305" y="226" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">G1 · Scan(emp)</text>
+          <text x="305" y="245" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#4d6220">cost 100</text>
+          <rect x="388" y="204" width="134" height="56" rx="10" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="455" y="226" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">G2 · Scan(dept)</text>
+          <text x="455" y="245" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#4d6220">cost 50</text>
+
+          <!-- 4 rule -->
+          <rect x="560" y="26" width="190" height="120" rx="14" fill="#d6efe9" stroke="#1c6f66" stroke-width="2"/>
+          <text x="655" y="48" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">④ Rule</text>
+          <text x="655" y="70" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">pattern → rewrite</text>
+          <text x="655" y="90" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">output ≡ match</text>
+          <text x="655" y="108" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">→ lands in the SAME group</text>
+          <text x="655" y="132" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">Calcite: RelOptRule</text>
+          <line x1="560" y1="100" x2="526" y2="112" stroke="#1c6f66" stroke-width="2"/>
+
+          <!-- 5 explore -->
+          <rect x="560" y="160" width="190" height="116" rx="14" fill="#d6efe9" stroke="#1c6f66" stroke-width="2"/>
+          <text x="655" y="182" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">⑤ Explore</text>
+          <text x="655" y="204" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">fire every rule on</text>
+          <text x="655" y="220" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">every rel in every group</text>
+          <text x="655" y="242" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">until nothing new → fixpoint</text>
+          <text x="655" y="264" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">Calcite: IterativeRuleDriver</text>
+          <line x1="655" y1="160" x2="655" y2="148" stroke="#1c6f66" stroke-width="2"/>
+
+          <!-- 6 optimize -->
+          <rect x="10" y="296" width="740" height="108" rx="14" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="380" y="320" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a6a1a">⑥ Optimize — memoized DP</text>
+          <text x="380" y="344" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">cost(G) = min over rel ∈ G  [ selfCost(rel) + Σ cost(input group) ]</text>
+          <text x="380" y="366" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#8a6a1a">computed once per group and cached (best, bestCost) — every parent reuses it</text>
+          <text x="380" y="386" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#8a6a1a">then follow best pointers from the root group down → the cheapest plan</text>
+          <line x1="380" y1="276" x2="380" y2="294" stroke="#e6a817" stroke-width="2.5"/>
+        </svg>
+        <figcaption>The six bones. ① + ② + ③ are data, ④ is knowledge, ⑤ + ⑥ are the two loops.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 3. THE CODE ============ -->
+  <section id="code">
+    <div class="section-head"><span class="num t">3</span><h2>The whole skeleton (~70 lines)</h2></div>
+    <p class="lead">Java-flavoured pseudo-code. Every Calcite name is in the comments; the next section expands the map.</p>
+    <div class="panel">
+      <pre><code>// ===== the skeleton CBO — six bones, ~70 lines =====
+
+interface PlanNode {                 // Calcite: RelNode
+  List&lt;PlanNode&gt; inputs();
+  String digest();                   // identity → AbstractRelNode.getDigest():312
+  double selfCost();                 // → computeSelfCost / RelMdNonCumulativeCost
+}
+
+class Group {                        // Calcite: RelSet (+ RelSubset once traits exist)
+  final List&lt;PlanNode&gt; rels = new ArrayList&lt;&gt;();  // RelSet.rels
+  PlanNode best;                                  // RelSubset.best
+  double bestCost = Double.POSITIVE_INFINITY;     // RelSubset.bestCost
+}
+
+class Rule {                         // Calcite: RelOptRule
+  boolean matches(PlanNode n)  { ... }            // RelOptRuleOperand.matches
+  PlanNode rewrite(PlanNode n) { ... }            // VolcanoRuleCall.onMatch
+}
+
+class SkeletonPlanner {
+  final Map&lt;String, Group&gt; byDigest = new HashMap&lt;&gt;();          // mapDigestToRel:122
+  final Map&lt;PlanNode, Group&gt; groupOf = new IdentityHashMap&lt;&gt;(); // mapRel2Subset:135
+  final List&lt;Rule&gt; rules = new ArrayList&lt;&gt;();
+
+  Group register(PlanNode rel) {                 // registerImpl:1256 → RelSet.add
+    for (PlanNode in : rel.inputs()) register(in);           // inputs first
+    Group g = byDigest.computeIfAbsent(rel.digest(), k -&gt; new Group());
+    if (g.rels.stream().noneMatch(r -&gt; r.digest().equals(rel.digest()))) {
+      g.rels.add(rel);
+      groupOf.put(rel, g);
+    }
+    return g;
+  }
+
+  void explore() {                               // IterativeRuleDriver.drive():49
+    boolean changed = true;
+    while (changed) {                            // fixpoint: until no new plan
+      changed = false;
+      for (Group g : snapshot(allGroups()))
+        for (PlanNode rel : snapshot(g.rels))
+          for (Rule r : rules)
+            if (r.matches(rel)) {
+              PlanNode out = r.rewrite(rel);
+              if (addEquivalent(out, g)) changed = true;
+            }
+    }
+  }
+
+  /** rewrite output is EQUIVALENT to the matched rel → same group.
+   *  Calcite: VolcanoRuleCall.transformTo:99 → ensureRegistered(rel, rels[0]):143 */
+  boolean addEquivalent(PlanNode out, Group g) {
+    if (g.rels.stream().anyMatch(r -&gt; r.digest().equals(out.digest()))) return false;
+    g.rels.add(out);
+    groupOf.put(out, g);
+    for (PlanNode in : out.inputs()) register(in);
+    return true;
+  }
+
+  double bestCost(Group g) {                     // RelSubset.computeBestCost:174
+    if (g.best != null) return g.bestCost;       // memoized DP: one answer per group
+    for (PlanNode rel : g.rels) {
+      double c = rel.selfCost();                 // VolcanoPlanner.getCost:720 recursion
+      for (PlanNode in : rel.inputs()) c += bestCost(groupOf.get(in));
+      if (c &lt; g.bestCost) { g.bestCost = c; g.best = rel; }
+    }
+    return g.bestCost;
+  }
+
+  PlanNode optimize(PlanNode root) {
+    Group r = register(root);
+    explore();                                   // generate all alternatives
+    bestCost(r);                                 // score them bottom-up
+    return materialize(r);                       // follow `best` down → plan
+  }
+}</code></pre>
+
+      <div class="steps">
+        <div class="step why"><b>WHY this is the minimum.</b> Remove any bone and the machine breaks: no memo → exponential re-derivation; no group → no sharing between parents; no rule → nothing new is generated; no fixpoint → missed alternatives; no DP → no cheapest plan.</div>
+        <div class="step how"><b>HOW it runs.</b> <code>register</code> (bottom-up) → <code>explore</code> (rules until fixpoint; each rewrite output is added to the match's group) → <code>bestCost</code> (one memoized number per group) → <code>materialize</code> (follow <code>best</code>).</div>
+        <div class="step solved"><b>SOLVED.</b> The root group's <code>best</code> chain is the cheapest equivalent plan — the same answer full Calcite computes, just arrived at with no traits, no queue, no pruning.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. MAP ============ -->
+  <section id="map">
+    <div class="section-head"><span class="num b">4</span><h2>Skeleton → Calcite, bone by bone</h2></div>
+    <p class="lead">Nothing in real Calcite invents a new concept — it only grows this skeleton. File and line are in this repo under <span class="inl">core/src/main/java/org/apache/calcite/plan/volcano/</span>.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Skeleton</th><th>Real Calcite</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td><code>PlanNode</code>, <code>digest()</code></td><td><code>RelNode</code>, <code>AbstractRelNode.getDigest()</code></td><td><code>rel/AbstractRelNode.java:312</code></td></tr>
+            <tr><td><code>Group</code></td><td><code>RelSet</code> (splits into <code>RelSubset</code> once traits exist — flesh #1)</td><td><code>RelSet.java</code></td></tr>
+            <tr><td><code>byDigest</code> / <code>groupOf</code></td><td><code>mapDigestToRel</code> / <code>mapRel2Subset</code></td><td><code>VolcanoPlanner.java:122</code> / <code>:135</code></td></tr>
+            <tr><td><code>register(rel)</code></td><td><code>registerImpl</code> → <code>addRelToSet</code> → <code>RelSet.add</code></td><td><code>VolcanoPlanner.java:1256</code> → <code>:1433</code> → <code>RelSet.java:179</code></td></tr>
+            <tr><td><code>explore()</code></td><td><code>IterativeRuleDriver.drive()</code> pops matches until the queue is empty</td><td><code>IterativeRuleDriver.java:49</code></td></tr>
+            <tr><td><code>rewrite(rel)</code></td><td><code>VolcanoRuleCall.onMatch()</code> → rule's <code>onMatch(call)</code></td><td><code>VolcanoRuleCall.java:163</code></td></tr>
+            <tr><td>output ≡ match → same group</td><td><code>transformTo</code> → <code>ensureRegistered(rel, rels[0])</code></td><td><code>VolcanoRuleCall.java:99</code> → <code>:143</code></td></tr>
+            <tr><td><code>bestCost(g)</code></td><td><code>RelSubset.computeBestCost</code> + <code>VolcanoPlanner.getCost</code> (recurses: self + Σ inputs)</td><td><code>RelSubset.java:174</code> · <code>VolcanoPlanner.java:720</code></td></tr>
+            <tr><td><code>g.best</code> / <code>g.bestCost</code></td><td><code>RelSubset.best</code> / <code>bestCost</code>; kept fresh incrementally by <code>propagateCostImprovements</code> (flesh #6)</td><td><code>RelSubset.java:95–137</code> · <code>VolcanoPlanner.java:954</code></td></tr>
+            <tr><td><code>c &lt; bestCost</code></td><td><code>VolcanoCost.isLt</code> — compares <code>rowCount</code> only</td><td><code>VolcanoCost.java:112</code></td></tr>
+            <tr><td><code>materialize(g)</code></td><td><code>RelSubset.buildCheapestPlan</code> / <code>getBest()</code></td><td><code>RelSubset.java:432</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <strong>The one line worth memorizing:</strong> <code>VolcanoRuleCall.java:143</code> — <code>ensureRegistered(rel, rels[0])</code>. This is where "a rule's output is equivalent to its match" becomes a fact in the memo: the rewritten plan is dropped into the <em>same</em> RelSet as the plan it matched.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. STORYBOARD ============ -->
+  <section id="story">
+    <div class="section-head"><span class="num p">5</span><h2>Storyboard: 6 frames of plan change</h2></div>
+    <p class="lead">The skeleton running on <span class="inl">SELECT * FROM emp JOIN dept ON emp.deptno = dept.deptno</span> with two rules: <strong>R1 JoinCommute</strong> <code>Join(A,B) → Join(B,A)</code> and <strong>R2 JoinToHash</strong> <code>Join(A,B) → HashJoin(A,B)</code>. The gold frame cycles through the six frames; watch the memo grow, then the winner appear.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 960 460" role="img" aria-label="Six-frame storyboard. Frame 1 register: Join(emp,dept) goes to group G0, scans to G1 and G2. Frame 2 fire JoinCommute: G0 gains Join(dept,emp). Frame 3 fire JoinToHash: G0 gains HashJoin(emp,dept) and HashJoin(dept,emp), four alternatives. Frame 4 fixpoint: no new plan, explore ends. Frame 5 optimize DP: G1 100, G2 50, candidates 950, 950, 350 best, 410. Frame 6 materialize: HashJoin(emp,dept) 350 over Scan(emp) 100 and Scan(dept) 50.">
+          <defs>
+            <marker id="arrs" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- panel frames -->
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="10" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <!-- animated spotlight cycling through the 6 panels -->
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="none" stroke="#e6a817" stroke-width="5" opacity="0.9">
+            <animate attributeName="x" values="10;330;650;650;330;10" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="10;10;10;240;240;240" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <!-- ===== panel 1 ===== -->
+          <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">① register(root) → memo</text>
+          <rect x="95" y="50" width="130" height="26" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="160" y="67" text-anchor="middle" font-family="Nunito" font-size="10.5" font-weight="700" fill="#9a2f22">Join(emp, dept)</text>
+          <line x1="160" y1="76" x2="96" y2="100" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="160" y1="76" x2="220" y2="100" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="52" y="100" width="88" height="24" rx="7" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="96" y="116" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a5a44">Scan(emp)</text>
+          <rect x="176" y="100" width="88" height="24" rx="7" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="220" y="116" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a5a44">Scan(dept)</text>
+          <rect x="40" y="134" width="240" height="44" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="160" y="152" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">G0 {Join(emp,dept)} · G1 {Scan(emp)}</text>
+          <text x="160" y="169" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">G2 {Scan(dept)}</text>
+          <text x="160" y="200" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">digest → group · inputs registered first</text>
+
+          <!-- ===== panel 2 ===== -->
+          <text x="480" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">② fire R1 · JoinCommute</text>
+          <rect x="350" y="50" width="260" height="118" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="366" y="70" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0</text>
+          <rect x="384" y="76" width="106" height="26" rx="7" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="437" y="93" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Join(emp,dept)</text>
+          <line x1="492" y1="89" x2="504" y2="89" stroke="#d9503f" stroke-width="2" marker-end="url(#arrs)"/>
+          <rect x="506" y="76" width="96" height="26" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="554" y="93" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">Join(dept,emp)</text>
+          <text x="480" y="126" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">R1: Join(A,B) → Join(B,A)</text>
+          <text x="480" y="146" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">output ≡ match → same group</text>
+          <text x="480" y="196" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">R1 fires on the only rel in G0</text>
+          <text x="480" y="211" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">changed = true</text>
+
+          <!-- ===== panel 3 ===== -->
+          <text x="800" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">③ fire R2 · JoinToHash</text>
+          <rect x="670" y="50" width="260" height="124" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="686" y="70" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0</text>
+          <rect x="680" y="78" width="118" height="26" rx="7" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="739" y="95" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">Join(emp,dept)</text>
+          <rect x="802" y="78" width="118" height="26" rx="7" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="861" y="95" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">Join(dept,emp)</text>
+          <rect x="680" y="112" width="118" height="26" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="739" y="129" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">HashJoin(emp,dept)</text>
+          <rect x="802" y="112" width="118" height="26" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="861" y="129" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">HashJoin(dept,emp)</text>
+          <text x="800" y="156" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">one group · four alternative plans</text>
+          <text x="800" y="196" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">they all compute the same answer</text>
+          <text x="800" y="211" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">changed = true</text>
+
+          <!-- ===== panel 4 ===== -->
+          <text x="160" y="266" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">④ fixpoint → explore ends</text>
+          <rect x="30" y="280" width="260" height="112" rx="10" fill="#d6efe9" stroke="#1c6f66" stroke-width="1.5" opacity="0.85"/>
+          <text x="46" y="298" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0</text>
+          <rect x="40" y="306" width="116" height="22" rx="6" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="98" y="321" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">Join(emp,dept)</text>
+          <rect x="162" y="306" width="116" height="22" rx="6" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="220" y="321" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">Join(dept,emp)</text>
+          <rect x="40" y="334" width="116" height="22" rx="6" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="98" y="349" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">HashJoin(emp,dept)</text>
+          <rect x="162" y="334" width="116" height="22" rx="6" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="220" y="349" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">HashJoin(dept,emp)</text>
+          <text x="160" y="376" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">a full pass adds no new plan</text>
+          <text x="160" y="418" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#4d6220">no new rel → stop ✓</text>
+          <text x="160" y="436" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the memo is now complete</text>
+
+          <!-- ===== panel 5 ===== -->
+          <text x="480" y="266" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">⑤ optimize — DP bottom-up</text>
+          <rect x="345" y="282" width="115" height="36" rx="8" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="402" y="297" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">G1 · Scan(emp)</text>
+          <text x="402" y="311" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">100</text>
+          <rect x="505" y="282" width="115" height="36" rx="8" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="562" y="297" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">G2 · Scan(dept)</text>
+          <text x="562" y="311" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">50</text>
+          <rect x="345" y="330" width="270" height="94" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="356" y="348" font-family="Nunito" font-size="8.5" fill="#8a6a1a">Join(emp,dept): 800 + 100 + 50 = 950</text>
+          <text x="356" y="364" font-family="Nunito" font-size="8.5" fill="#8a6a1a">Join(dept,emp): 800 + 50 + 100 = 950</text>
+          <text x="356" y="382" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">HashJoin(emp,dept): 200+100+50 = 350 ✓</text>
+          <text x="356" y="398" font-family="Nunito" font-size="8.5" fill="#8a6a1a">HashJoin(dept,emp): 260+50+100 = 410</text>
+          <text x="356" y="415" font-family="Nunito" font-size="8" fill="#8a6a1a">best = HashJoin(emp,dept), 350</text>
+          <text x="480" y="440" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">leaves first, then the root group</text>
+
+          <!-- ===== panel 6 ===== -->
+          <text x="800" y="266" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">⑥ materialize the winner</text>
+          <rect x="710" y="288" width="180" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+          <text x="800" y="308" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">HashJoin(emp, dept) 350</text>
+          <line x1="800" y1="318" x2="735" y2="350" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="800" y1="318" x2="865" y2="350" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="680" y="350" width="110" height="26" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="735" y="367" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Scan(emp) 100</text>
+          <rect x="810" y="350" width="110" height="26" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="865" y="367" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Scan(dept) 50</text>
+          <text x="800" y="404" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">follow best pointers down</text>
+          <text x="800" y="422" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">→ the final physical plan</text>
+        </svg>
+        <figcaption>The bottom line of the loop: memo grows (frames 1–3) → fixpoint (4) → cost DP (5) → winner (6). Each frame is one line of the skeleton code.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Frame</th><th>Skeleton call</th><th>What changes in the memo</th><th>Calcite does</th></tr></thead>
+          <tbody>
+            <tr><td>①</td><td><code>register(root)</code></td><td>3 groups created: G0 join, G1/G2 scans</td><td><code>registerImpl:1256</code> → <code>addRelToSet:1433</code></td></tr>
+            <tr><td>②</td><td>fire R1 on G0's <code>Join</code></td><td>G0 gains <code>Join(dept,emp)</code></td><td><code>transformTo</code> → <code>ensureRegistered(rel, rels[0]):143</code></td></tr>
+            <tr><td>③</td><td>fire R2 on both joins</td><td>G0 gains two <code>HashJoin</code>s → 4 alternatives</td><td>matches popped from <code>IterativeRuleQueue</code></td></tr>
+            <tr><td>④</td><td>fixpoint</td><td>no change → <code>changed = false</code></td><td>rule queue empties → <code>drive()</code> returns</td></tr>
+            <tr class="hot"><td>⑤</td><td><code>bestCost(G0)</code></td><td>G0.best = <code>HashJoin(emp,dept)</code>, bestCost = 350</td><td><code>RelSubset.computeBestCost:174</code> + <code>getCost:720</code></td></tr>
+            <tr><td>⑥</td><td><code>materialize(G0)</code></td><td>read <code>best</code> down: HashJoin → Scan, Scan</td><td><code>RelSubset.buildCheapestPlan:432</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        <strong>Notice the cost arithmetic is the same tree twice:</strong> <code>HashJoin(emp,dept) = self 200 + G1 100 + G2 50</code>. The <code>100</code> and <code>50</code> were computed once (frames 5), cached on G1/G2, and reused — that is the memoized DP.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. DP WAVE ============ -->
+  <section id="wave">
+    <div class="section-head"><span class="num m">6</span><h2>The DP cost wave</h2></div>
+    <p class="lead">Why bottom-up order? A group's cost needs the costs of its input groups. So the wave starts at the leaves, pops their numbers, then reaches the parent — and the parent's number is stored forever.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Animated cost wave: highlight visits G1 Scan emp cost 100, then G2 Scan dept cost 50, then the parent G0 HashJoin total 350 = 200 + 100 + 50">
+          <defs>
+            <marker id="arrw" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- parent G0 -->
+          <rect x="200" y="46" width="360" height="86" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="74" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">G0 · HashJoin(emp, dept)</text>
+          <text x="380" y="96" text-anchor="middle" font-family="Nunito" font-size="10.5" fill="#1c6f66">self 200 + inputs 100 + 50</text>
+          <text x="380" y="118" text-anchor="middle" font-family="Nunito" font-size="13" font-weight="700" fill="#4d6220" opacity="0">= 350 ✓
+            <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.78;0.85;0.96;1" dur="6s" repeatCount="indefinite"/>
+          </text>
+
+          <!-- children -->
+          <rect x="40" y="220" width="220" height="72" rx="12" fill="#fffdf8" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="150" y="246" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#4d6220">G1 · Scan(emp)</text>
+          <text x="150" y="272" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#4d6220" opacity="0">= 100
+            <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.10;0.16;0.94;1" dur="6s" repeatCount="indefinite"/>
+          </text>
+
+          <rect x="500" y="220" width="220" height="72" rx="12" fill="#fffdf8" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="610" y="246" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#4d6220">G2 · Scan(dept)</text>
+          <text x="610" y="272" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#4d6220" opacity="0">= 50
+            <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.44;0.50;0.94;1" dur="6s" repeatCount="indefinite"/>
+          </text>
+
+          <line x1="150" y1="218" x2="262" y2="136" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrw)"/>
+          <line x1="610" y1="218" x2="498" y2="136" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrw)"/>
+
+          <!-- moving highlight: G1 -> G2 -> G0 -->
+          <rect x="40" y="220" width="220" height="72" rx="12" fill="none" stroke="#e6a817" stroke-width="4">
+            <animate attributeName="x" values="40;500;200" keyTimes="0;0.3333;0.6666" dur="6s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="220;220;46" keyTimes="0;0.3333;0.6666" dur="6s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="width" values="220;220;360" keyTimes="0;0.3333;0.6666" dur="6s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="height" values="72;72;86" keyTimes="0;0.3333;0.6666" dur="6s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <text x="380" y="322" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">order: leaf groups first, parent last · each group's bestCost is computed once and cached</text>
+        </svg>
+        <figcaption>The cost wave: G1 (100) → G2 (50) → G0 (350). A group is scored only after all its input groups are scored.</figcaption>
+      </figure>
+      <div class="callout mustard">
+        <strong>In real Calcite the wave never runs as one pass.</strong> Every time a new rel is added (or a cost improves), <code>propagateCostImprovements:954</code> pushes the better number up to its parent rels through a priority queue — the same DP, done incrementally.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. FLESH ============ -->
+  <section id="flesh">
+    <div class="section-head"><span class="num t">7</span><h2>Adding the flesh — 8 plates</h2></div>
+    <p class="lead">Once the six bones feel obvious, every "advanced" feature is just a plate bolted onto the skeleton. Each plate answers the question the skeleton ignored — and plugs into a named line of the skeleton code.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 400" role="img" aria-label="Eight flesh plates around the skeleton: 1 traits and RelSubset, 2 set merge union-find, 3 rule matching engine, 4 rule queue and deferred calls, 5 metadata rows, 6 incremental cost, 7 top-down branch and bound, 8 pruning and substitution">
+          <!-- center -->
+          <rect x="270" y="150" width="220" height="100" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="380" y="186" text-anchor="middle" font-family="Fredoka" font-size="14" font-weight="700" fill="#1c6f66">SKELETON</text>
+          <text x="380" y="208" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">the six bones above</text>
+          <text x="380" y="228" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">≈ 70 lines</text>
+
+          <!-- left plates -->
+          <rect x="20" y="20" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="34" y="42" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">1 · Traits &amp; RelSubset</text>
+          <text x="34" y="62" font-family="Nunito" font-size="9" fill="#8a6a1a">RelTraitSet · ConverterRule</text>
+
+          <rect x="20" y="100" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="34" y="122" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">2 · Set merge (union-find)</text>
+          <text x="34" y="142" font-family="Nunito" font-size="9" fill="#8a6a1a">RelSet.mergeWith · canonize</text>
+
+          <rect x="20" y="180" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="34" y="202" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">3 · Rule matching engine</text>
+          <text x="34" y="222" font-family="Nunito" font-size="9" fill="#8a6a1a">RelOptRuleOperand · classOperands</text>
+
+          <rect x="20" y="260" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="34" y="282" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">4 · Rule queue &amp; deferral</text>
+          <text x="34" y="302" font-family="Nunito" font-size="9" fill="#8a6a1a">IterativeRuleQueue · DeferringRuleCall</text>
+
+          <!-- right plates -->
+          <rect x="510" y="20" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="524" y="42" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">5 · Metadata → rows</text>
+          <text x="524" y="62" font-family="Nunito" font-size="9" fill="#8a6a1a">RelMetadataQuery · RelMdRowCount</text>
+
+          <rect x="510" y="100" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="524" y="122" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">6 · Incremental cost</text>
+          <text x="524" y="142" font-family="Nunito" font-size="9" fill="#8a6a1a">propagateCostImprovements</text>
+
+          <rect x="510" y="180" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="524" y="202" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">7 · Top-down branch &amp; bound</text>
+          <text x="524" y="222" font-family="Nunito" font-size="9" fill="#8a6a1a">TopDownRuleDriver · upperBound</text>
+
+          <rect x="510" y="260" width="230" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="524" y="282" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">8 · Pruning &amp; substitution</text>
+          <text x="524" y="302" font-family="Nunito" font-size="9" fill="#8a6a1a">SubstitutionRule · prune()</text>
+
+          <!-- connectors to center -->
+          <line x1="250" y1="51" x2="280" y2="160" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="250" y1="131" x2="278" y2="180" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="250" y1="211" x2="270" y2="210" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="250" y1="291" x2="280" y2="240" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="510" y1="51" x2="480" y2="160" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="510" y1="131" x2="482" y2="180" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="510" y1="211" x2="490" y2="210" stroke="#b0824f" stroke-width="1.2"/>
+          <line x1="510" y1="291" x2="480" y2="240" stroke="#b0824f" stroke-width="1.2"/>
+
+          <text x="380" y="384" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">add them in this order — each one is a small patch on code you already know</text>
+        </svg>
+        <figcaption>Eight flesh plates. None of them changes the bones; each answers a question the skeleton left out.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Flesh plate</th><th>The question it answers</th><th>Where it plugs into the skeleton</th><th>Deep-dive page</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td><strong>Traits &amp; RelSubset</strong></td><td>"The cheapest plan isn't usable by its parent — it needs Enumerable convention / a sorted order."</td><td><code>Group</code> splits into one <code>RelSubset</code> per trait set; <code>groupOf</code> maps rel → subset</td><td><a href="cbo-step1-the-memo.html">Step 1 · The Memo</a></td></tr>
+            <tr><td>2</td><td><strong>Set merge (union-find)</strong></td><td>"Two different digests turn out equivalent."</td><td><code>addEquivalent</code> finds the digest already in another group → merge groups</td><td><a href="cbo-step0-foundations.html">Step 0 · Foundations</a></td></tr>
+            <tr><td>3</td><td><strong>Rule matching engine</strong></td><td>"<code>matches()</code> is hand-written; rules need sub-patterns and guards."</td><td>replaces <code>for rel · for rule · if matches</code></td><td><a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching</a></td></tr>
+            <tr><td>4</td><td><strong>Rule queue &amp; deferred calls</strong></td><td>"Triple loop re-scans everything; matches appear while firing."</td><td>body of <code>explore()</code> becomes <code>while ((m = queue.pop()) != null) m.onMatch()</code></td><td><a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching</a></td></tr>
+            <tr><td>5</td><td><strong>Metadata → rows</strong></td><td>"<code>selfCost()</code> is a constant; cost needs cardinality."</td><td><code>selfCost()</code> → <code>mq.getRowCount(...)</code>, selectivity</td><td><a href="cbo-step3-cost.html">Step 3 · Cost Model</a></td></tr>
+            <tr><td>6</td><td><strong>Incremental cost propagation</strong></td><td>"Recomputing DP at the end wastes work; costs change as rels are added."</td><td>inside <code>register</code>: push improvements up with a heap</td><td><a href="cbo-step3-cost.html">Step 3 · Cost Model</a></td></tr>
+            <tr><td>7</td><td><strong>Top-down + branch-and-bound</strong></td><td>"Full DP explores everything; skip groups whose floor loses to the ceiling."</td><td><code>bestCost(group)</code> becomes "optimize group under a budget"</td><td><a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a></td></tr>
+            <tr><td>8</td><td><strong>Pruning &amp; substitution</strong></td><td>"Intermediate rules leave dead plans (merged filters etc.)."</td><td>after a rewrite, the old rel may be dropped</td><td><a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout teal">
+        <strong>How to read the whole plan:</strong> six bones + the 6-frame storyboard first; then plates 1 → 8 one at a time. Each new plate is a small patch on code you already know, not a new world.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>Name the six bones. Which one turns the search into a <em>graph / DP</em> instead of a tree walk?</li>
+        <li>In the skeleton, why does a rule's output go into the <strong>same group</strong> as its match? Which Calcite call does this?</li>
+        <li>Why can <code>bestCost(group)</code> be computed once and reused by every parent? What must be true for that memoization to be sound?</li>
+        <li>What does <code>digest</code> do in <code>byDigest</code>? What happens when two different plans produce the same digest?</li>
+        <li>Walk the 6-frame storyboard from <code>Join(emp,dept)</code> to the winning plan: register → commute → to-hash → fixpoint → DP → materialize.</li>
+        <li>If costs were unknown constants, which flesh plate would you add first — and which line of the skeleton would it touch?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    The Skeleton CBO · six bones, no noise · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
