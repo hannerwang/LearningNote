@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flesh #1 — Traits &amp; RelSubset: the skeleton splits by trait set</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* two-column compare */
+  .kd{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .kd>div{border-radius:14px;padding:14px 18px}
+  .kd .keep{background:var(--teal-soft);border:2px solid var(--teal)}
+  .kd .drop{background:var(--tomato-soft);border:2px dashed var(--tomato)}
+  .kd h4{margin:0 0 8px;font-family:"Fredoka";font-size:1rem}
+  .kd .keep h4{color:#1c6f66} .kd .drop h4{color:#9a2f22}
+  .kd ul{margin:0;padding-left:1.1em}
+  .kd li{margin:.28em 0;font-size:.93rem}
+  @media (max-width:640px){ .kd{grid-template-columns:1fr} }
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Before: one group G0 holds 4 plans and one best. After adding traits: G0 splits into subset NONE holding logical joins with infinite cost, and subset ENUMERABLE holding physical hash joins with best 350, connected by a converter bridge.">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+
+      <!-- before -->
+      <rect x="10" y="12" width="300" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">before · one group, one best</text>
+      <rect x="30" y="48" width="260" height="92" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="44" y="68" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0</text>
+      <rect x="40" y="76" width="112" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="96" y="91" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Join(emp,dept)</text>
+      <rect x="162" y="76" width="112" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="218" y="91" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Join(dept,emp)</text>
+      <rect x="40" y="104" width="112" height="22" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="96" y="119" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">HashJoin(emp,dept)</text>
+      <rect x="162" y="104" width="112" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="218" y="119" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">HashJoin(dept,emp)</text>
+      <text x="160" y="162" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">best = HashJoin(emp,dept) · 350</text>
+      <text x="160" y="194" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">logical and physical compete in the same list</text>
+      <text x="160" y="210" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">the skeleton's lie</text>
+
+      <defs>
+        <marker id="arrf" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+      </defs>
+      <line x1="314" y1="115" x2="356" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrf)"/>
+      <text x="335" y="102" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#d9503f">flesh #1</text>
+      <text x="335" y="134" text-anchor="middle" font-family="Nunito" font-size="8" fill="#d9503f">traits</text>
+
+      <!-- after -->
+      <rect x="360" y="12" width="450" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="585" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">after · one group, one subset per trait set</text>
+
+      <rect x="378" y="48" width="180" height="82" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="468" y="66" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#8a5a44">G0 [NONE]</text>
+      <rect x="388" y="74" width="76" height="20" rx="5" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+      <text x="426" y="88" text-anchor="middle" font-family="Nunito" font-size="7" fill="#8a5a44">Join(emp,dept)</text>
+      <rect x="470" y="74" width="76" height="20" rx="5" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+      <text x="508" y="88" text-anchor="middle" font-family="Nunito" font-size="7" fill="#8a5a44">Join(dept,emp)</text>
+      <text x="468" y="114" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">cost = ∞ (logical)</text>
+
+      <line x1="510" y1="60" x2="600" y2="60" stroke="#d9503f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrf)"/>
+      <text x="555" y="54" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#d9503f">ConverterRule</text>
+
+      <rect x="606" y="48" width="190" height="82" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="701" y="66" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">G0 [ENUMERABLE]</text>
+      <rect x="616" y="74" width="82" height="20" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="657" y="88" text-anchor="middle" font-family="Nunito" font-size="6.5" fill="#4d6220">EHJ(emp,dept)</text>
+      <rect x="704" y="74" width="82" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="745" y="88" text-anchor="middle" font-family="Nunito" font-size="6.5" fill="#1c6f66">EHJ(dept,emp)</text>
+      <text x="701" y="114" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">best = EHJ(emp,dept) · 350</text>
+
+      <text x="585" y="162" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#6b5b52">the parent picks the subset whose traits it requires</text>
+      <text x="585" y="180" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#6b5b52">the root requires ENUMERABLE → G0[ENUM] is the finish line</text>
+      <text x="585" y="206" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">bone ② just gained a trait coordinate</text>
+    </svg>
+    <div class="kicker">Apache Calcite · Skeleton CBO · Flesh #1</div>
+    <h1>Flesh #1 — <span class="accent">Traits</span> &amp; RelSubset</h1>
+    <p class="sub">The skeleton assumed one group has one cheapest plan. The first flesh breaks exactly that: a group splits into one subset per trait set.</p>
+    <div class="goal">
+      <strong>Why this flesh first:</strong> in real Calcite a logical plan (Convention.NONE) and a physical plan (ENUMERABLE) are <strong>both</strong> "the same answer"—but only one is usable by the parent. A trait set is the extra coordinate that makes "cheapest" meaningful: <strong>cheapest per subset</strong>, not cheapest per group.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="cbo-skeleton.html">Skeleton CBO</a>
+    <a class="here" href="#top">Flesh #1 · Traits</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#why">Why traits first</a></li>
+      <li><a href="#diff">The skeleton diff — Group → Subsets</a></li>
+      <li><a href="#morph">The memo morphs</a></li>
+      <li><a href="#story">The 6 frames run again — with traits</a></li>
+      <li><a href="#effects">Before / after: effects on the 6 frames</a></li>
+      <li><a href="#next">What this unlocks next</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHY ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num o">1</span><h2>Why traits first</h2></div>
+    <p class="lead">The skeleton told itself three small lies. Traits is the first flesh because it fixes the biggest one and makes the other two fixable.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>LIE 1 — “one group, one best”.</b> A group holds a logical join <em>and</em> a hash join. They compute the same answer, yet the parent cannot use whichever is cheaper: it needs a plan in a particular calling convention (ENUMERABLE) — a <strong>trait</strong>. Comparing them in one list is meaningless.</div>
+        <div class="step how"><b>FIX — split the group by trait set.</b> A group (RelSet) now owns one <strong>subset</strong> (RelSubset) per trait set. Each subset has its own <code>rels</code>, <code>best</code>, <code>bestCost</code>. Logical rels go to the <code>[NONE]</code> subset; physical rels go to the <code>[ENUMERABLE]</code> subset. The parent asks for "the subset with the traits I need".</div>
+        <div class="step solved"><b>RESULT — the skeleton still works.</b> Every bone is unchanged: register, rules, fixpoint, DP, materialize. Only bone ② gained a coordinate: a group is now <code>(RelSet, RelTraitSet)</code> = one RelSubset.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="A group is an equivalence class of plans that compute the same result; a trait set splits it into subsets. NONE subset holds logical plans with infinite cost; ENUMERABLE subset holds physical plans with best 350. A parent requires ENUMERABLE so it reads only the ENUMERABLE subset.">
+          <!-- group boundary -->
+          <rect x="20" y="20" width="480" height="260" rx="16" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="260" y="44" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#1c6f66">RelSet — “same answer” (one group)</text>
+
+          <!-- none subset -->
+          <rect x="40" y="60" width="200" height="196" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="140" y="82" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">Subset [NONE]</text>
+          <text x="140" y="98" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">logical · not executable</text>
+          <rect x="56" y="110" width="168" height="24" rx="6" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+          <text x="140" y="126" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a5a44">Join(emp, dept)</text>
+          <rect x="56" y="140" width="168" height="24" rx="6" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+          <text x="140" y="156" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a5a44">Join(dept, emp)</text>
+          <text x="140" y="196" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">bestCost = ∞</text>
+          <text x="140" y="218" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">VolcanoPlanner.getCost:725</text>
+          <text x="140" y="236" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">Convention.NONE never wins</text>
+
+          <!-- enum subset -->
+          <rect x="280" y="60" width="200" height="196" rx="12" fill="#fffdf8" stroke="#1c6f66" stroke-width="2.5"/>
+          <text x="380" y="82" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">Subset [ENUMERABLE]</text>
+          <text x="380" y="98" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">physical · executable</text>
+          <rect x="296" y="110" width="168" height="24" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="126" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">EnumerableHashJoin(emp,dept)</text>
+          <rect x="296" y="140" width="168" height="24" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="380" y="156" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">EnumerableHashJoin(dept,emp)</text>
+          <text x="380" y="196" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220">bestCost = 350 ✓</text>
+          <text x="380" y="218" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">one best per subset</text>
+          <text x="380" y="236" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">EnumerableHashJoin(emp,dept)</text>
+
+          <!-- converter arrow -->
+          <path d="M 242 170 L 278 170" stroke="#d9503f" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>
+          <text x="260" y="164" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#d9503f">convert</text>
+
+          <!-- parent needing ENUMERABLE -->
+          <rect x="530" y="90" width="210" height="120" rx="14" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="635" y="116" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a6a1a">parent · needs ENUMERABLE</text>
+          <text x="635" y="138" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#8a6a1a">asks G0 for the subset</text>
+          <text x="635" y="156" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#8a6a1a">[ENUMERABLE] only</text>
+          <line x1="530" y1="150" x2="484" y2="150" stroke="#e6a817" stroke-width="2.5"/>
+          <text x="635" y="184" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">→ gets 350</text>
+          <text x="635" y="232" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">a plan is only “usable”</text>
+          <text x="635" y="248" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">if its traits satisfy the ask</text>
+          <text x="635" y="268" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">RelTraitSet.satisfies:545</text>
+        </svg>
+        <figcaption>The trait set is the extra coordinate. A RelSet (same answer) splits into RelSubsets (same answer + same traits). A parent reads only the subset whose traits it requires.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>Trait is a vector, not a bit.</strong> Calcite's trait set has one entry per <code>RelTraitDef</code>: calling <em>convention</em> (NONE / ENUMERABLE / …), <em>collation</em> (sorted on …), <em>distribution</em>, … The storyboard only needs the convention entry to show the effect. More trait defs = more coordinates = more subsets.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. THE DIFF ============ -->
+  <section id="diff">
+    <div class="section-head"><span class="num t">2</span><h2>The skeleton diff — Group → Subsets</h2></div>
+    <p class="lead">Only four places in the skeleton change. Everything else stays exactly as it was.</p>
+    <div class="panel">
+      <pre><code>// ===== BEFORE — the skeleton =====
+class Group {
+  final List&lt;PlanNode&gt; rels = new ArrayList&lt;&gt;();
+  PlanNode best;
+  double bestCost = Double.POSITIVE_INFINITY;
+}
+
+// ===== AFTER — flesh #1: trait set becomes a coordinate =====
+class Group {                                       // Calcite: RelSet
+  final List&lt;PlanNode&gt; rels = new ArrayList&lt;&gt;();          // every rel, any traits
+  final Map&lt;RelTraitSet, Subset&gt; subsets = new HashMap&lt;&gt;(); // one per trait set
+  final Set&lt;Pair&lt;RelTraitSet, RelTraitSet&gt;&gt; conversions = new HashSet&lt;&gt;(); // RelSet:89
+
+  Subset getOrCreateSubset(RelTraitSet traits) { ... }     // RelSet.getOrCreateSubset:262
+}
+
+class Subset {                                      // Calcite: RelSubset (extends AbstractRelNode)
+  final RelTraitSet traits;                         // [NONE] or [ENUMERABLE] or [ENUMERABLE, sorted]
+  final List&lt;PlanNode&gt; rels = new ArrayList&lt;&gt;();      // only rels whose traits satisfy `traits`
+  PlanNode best;                                    // RelSubset.best:104
+  double bestCost = Double.POSITIVE_INFINITY;       // RelSubset.bestCost:98
+  int state;                                        // DELIVERED / REQUIRED bits (RelSubset:119)
+}</code></pre>
+
+      <h3>Change 1 — register keys by trait set</h3>
+      <pre><code>Group register(PlanNode rel) {                      // registerImpl:1256 → RelSet.add:179
+  for (PlanNode in : rel.inputs()) register(in);
+  Group g = byDigest.computeIfAbsent(rel.digest(), k -&gt; new Group());
+  RelTraitSet traits = rel.traits().simplify();
+  Subset s = g.getOrCreateSubset(traits);           // ← the new line
+  if (s.rels.stream().noneMatch(r -&gt; r.digest().equals(rel.digest()))) {
+    s.rels.add(rel);
+    groupOf.put(rel, g);
+  }
+  return g;
+}</code></pre>
+
+      <h3>Change 2 — a rewrite lands in the subset matching its output traits</h3>
+      <pre><code>// still: output is EQUIVALENT to its match → same group
+// now:   the group is split, so the output goes into the subset of its traits
+boolean addEquivalent(PlanNode out, Group g) {
+  Subset s = g.getOrCreateSubset(out.traits().simplify());   // ← keyed by output traits
+  if (s.rels.stream().anyMatch(r -&gt; r.digest().equals(out.digest()))) return false;
+  s.rels.add(out);
+  groupOf.put(out, g);
+  for (PlanNode in : out.inputs()) register(in);
+  return true;
+}</code></pre>
+
+      <h3>Change 3 — a ConverterRule is just a rule whose output has different traits</h3>
+      <pre><code>// Calcite: ConverterRule.onMatch:172  ·  e.g. EnumerableJoinRule (NONE → ENUMERABLE)
+class ConverterRule extends Rule {
+  RelTrait in, out;
+
+  boolean matches(PlanNode n) { return n.traits().contains(in); }
+
+  PlanNode rewrite(PlanNode n) {
+    // inputs must satisfy `out` too — convert them if not (RelOptRule.convert:589)
+    List&lt;PlanNode&gt; inputs = n.inputs().stream()
+        .map(i -&gt; i.traits().contains(out) ? i : convert(i, out))
+        .toList();
+    return newRel(n, out, inputs);   // → addEquivalent → the g[out] subset
+  }
+}</code></pre>
+
+      <h3>Change 4 — the DP is per subset (and NONE is infinite)</h3>
+      <pre><code>double bestCost(Subset s) {                         // RelSubset.computeBestCost:174
+  if (s.best != null) return s.bestCost;           // memoized per subset
+  for (PlanNode rel : s.rels) {
+    double c = rel.selfCost();
+    for (PlanNode in : rel.inputs()) c += bestCost(subsetOf(in));  // input is a subset
+    if (c &lt; s.bestCost) { s.bestCost = c; s.best = rel; }
+  }
+  return s.bestCost;
+}
+// Convention.NONE has infinite cost → logical subsets never win
+//   VolcanoPlanner.getCost:720, lines 725–728</code></pre>
+
+      <div class="callout">
+        <strong>The root's required traits.</strong> <code>Programs.java:339</code> calls <code>planner.changeTraits(rel, requiredOutputTraits)</code> before <code>setRoot</code>, so the root subset is the one with the <em>required</em> traits (ENUMERABLE). <code>VolcanoPlanner.ensureRootConverters:560</code> then adds an <code>AbstractConverter</code> from every other subset of the root set to the root subset — the only place Calcite adds explicit converters, because the root has no parent to ask for them.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. MEMO MORPH ============ -->
+  <section id="morph">
+    <div class="section-head"><span class="num p">3</span><h2>The memo morphs</h2></div>
+    <p class="lead">Same memo as the skeleton, one trait coordinate added: every group becomes a pair of subsets — <code>[NONE]</code> for the logical plans, <code>[ENUMERABLE]</code> for the physical ones — plus a converter bridge between them.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 920 420" role="img" aria-label="Left: skeleton memo has 3 groups G0 G1 G2. Right: with traits, G0 splits into NONE subset holding logical joins and ENUMERABLE subset holding EnumerableHashJoin with best 350; G1 and G2 each split into NONE and ENUMERABLE subsets with EnumerableTableScan costs 100 and 50.">
+          <defs>
+            <marker id="arrm" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- left: before -->
+          <rect x="8" y="10" width="300" height="400" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="158" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">before · 3 groups</text>
+
+          <rect x="28" y="52" width="260" height="112" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="42" y="72" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0</text>
+          <rect x="40" y="80" width="112" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="96" y="95" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Join(emp,dept)</text>
+          <rect x="162" y="80" width="112" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="218" y="95" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Join(dept,emp)</text>
+          <rect x="40" y="108" width="112" height="22" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="96" y="123" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">HashJoin(emp,dept)</text>
+          <rect x="162" y="108" width="112" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="218" y="123" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">HashJoin(dept,emp)</text>
+          <text x="158" y="150" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">best = HashJoin(emp,dept) · 350</text>
+
+          <rect x="28" y="182" width="128" height="56" rx="10" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="92" y="204" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">G1 · Scan(emp)</text>
+          <text x="92" y="224" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">cost 100</text>
+          <rect x="160" y="182" width="128" height="56" rx="10" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="224" y="204" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">G2 · Scan(dept)</text>
+          <text x="224" y="224" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">cost 50</text>
+
+          <text x="158" y="280" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">one list per group</text>
+          <text x="158" y="300" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">logical and physical mixed</text>
+
+          <!-- arrow -->
+          <line x1="316" y1="210" x2="352" y2="210" stroke="#d9503f" stroke-width="3" marker-end="url(#arrm)"/>
+          <text x="334" y="196" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#d9503f">flesh</text>
+
+          <!-- right: after -->
+          <rect x="360" y="10" width="552" height="400" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="636" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">after · each group has [NONE] and [ENUMERABLE] subsets</text>
+
+          <!-- G0 set -->
+          <rect x="378" y="48" width="516" height="150" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="392" y="68" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G0 · RelSet</text>
+
+          <rect x="392" y="78" width="220" height="106" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="502" y="96" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a5a44">Subset [NONE]</text>
+          <rect x="402" y="104" width="96" height="20" rx="5" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+          <text x="450" y="117" text-anchor="middle" font-family="Nunito" font-size="7" fill="#8a5a44">Join(emp,dept)</text>
+          <rect x="506" y="104" width="96" height="20" rx="5" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+          <text x="554" y="117" text-anchor="middle" font-family="Nunito" font-size="7" fill="#8a5a44">Join(dept,emp)</text>
+          <text x="502" y="144" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">bestCost = ∞</text>
+          <text x="502" y="162" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">logical · Convention.NONE</text>
+          <text x="502" y="176" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">VolcanoPlanner.getCost:725</text>
+
+          <!-- converter bridge -->
+          <line x1="614" y1="130" x2="664" y2="130" stroke="#d9503f" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrm)"/>
+          <text x="640" y="122" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#d9503f">Abstract</text>
+          <text x="640" y="144" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#d9503f">Converter</text>
+
+          <rect x="668" y="78" width="212" height="106" rx="10" fill="#fffdf8" stroke="#1c6f66" stroke-width="2"/>
+          <text x="774" y="96" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Subset [ENUMERABLE]</text>
+          <rect x="676" y="104" width="96" height="20" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="724" y="117" text-anchor="middle" font-family="Nunito" font-size="6.8" font-weight="700" fill="#4d6220">EHJ(emp,dept)</text>
+          <rect x="776" y="104" width="96" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="824" y="117" text-anchor="middle" font-family="Nunito" font-size="6.8" fill="#1c6f66">EHJ(dept,emp)</text>
+          <text x="774" y="144" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">best = EHJ(emp,dept) · 350</text>
+          <text x="774" y="162" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">physical · ENUMERABLE</text>
+          <text x="774" y="176" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">the required root subset</text>
+
+          <!-- G1 -->
+          <rect x="378" y="212" width="248" height="138" rx="12" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="392" y="232" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G1 · Scan(emp)</text>
+          <rect x="392" y="244" width="220" height="42" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2" stroke-dasharray="5 3"/>
+          <text x="502" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a5a44">[NONE] Scan(emp) · cost ∞</text>
+          <text x="502" y="278" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">LogicalTableScan</text>
+          <rect x="392" y="296" width="220" height="42" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="502" y="314" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">[ENUMERABLE] EnumerableTableScan(emp) · 100</text>
+          <text x="502" y="330" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">bestCost = 100</text>
+
+          <!-- G2 -->
+          <rect x="646" y="212" width="248" height="138" rx="12" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="660" y="232" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">G2 · Scan(dept)</text>
+          <rect x="660" y="244" width="220" height="42" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2" stroke-dasharray="5 3"/>
+          <text x="770" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a5a44">[NONE] Scan(dept) · cost ∞</text>
+          <text x="770" y="278" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">LogicalTableScan</text>
+          <rect x="660" y="296" width="220" height="42" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="770" y="314" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">[ENUMERABLE] EnumerableTableScan(dept) · 50</text>
+          <text x="770" y="330" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">bestCost = 50</text>
+
+          <text x="636" y="384" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#6b5b52">same three answers as before · each answer now has one subset per trait set</text>
+          <text x="636" y="400" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">the NONE subsets stay empty of a usable plan — the ENUMERABLE subsets hold the winners</text>
+        </svg>
+        <figcaption>The memo morphs: 3 groups → 3 RelSets, each with one subset per trait set. The logical [NONE] subset and the physical [ENUMERABLE] subset coexist inside the same group, joined by a converter bridge.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 4. STORYBOARD AFTER FLESH ============ -->
+  <section id="story">
+    <div class="section-head"><span class="num m">4</span><h2>The 6 frames run again — with traits</h2></div>
+    <p class="lead">Same query (<span class="inl">SELECT * FROM emp JOIN dept ON …</span>), same two rules, same six frames. The gold frame cycles through them; watch the subsets split, the converter rule fire, and the ≤∞ costs appear.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 960 460" role="img" aria-label="Six frames after adding traits. Frame 1 register: G0 NONE Join emp dept; G1 NONE; G2 NONE; root requires ENUMERABLE so G0 ENUMERABLE is created with an AbstractConverter from NONE to ENUMERABLE. Frame 2 JoinCommute fires in G0 NONE only: gains Join(dept,emp). Frame 3 EnumerableJoinRule converter rule NONE to ENUMERABLE: G0 ENUMERABLE gains EnumerableHashJoin(emp,dept), inputs convert to G1 ENUMERABLE and G2 ENUMERABLE with EnumerableTableScan 100 and 50. Frame 4 fixpoint: no subset gains a rel. Frame 5 optimize DP per subset: G0 ENUMERABLE: EHJ(emp,dept)=200+100+50=350 best; EHJ(dept,emp)=410; NONE subsets infinite. Frame 6 materialize from required subset G0 ENUMERABLE: EHJ(emp,dept) over EnumerableTableScan(emp) 100 and EnumerableTableScan(dept) 50.">
+          <defs>
+            <marker id="arrs2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- panel frames -->
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="10" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <!-- animated spotlight cycling through the 6 panels -->
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="none" stroke="#e6a817" stroke-width="5" opacity="0.9">
+            <animate attributeName="x" values="10;330;650;650;330;10" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="10;10;10;240;240;240" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <!-- ===== panel 1 ===== -->
+          <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">① register(root) · subsets appear</text>
+          <rect x="30" y="50" width="126" height="40" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="93" y="66" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a5a44">G0 [NONE]</text>
+          <text x="93" y="80" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a5a44">Join(emp,dept)</text>
+          <rect x="164" y="50" width="130" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="229" y="66" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">G0 [ENUM] · required</text>
+          <text x="229" y="80" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">(empty, from root ask)</text>
+          <line x1="156" y1="70" x2="164" y2="70" stroke="#d9503f" stroke-width="2" marker-end="url(#arrs2)"/>
+          <text x="160" y="98" text-anchor="middle" font-family="Nunito" font-size="7" fill="#d9503f">AbstractConverter</text>
+          <rect x="30" y="110" width="126" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="93" y="129" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a5a44">G1 [NONE] Scan(emp)</text>
+          <rect x="164" y="110" width="126" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="227" y="129" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a5a44">G2 [NONE] Scan(dept)</text>
+          <text x="160" y="164" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">root requires ENUMERABLE (Programs:339)</text>
+          <text x="160" y="180" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">ensureRootConverters:560 adds the bridge</text>
+          <text x="160" y="200" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#8a5a44">3 sets · 4 subsets</text>
+
+          <!-- ===== panel 2 ===== -->
+          <text x="480" y="36" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">② R1 JoinCommute · in [NONE] only</text>
+          <rect x="345" y="50" width="270" height="60" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="360" y="68" font-family="Fredoka" font-size="10" font-weight="700" fill="#8a5a44">G0 [NONE]</text>
+          <rect x="350" y="76" width="120" height="24" rx="6" fill="#fffdf8" stroke="#8a5a44" stroke-width="1"/>
+          <text x="410" y="92" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a5a44">Join(emp,dept)</text>
+          <line x1="472" y1="88" x2="486" y2="88" stroke="#d9503f" stroke-width="2" marker-end="url(#arrs2)"/>
+          <rect x="488" y="76" width="120" height="24" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="548" y="92" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">Join(dept,emp)</text>
+          <rect x="345" y="120" width="270" height="34" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="480" y="141" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">G0 [ENUM] — NOT touched (different trait set)</text>
+          <text x="480" y="176" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the rewrite is equivalent → same set,</text>
+          <text x="480" y="192" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">but the [NONE] subset of it</text>
+          <text x="480" y="212" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changed = true</text>
+
+          <!-- ===== panel 3 ===== -->
+          <text x="800" y="36" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">③ R2 EnumerableJoinRule · NONE→ENUM</text>
+          <rect x="665" y="50" width="270" height="70" rx="10" fill="#d6efe9" stroke="#1c6f66" stroke-width="2"/>
+          <text x="680" y="68" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">G0 [ENUM]</text>
+          <rect x="670" y="76" width="120" height="24" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="730" y="92" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">EHJ(emp,dept)</text>
+          <rect x="804" y="76" width="120" height="24" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="864" y="92" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">EHJ(dept,emp)</text>
+          <rect x="665" y="128" width="126" height="38" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="728" y="144" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">G1 [ENUM] · 100</text>
+          <text x="728" y="158" text-anchor="middle" font-family="Nunito" font-size="7" fill="#4d6220">EnumerableTableScan(emp)</text>
+          <rect x="804" y="128" width="126" height="38" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="867" y="144" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">G2 [ENUM] · 50</text>
+          <text x="867" y="158" text-anchor="middle" font-family="Nunito" font-size="7" fill="#4d6220">EnumerableTableScan(dept)</text>
+          <text x="800" y="184" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">ConverterRule: converts inputs too (RelOptRule.convert:589)</text>
+          <text x="800" y="200" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">two subsets + two new rels</text>
+
+          <!-- ===== panel 4 ===== -->
+          <text x="160" y="266" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">④ fixpoint → explore ends</text>
+          <rect x="30" y="280" width="260" height="112" rx="10" fill="#d6efe9" stroke="#1c6f66" stroke-width="1.5" opacity="0.85"/>
+          <text x="44" y="298" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">subsets now</text>
+          <rect x="40" y="306" width="116" height="22" rx="5" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="98" y="321" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">G0[NONE] 2 joins</text>
+          <rect x="40" y="332" width="116" height="22" rx="5" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="98" y="347" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">G0[ENUM] 2 EHJs</text>
+          <rect x="162" y="306" width="116" height="22" rx="5" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="220" y="321" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">G1[NONE] · G1[ENUM]</text>
+          <rect x="162" y="332" width="116" height="22" rx="5" fill="#fffdf8" stroke="#9db6b1" stroke-width="1"/>
+          <text x="220" y="347" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">G2[NONE] · G2[ENUM]</text>
+          <text x="160" y="378" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">a full pass adds no rel to any subset</text>
+          <text x="160" y="402" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#4d6220">stop ✓</text>
+          <text x="160" y="420" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">conversion pairs guarded (RelSet.conversions:89)</text>
+
+          <!-- ===== panel 5 ===== -->
+          <text x="480" y="266" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">⑤ optimize · DP per subset</text>
+          <rect x="340" y="280" width="86" height="42" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1" stroke-dasharray="4 3"/>
+          <text x="383" y="296" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#8a5a44">G1 [NONE]</text>
+          <text x="383" y="311" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">∞</text>
+          <rect x="340" y="326" width="86" height="36" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1" stroke-dasharray="4 3"/>
+          <text x="383" y="341" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#8a5a44">G2 [NONE]</text>
+          <text x="383" y="355" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">∞</text>
+          <rect x="434" y="280" width="86" height="42" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="477" y="296" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#4d6220">G1 [ENUM]</text>
+          <text x="477" y="311" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">100</text>
+          <rect x="434" y="326" width="86" height="36" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="477" y="341" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#4d6220">G2 [ENUM]</text>
+          <text x="477" y="355" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">50</text>
+          <rect x="528" y="280" width="94" height="82" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1"/>
+          <text x="534" y="296" font-family="Nunito" font-size="6.5" fill="#8a6a1a">EHJ(e,d): 200+100+50</text>
+          <text x="534" y="311" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">= 350 ✓</text>
+          <text x="534" y="328" font-family="Nunito" font-size="6.5" fill="#8a6a1a">EHJ(d,e): 260+50+100</text>
+          <text x="534" y="343" font-family="Nunito" font-size="7.5" fill="#8a6a1a">= 410</text>
+          <text x="534" y="357" font-family="Nunito" font-size="6.5" fill="#8a6a1a">NONE: ∞</text>
+          <text x="480" y="386" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">each subset keeps its own best</text>
+          <text x="480" y="402" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">G0[ENUM].best = EHJ(emp,dept) 350</text>
+          <text x="480" y="420" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">NONE subsets have infinite cost (getCost:725)</text>
+
+          <!-- ===== panel 6 ===== -->
+          <text x="800" y="266" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">⑥ materialize from the required subset</text>
+          <rect x="700" y="282" width="200" height="28" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+          <text x="800" y="300" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">G0[ENUM] → EHJ(emp,dept) 350</text>
+          <line x1="800" y1="310" x2="735" y2="342" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="800" y1="310" x2="865" y2="342" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="675" y="342" width="120" height="34" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="735" y="357" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">[ENUM] Scan(emp)</text>
+          <text x="735" y="370" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">100</text>
+          <rect x="805" y="342" width="120" height="34" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="865" y="357" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">[ENUM] Scan(dept)</text>
+          <text x="865" y="370" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">50</text>
+          <text x="800" y="396" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">start at the required subset, follow best down</text>
+          <text x="800" y="412" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">a direct plan missing? the chain goes through a</text>
+          <text x="800" y="426" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#d9503f">Converter row (enforcer, cost = rows)</text>
+        </svg>
+        <figcaption>The same 6 frames after flesh #1. Frames ① and ③ gained subsets and a converter rule; frame ⑤ now scores per subset (NONE stays ∞); frame ⑥ starts from the required ENUMERABLE subset.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>Why the logical side costs ∞:</strong> <code>VolcanoPlanner.getCost:725</code> returns an infinite cost for any rel whose convention is <code>Convention.NONE</code>. Logical plans are templates, not executables — they can never win the DP. This is what makes it safe to keep both subsets in one group.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. EFFECTS TABLE ============ -->
+  <section id="effects">
+    <div class="section-head"><span class="num t">5</span><h2>Before / after: effects on the 6 frames</h2></div>
+    <p class="lead">One row per frame — what the skeleton did, and what changes once traits &amp; RelSubset are added.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Frame</th><th>Skeleton (before flesh)</th><th>With traits + RelSubset (after flesh)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>① register</strong></td><td>3 groups: G0 Join, G1 Scan(emp), G2 Scan(dept)</td><td>Each group is a RelSet with a subset per trait: <code>G0[NONE]</code>, <code>G1[NONE]</code>, <code>G2[NONE]</code>. The root's required trait creates <code>G0[ENUM]</code> plus an <code>AbstractConverter G0[NONE] → G0[ENUM]</code> (<code>ensureRootConverters:560</code>)</td></tr>
+            <tr><td><strong>② R1 JoinCommute</strong></td><td>G0 gains <code>Join(dept,emp)</code></td><td>Fires on the logical rels in <code>G0[NONE]</code> only; the output stays in <code>G0[NONE]</code> — the ENUMERABLE subset is untouched</td></tr>
+            <tr><td><strong>③ R2 JoinToHash</strong></td><td>G0 gains two <code>HashJoin</code>s</td><td>R2 is now a <strong>ConverterRule</strong> (<code>EnumerableJoinRule</code>, NONE → ENUMERABLE): matches <code>Join</code> in <code>G0[NONE]</code>, converts its inputs, lands <code>EnumerableHashJoin</code> in <code>G0[ENUM]</code>; <code>G1[ENUM]</code> and <code>G2[ENUM]</code> appear as by-products</td></tr>
+            <tr><td><strong>④ fixpoint</strong></td><td>no new rel in G0</td><td>Stop only when no <em>subset</em> gains a rel; conversion rules also fire; conversion pairs are guarded (<code>RelSet.conversions:89</code>) so they don't loop</td></tr>
+            <tr class="hot"><td><strong>⑤ optimize DP</strong></td><td><code>cost(G0) = min(950, 950, 350, 410) = 350</code></td><td>DP is per subset: <code>G1[ENUM]=100</code>, <code>G2[ENUM]=50</code>, <code>G0[ENUM] = min(200+100+50, 260+50+100) = 350 ✓</code>; the NONE subsets cost ∞</td></tr>
+            <tr><td><strong>⑥ materialize</strong></td><td>follow <code>best</code> from G0</td><td>Start at the <strong>required</strong> subset <code>G0[ENUM]</code>; follow <code>best</code> into input subsets <code>G1[ENUM]</code>, <code>G2[ENUM]</code>; a missing plan may be delivered through a <code>Converter</code> row</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        <strong>The one-line summary:</strong> traits didn't change the bones — they changed the <em>address</em> of a plan. "Group G0" became "subset of G0 whose traits satisfy the ask". Register keys by <code>(group, traitSet)</code>; DP runs per subset; materialize starts from the required subset.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. NEXT ============ -->
+  <section id="next">
+    <div class="section-head"><span class="num b">6</span><h2>What this unlocks next</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Flesh #</th><th>Now that subset exists…</th><th>Page</th></tr></thead>
+          <tbody>
+            <tr><td>2</td><td><strong>Set merge</strong> — two sets turn out equivalent; union-find merges them (<code>mergeWith:359</code>, <code>canonize</code>, <code>isSmaller:1208</code>)</td><td><a href="cbo-step0-foundations.html">Step 0</a> · <a href="cbo-step1-the-memo.html">Step 1</a></td></tr>
+            <tr><td>3</td><td><strong>Rule matching engine</strong> — an operand tree replaces the hand-written <code>matches()</code>; rules declare required traits via <code>convert(in)</code></td><td><a href="cbo-step2-rules.html">Step 2</a></td></tr>
+            <tr><td>4</td><td><strong>Rule queue &amp; deferred calls</strong> — matches are popped from a queue; <code>DeferringRuleCall</code> handles re-entrancy</td><td><a href="cbo-step2-rules.html">Step 2</a></td></tr>
+            <tr><td>5</td><td><strong>Metadata → rows</strong> — <code>selfCost()</code> becomes <code>mq.getRowCount(...)</code>, selectivity; costs become estimates</td><td><a href="cbo-step3-cost.html">Step 3</a></td></tr>
+            <tr><td>6</td><td><strong>Incremental cost propagation</strong> — <code>propagateCostImprovements:954</code> updates subset <code>best</code>/<code>bestCost</code> and pushes up</td><td><a href="cbo-step3-cost.html">Step 3</a></td></tr>
+            <tr><td>7</td><td><strong>Top-down + branch &amp; bound</strong> — a group is optimized under a budget; needs the trait-aware subsets first</td><td><a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a></td></tr>
+            <tr><td>8</td><td><strong>Pruning &amp; substitution</strong> — dead rels are dropped from sets/subsets</td><td><a href="cbo-step2-rules.html">Step 2</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">Back to the <a href="cbo-skeleton.html">Skeleton CBO</a> page to see the original 6 frames without traits.</p>
+    </div>
+  </section>
+
+  <!-- ============ 7. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What does a RelSet hold now, and what does a RelSubset hold? Which one is itself a <code>RelNode</code>?</li>
+        <li>A rule rewrites <code>Join(emp,dept)</code> in <code>G0[NONE]</code> into an <code>EnumerableHashJoin</code>. Which subset does the output enter? Which line of the skeleton handles it?</li>
+        <li>Why is the logical <code>[NONE]</code> subset's cost ∞, and how does that make "cheapest per subset" different from "cheapest per group"?</li>
+        <li>What does <code>ensureRootConverters</code> create, and why is the root the only place that needs an explicit converter?</li>
+        <li>Which of the 6 frames changed meaning (not just detail) after traits, and which stayed the same?</li>
+        <li>If a parent requires <code>[ENUMERABLE, sorted]</code> and the group only has <code>[ENUMERABLE]</code>, what two things must happen?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Flesh #1 — Traits &amp; RelSubset · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
