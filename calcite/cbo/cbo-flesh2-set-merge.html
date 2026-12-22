@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Flesh #2 — Set Merge (union-find): when two groups turn out to be one</title>
+<title>Flesh #2 — Set Merge (union-find) on TPC-DS Q3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
@@ -86,17 +86,6 @@
   .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
   .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
 
-  /* two-column compare */
-  .kd{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
-  .kd>div{border-radius:14px;padding:14px 18px}
-  .kd .keep{background:var(--teal-soft);border:2px solid var(--teal)}
-  .kd .drop{background:var(--tomato-soft);border:2px dashed var(--tomato)}
-  .kd h4{margin:0 0 8px;font-family:"Fredoka";font-size:1rem}
-  .kd .keep h4{color:#1c6f66} .kd .drop h4{color:#9a2f22}
-  .kd ul{margin:0;padding-left:1.1em}
-  .kd li{margin:.28em 0;font-size:.93rem}
-  @media (max-width:640px){ .kd{grid-template-columns:1fr} }
-
   /* checkpoint questions */
   ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
   ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
@@ -135,55 +124,61 @@
 
   <!-- ============ HERO ============ -->
   <header class="hero">
-    <svg viewBox="0 0 820 230" role="img" aria-label="Before: setA holds singleRelA cost 500, setB holds leafRel 100 and singleRelB 550. Merge: setA loses to setB, setA.equivalentSet points to setB. After: one set holds leafRel 100, singleRelB 550, singleRelA 500, best 100.">
+    <svg viewBox="0 0 820 230" role="img" aria-label="TPC-DS Q3: before the merge two RelSets both hold the 3-table join answer — setJ1 with Join(D⋈S, I) and Project(Join(I, D⋈S)), setJ1' with Join(I, D⋈S) and Project(Project). After the merge one set holds all four rels, best 151,380.">
       <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
 
       <!-- before: two sets -->
-      <rect x="10" y="12" width="290" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
-      <text x="155" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">before · two sets, two prices</text>
-      <rect x="28" y="50" width="254" height="62" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-      <text x="42" y="68" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#9a2f22">setA</text>
-      <rect x="42" y="76" width="150" height="22" rx="6" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
-      <text x="117" y="91" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">singleRelA</text>
-      <text x="270" y="92" text-anchor="end" font-family="Nunito" font-size="11" font-weight="700" fill="#9a2f22">500</text>
-      <rect x="28" y="122" width="254" height="84" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
-      <text x="42" y="140" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">setB</text>
-      <rect x="42" y="148" width="150" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-      <text x="117" y="163" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">leafRel</text>
-      <text x="270" y="164" text-anchor="end" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">100</text>
-      <rect x="42" y="176" width="150" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-      <text x="117" y="191" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">singleRelB</text>
-      <text x="270" y="192" text-anchor="end" font-family="Nunito" font-size="11" fill="#1c6f66">550</text>
-      <text x="155" y="212" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">best 500 · best 100</text>
+      <rect x="10" y="12" width="300" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">before · two sets, one answer</text>
+      <rect x="26" y="48" width="268" height="70" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="40" y="66" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#9a2f22">setJ1 · (D⋈S)⋈I</text>
+      <rect x="40" y="74" width="170" height="18" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
+      <text x="125" y="87" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">Join(Join(D,S), I)</text>
+      <text x="280" y="88" text-anchor="end" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">151,380</text>
+      <rect x="40" y="95" width="170" height="18" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
+      <text x="125" y="108" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">Project(Join(I, D⋈S))</text>
+      <text x="280" y="109" text-anchor="end" font-family="Nunito" font-size="9" fill="#9a2f22">151,660</text>
+
+      <rect x="26" y="126" width="268" height="70" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="40" y="144" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">setJ1′ · I⋈(D⋈S)</text>
+      <rect x="40" y="152" width="170" height="18" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="125" y="165" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Join(I, Join(D,S))</text>
+      <text x="280" y="166" text-anchor="end" font-family="Nunito" font-size="9" fill="#1c6f66">151,380</text>
+      <rect x="40" y="173" width="170" height="18" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="125" y="186" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Project(Project(Join(I, D⋈S)))</text>
+      <text x="280" y="187" text-anchor="end" font-family="Nunito" font-size="9" fill="#1c6f66">151,940</text>
+      <text x="160" y="212" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">same 3-table answer, two RelSets</text>
 
       <defs>
         <marker id="arrh2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
       </defs>
-      <line x1="304" y1="115" x2="346" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrh2)"/>
-      <text x="325" y="102" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#d9503f">merge</text>
-      <text x="325" y="134" text-anchor="middle" font-family="Nunito" font-size="8" fill="#d9503f">setA→setB</text>
+      <line x1="314" y1="115" x2="346" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrh2)"/>
+      <text x="330" y="102" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#d9503f">merge</text>
 
       <!-- after: one set -->
       <rect x="350" y="12" width="460" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
-      <text x="580" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">after · one set, one price</text>
-      <rect x="370" y="50" width="420" height="132" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-      <text x="384" y="70" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">merged set  (leader = setB)</text>
-      <rect x="384" y="82" width="160" height="24" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
-      <text x="464" y="98" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">leafRel</text>
-      <text x="770" y="98" text-anchor="end" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">100 ✓</text>
-      <rect x="384" y="112" width="160" height="24" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-      <text x="464" y="128" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">singleRelB</text>
-      <text x="770" y="128" text-anchor="end" font-family="Nunito" font-size="10" fill="#6b5b52">550</text>
-      <rect x="384" y="142" width="160" height="24" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1"/>
-      <text x="464" y="158" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">singleRelA</text>
-      <text x="770" y="158" text-anchor="end" font-family="Nunito" font-size="10" fill="#9a2f22">500</text>
-      <text x="580" y="206" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#4d6220">setA.equivalentSet = setB · bestCost 500 → 100</text>
+      <text x="580" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">after · one RelSet, four rels</text>
+      <rect x="368" y="48" width="424" height="134" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="382" y="66" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">merged set · leader decided by isSmaller</text>
+      <rect x="382" y="76" width="230" height="22" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+      <text x="497" y="91" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">Join(Join(D,S), I)</text>
+      <text x="772" y="92" text-anchor="end" font-family="Nunito" font-size="9.5" font-weight="700" fill="#4d6220">151,380 ✓</text>
+      <rect x="382" y="102" width="230" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="497" y="117" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">Join(I, Join(D,S))</text>
+      <text x="772" y="118" text-anchor="end" font-family="Nunito" font-size="9.5" fill="#6b5b52">151,380</text>
+      <rect x="382" y="128" width="230" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="497" y="143" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">Project(Join(I, D⋈S))</text>
+      <text x="772" y="144" text-anchor="end" font-family="Nunito" font-size="9.5" fill="#6b5b52">151,660</text>
+      <rect x="382" y="154" width="230" height="22" rx="6" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="497" y="169" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">Project(Project(Join(I, D⋈S)))</text>
+      <text x="772" y="170" text-anchor="end" font-family="Nunito" font-size="9.5" fill="#6b5b52">151,940</text>
+      <text x="580" y="206" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#4d6220">canonize(root) → leader · rules re-fire on the union · best stays 151,380</text>
     </svg>
     <div class="kicker">Apache Calcite · Skeleton CBO · Flesh #2</div>
     <h1>Flesh #2 — <span class="accent">Set Merge</span> (union-find)</h1>
-    <p class="sub">Two RelSets that were built as separate answers turn out to be the same answer. Merge them: the loser points at the winner, the rels unite, and the best price drops from 500 to 100.</p>
+    <p class="sub">On the real TPC-DS Q3 plan: the commute rule round-trips a join, its digest collides with a rel in another set, and the two RelSets become one.</p>
     <div class="goal">
-      <strong>Why this flesh:</strong> Flesh #1 sharpened the memo into <code>(RelSet, RelTraitSet)</code> subsets. Flesh #2 guards the equivalence classes themselves: a rule can declare two rels equivalent (<code>ensureRegistered(rel, equivRel)</code>) and if they live in different sets, the sets must <strong>become one</strong> — otherwise a parent sees only its own set's best (500) and misses the cheaper rel (100) from the other set.
+      <strong>Why this flesh:</strong> Flesh #1 sharpened the memo into <code>(RelSet, RelTraitSet)</code>. Flesh #2 guards the equivalence classes themselves — when a rule proves two rels equivalent and they sit in <strong>different</strong> sets, those sets must become one, or a parent keeps seeing only its own set's best.
     </div>
   </header>
 
@@ -206,8 +201,9 @@
     <ol>
       <li><a href="#why">Why set merge</a></li>
       <li><a href="#diff">The skeleton diff — union-find</a></li>
-      <li><a href="#story">The concrete merge story (500 → 100)</a></li>
-      <li><a href="#frames">The 6 frames with a merge</a></li>
+      <li><a href="#q3">The query and its plan (TPC-DS Q3)</a></li>
+      <li><a href="#story">The merge on Q3, step by step</a></li>
+      <li><a href="#frames">The 6 frames on Q3</a></li>
       <li><a href="#effects">Before / after: effects on the 6 frames</a></li>
       <li><a href="#next">What this unlocks next</a></li>
       <li><a href="#checkpoint">Checkpoint questions</a></li>
@@ -220,42 +216,41 @@
     <p class="lead">After Flesh #1 a group is <code>(RelSet, RelTraitSet)</code>. Flesh #2 is about the RelSet's own identity: what if two RelSets were created as different answers, and later something proves they are the same answer?</p>
     <div class="panel">
       <div class="steps">
-        <div class="step why"><b>WHY — the problem.</b> The memo keys sets by digest, and a rule can discover an equivalence the digest didn't know: <code>ensureRegistered(rel, equivRel)</code> says "this rel is equivalent to that rel" (<code>VolcanoRuleCall.transformTo:99 → ensureRegistered(rel, rels[0]):143</code>). If <code>rel</code> is already registered in <em>another</em> set than <code>equivRel</code>, the memo now has two sets for one answer. A parent pointing at one of them would see only that set's best — it would miss the cheaper plan in the other set.</div>
-        <div class="step how"><b>HOW — union-find.</b> Each RelSet gets a pointer <code>equivalentSet</code> (<code>RelSet:77</code>). On <code>merge(set1, set2)</code> the loser's <code>equivalentSet</code> points at the winner (<code>RelSet.mergeWith:359</code>); lookups go through <code>canonize</code> (<code>VolcanoPlanner:1083</code> / <code>equivRoot:1218</code>) to the leader. Which one loses? <code>isSmaller</code> (<code>:1208</code>): fewer parents → fewer rels → younger id.</div>
-        <div class="step solved"><b>SOLVED — one set, one best.</b> The winner's rels, subsets and parents are the union of both; the bestCost is recomputed over the union; the root is canonized to the leader. In the concrete story below the merged best drops 500 → 100 and the returned plan changes from <code>singleRelA</code> to <code>leafRel</code>.</div>
+        <div class="step why"><b>WHY — the problem.</b> The memo keys sets by digest, but a rule can discover an equivalence the digest didn't know. <code>ensureRegistered(rel, equivRel)</code> says "this rel is equivalent to that rel"; when <code>rel</code> is already registered in a <em>different</em> set than <code>equivRel</code>, the memo now holds two sets for one answer — and a parent pointing at one of them sees only that set's best.</div>
+        <div class="step how"><b>HOW — union-find.</b> Each RelSet gets a pointer <code>equivalentSet</code> (<code>RelSet:77</code>). On <code>merge(set1, set2)</code> the loser's <code>equivalentSet</code> points at the winner (<code>RelSet.mergeWith:359</code>); every lookup goes through <code>canonize</code> (<code>VolcanoPlanner:1083</code> / <code>equivRoot:1218</code>). Which one loses? <code>isSmaller</code> (<code>:1208</code>): fewer parents → fewer rels → younger id.</div>
+        <div class="step solved"><b>SOLVED — one set, one best.</b> The winner's rels, subsets and parents become the union of both; the best cost is the minimum over the union; the root is canonized to the leader; rules re-fire on the merged rels. On Q3 below, two sets that both hold "the 3-table join answer" become one.</div>
       </div>
 
       <figure>
-        <svg viewBox="0 0 760 330" role="img" aria-label="Union-find on RelSets: setA.equivalentSet points to setB, the leader; canonize follows the pointer to the leader; isSmaller compares parents count, then rels count, then id; set size 1 loses to set size 2">
-          <!-- the union-find picture -->
+        <svg viewBox="0 0 760 330" role="img" aria-label="Union-find on RelSets: the losing set's equivalentSet points at the winner, the winner is the leader, canonize follows the pointer; isSmaller compares parents count, then rels count, then id">
           <rect x="20" y="20" width="300" height="150" rx="14" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
-          <text x="170" y="46" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#9a2f22">setA — the loser</text>
-          <text x="170" y="70" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#9a2f22">rels: { singleRelA }   (1 rel)</text>
-          <text x="170" y="92" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#9a2f22">bestCost = 500</text>
+          <text x="170" y="46" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#9a2f22">the loser</text>
+          <text x="170" y="70" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#9a2f22">its rels move to the winner</text>
+          <text x="170" y="92" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#9a2f22">it keeps only a pointer</text>
           <text x="170" y="122" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#9a2f22">equivalentSet →</text>
 
           <rect x="440" y="20" width="300" height="150" rx="14" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="590" y="46" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">setB — the leader</text>
-          <text x="590" y="70" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">rels: { leafRel, singleRelB }  (2 rels)</text>
-          <text x="590" y="92" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">bestCost = 100</text>
+          <text x="590" y="46" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">the leader</text>
+          <text x="590" y="70" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">rels = union of both sets</text>
+          <text x="590" y="92" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#1c6f66">best = min over the union</text>
           <text x="590" y="122" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">equivalentSet = null (root)</text>
 
-          <line x1="330" y1="96" x2="432" y2="96" stroke="#d9503f" stroke-width="3" marker-end="url(#arrowuf)"/>
           <defs>
             <marker id="arrowuf" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
           </defs>
+          <line x1="330" y1="96" x2="432" y2="96" stroke="#d9503f" stroke-width="3" marker-end="url(#arrowuf)"/>
 
           <rect x="20" y="196" width="720" height="112" rx="14" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
           <text x="380" y="222" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a6a1a">isSmaller(set1, set2) — who loses?</text>
           <text x="380" y="250" text-anchor="middle" font-family="Nunito" font-size="10.5" fill="#8a6a1a">1) fewer parents  →  2) fewer rels  →  3) younger id</text>
-          <text x="380" y="274" text-anchor="middle" font-family="Nunito" font-size="10.5" fill="#8a6a1a">setA: 1 rel  vs  setB: 2 rels  →  setA is smaller  →  merge setA into setB</text>
-          <text x="380" y="296" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">VolcanoPlanner.isSmaller:1208 · canonize:1083 follows the pointers to the leader</text>
+          <text x="380" y="274" text-anchor="middle" font-family="Nunito" font-size="10.5" fill="#8a6a1a">ties on parents → the set with fewer rels is merged into the other</text>
+          <text x="380" y="296" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">VolcanoPlanner.isSmaller:1208 · canonize:1083 · equivRoot:1218</text>
         </svg>
-        <figcaption>Union-find on RelSets: the losing set points at the winner, the winner is the leader, and every later lookup goes through <code>canonize</code>.</figcaption>
+        <figcaption>Union-find on RelSets: the loser forwards to the winner, the winner is the leader, and every later lookup goes through <code>canonize</code>.</figcaption>
       </figure>
 
       <div class="callout teal">
-        <strong>Why it is safe to keep the loser around.</strong> setA is not deleted — it just becomes a forwarding pointer (<code>equivalentSet</code>). Old references (parents, subsets) still point at setA; <code>canonize</code> follows <code>equivalentSet</code> to setB, so they see the merged answer. <code>RelSet.add:180</code> asserts <code>equivalentSet == null</code>: nothing may be added to a dead set.
+        <strong>Why the loser is kept.</strong> It is not deleted — it becomes a forwarding pointer (<code>equivalentSet</code>). Old references (parents, subsets) still point at it; <code>canonize</code> follows the pointer to the leader. <code>RelSet.add:180</code> asserts <code>equivalentSet == null</code>: nothing may be added to a dead set.
       </div>
     </div>
   </section>
@@ -263,7 +258,7 @@
   <!-- ============ 2. THE DIFF ============ -->
   <section id="diff">
     <div class="section-head"><span class="num t">2</span><h2>The skeleton diff — union-find</h2></div>
-    <p class="lead">Three small additions to the skeleton: a forwarding pointer on the group, a <code>canonize</code> helper, and a <code>merge</code> that unions the data. Then one line in <code>register</code>/<code>addEquivalent</code>.</p>
+    <p class="lead">Four small additions: a forwarding pointer on the group, a <code>canonize</code> helper, a <code>merge</code> that unions the data, and one check in registration.</p>
     <div class="panel">
       <pre><code>// ===== skeleton group + flesh #2 =====
 class Group {                                    // Calcite: RelSet
@@ -278,11 +273,11 @@ class Group {                                    // Calcite: RelSet
   }
 }</code></pre>
 
-      <h3>Change 1 — ensureRegistered merges when an equivalence crosses sets</h3>
+      <h3>Change 1 — an equivalence across two sets merges them</h3>
       <pre><code>// VolcanoPlanner.ensureRegistered(rel, equivRel):601
 RelSubset ensureRegistered(RelNode rel, @Nullable RelNode equivRel) {
   RelSubset subset = getSubset(rel);
-  if (subset != null) {
+  if (subset != null) {                          // rel is already in the memo
     if (equivRel != null) {
       RelSubset equivSubset = getSubsetNonNull(equivRel);
       if (subset.set != equivSubset.set) {        // two different sets, same answer
@@ -294,13 +289,33 @@ RelSubset ensureRegistered(RelNode rel, @Nullable RelNode equivRel) {
   return register(rel, equivRel);
 }</code></pre>
 
-      <h3>Change 2 — merge picks the loser by isSmaller, then unions</h3>
+      <h3>Change 2 — a digest collision with another set merges them too</h3>
+      <pre><code>// VolcanoPlanner.registerImpl:1256 — registering a rel whose digest already exists
+RelDigest digest = rel.getRelDigest();
+RelNode equivExp = mapDigestToRel.get(digest);
+if (equivExp != null &amp;&amp; equivExp != rel) {
+  return registerSubset(set, getSubsetNonNull(equivExp));   // :1306–1331
+}
+
+// VolcanoPlanner.registerSubset:1456
+private RelSubset registerSubset(@Nullable RelSet set, RelSubset subset) {
+  if (set != subset.set &amp;&amp; set != null &amp;&amp; set.equivalentSet == null) {
+    merge(set, subset.set);                      // ← the Q3 round-trip lands here
+  }
+  return canonize(subset);
+}</code></pre>
+
+      <h3>Change 3 — merge picks the loser by isSmaller, then unions</h3>
       <pre><code>// VolcanoPlanner.merge:1143 (simplified)
 RelSet merge(RelSet set1, RelSet set2) {
   set1 = equivRoot(set1); set2 = equivRoot(set2);
   if (set1 == set2) return set1;
   if (isSmaller(set1, set2)) { RelSet t = set1; set1 = set2; set2 = t; }
   set1.mergeWith(this, set2);                     // RelSet.mergeWith:359
+  if (set2 == getSet(root)) {                     // the root's set lost → re-point the root
+    root = set1.getOrCreateSubset(root.getCluster(), root.getTraitSet(), root.isRequired());
+    ensureRootConverters();                       // :1194–1200
+  }
   return set1;                                    // the leader
 }
 
@@ -311,166 +326,241 @@ private static boolean isSmaller(RelSet set1, RelSet set2) {
   return set1.id &gt; set2.id;
 }</code></pre>
 
-      <h3>Change 3 — mergeWith: loser points at winner, data is unioned, rules re-fire</h3>
+      <h3>Change 4 — mergeWith: loser points at winner, data is unioned, rules re-fire</h3>
       <pre><code>// RelSet.mergeWith:359 (simplified)
 void mergeWith(VolcanoPlanner planner, RelSet otherSet) {
   otherSet.equivalentSet = this;                  // ← the union-find link
-  // move otherSet.rels / subsets / parents into this (union of both)
-  //   - subsets are matched by trait set: getOrCreateSubset(cluster, traits, …)
-  //   - better bestCost from otherSet is propagated (propagateCostImprovements)
-  // re-fire rules for the merged rels and subsets — new parents may match
+  // rels / subsets / parents of otherSet move here (subsets matched by trait set)
+  // better bestCost from otherSet is pushed up: propagateCostImprovements
+  // parents whose child set changed are renamed: planner.rename(parentRel)
+  // rules re-fire for every rel and subset of the merged set:
   for (RelNode rel : rels) planner.fireRules(rel);
   for (RelSubset subset : subsets) planner.fireRules(subset);
 }</code></pre>
 
-      <h3>Change 4 — the skeleton's addEquivalent asks "already in another group?" first</h3>
-      <pre><code>boolean addEquivalent(PlanNode out, Group g) {
-  Group other = byDigest.get(out.digest());        // same digest in another group?
-  if (other != null &amp;&amp; Group.canonize(other) != Group.canonize(g)) {
-    merge(Group.canonize(g), Group.canonize(other));  // ← flesh #2
-    return true;
-  }
-  // ... add to the trait subset of g as before ...
-}</code></pre>
-
       <div class="callout">
-        <strong>Extra effects inside real mergeWith:</strong> it also calls <code>planner.prune(...)</code> on some rels of the loser (<code>RelSet.mergeWith</code>), renames parents whose child set changed (<code>planner.rename(parentRel)</code>), re-fires rules (<code>fireRules</code>) — which is why duplicate rule matches after a merge were a bug class (CALCITE-3744) — and re-runs <code>propagateCostImprovements</code> so the better bestCost reaches everyone.
+        <strong>Why "re-fire" matters (and once hurt):</strong> after a merge every rel has new parents, so matches that already fired can fire again. That is exactly the bug class of <a href="https://issues.apache.org/jira/browse/CALCITE-3744">CALCITE-3744</a> — "Duplicate rule matches when RelSet gets merged" (fixed in 1.22 by keying a match on the rel id rather than its digest).
       </div>
     </div>
   </section>
 
-  <!-- ============ 3. CONCRETE MERGE STORY ============ -->
-  <section id="story">
-    <div class="section-head"><span class="num m">3</span><h2>The concrete merge story (500 → 100)</h2></div>
-    <p class="lead">The story is from the repo's own test <span class="inl">VolcanoPlannerTest.testSetMergeWithCycle:799</span>, with costs added so the effect is visible.</p>
+  <!-- ============ 3. THE QUERY ============ -->
+  <section id="q3">
+    <div class="section-head"><span class="num b">3</span><h2>The query and its plan (TPC-DS Q3)</h2></div>
+    <p class="lead">The same query used on the <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a> page — from this repo at <span class="inl">plus/src/test/resources/sql/tpcds/03.sql</span>. The join order is the only real decision, and it is a 3-table join of <code>date_dim</code>, <code>store_sales</code>, <code>item</code>.</p>
     <div class="panel">
-      <pre><code>NoneLeafRel  leafRel   = new NoneLeafRel(cluster, "a");
-NoneSingleRel singleRelA = new NoneSingleRel(cluster, leafRel);      // input: leafRel
-NoneSingleRel singleRelB = new NoneSingleRel(cluster, singleRelA);   // input: singleRelA
-
-planner.setRoot(singleRelA);                          // step 1
-planner.ensureRegistered(singleRelB, leafRel);        // step 2
-planner.ensureRegistered(singleRelB, singleRelA);     // step 3 → merge
-assertThat(setA.equivalentSet, sameInstance(setB));   // the test's assertion</code></pre>
-
-      <p>Give them costs: <strong>leafRel = 100</strong>; <strong>singleRelA = self 400 + leafRel 100 = 500</strong>; <strong>singleRelB = self 50 + singleRelA 500 = 550</strong>.</p>
+      <pre><code>select  dt.d_year
+     ,item.i_brand_id brand_id
+     ,item.i_brand brand
+     ,sum(ss_sales_price) sum_agg
+from  date_dim dt
+     ,store_sales
+     ,item
+where dt.d_date_sk = store_sales.ss_sold_date_sk
+  and store_sales.ss_item_sk = item.i_item_sk
+  and item.i_manufact_id = 30
+  and dt.d_moy = 12
+group by dt.d_year, item.i_brand, item.i_brand_id
+order by dt.d_year, sum_agg desc, brand_id
+LIMIT 100</code></pre>
 
       <figure>
-        <svg viewBox="0 0 760 420" role="img" aria-label="Three steps: step 1 setRoot singleRelA creates setA with singleRelA 500 and setB with leafRel 100. Step 2 ensureRegistered singleRelB leafRel adds singleRelB 550 to setB making setB best 100. Step 3 ensureRegistered singleRelB singleRelA shows singleRelB is already in setB while singleRelA is in setA, so merge happens: setA.equivalentSet equals setB, the merged set holds leafRel 100, singleRelB 550, singleRelA 500 and best 100.">
-          <!-- panels -->
-          <rect x="10" y="10" width="240" height="400" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
-          <rect x="260" y="10" width="240" height="400" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
-          <rect x="510" y="10" width="240" height="400" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+        <svg viewBox="0 0 760 330" role="img" aria-label="TPC-DS Q3 logical plan: Sort with limit over Aggregate over J1 = Join(J2 = Join(D,S), I). D is date_dim filtered d_moy=12, S is store_sales, I is item filtered i_manufact_id=30. Join graph D—S—I.">
+          <rect x="270" y="12" width="220" height="36" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="35" text-anchor="middle" font-family="Nunito" font-size="11.5" font-weight="700" fill="#8a5a44">Sort(LIMIT 100)</text>
+          <line x1="380" y1="48" x2="380" y2="64" stroke="#8a5a44" stroke-width="2"/>
+          <rect x="250" y="66" width="260" height="36" rx="9" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+          <text x="380" y="89" text-anchor="middle" font-family="Nunito" font-size="11.5" font-weight="700" fill="#8a5a44">Aggregate(SUM(ss_sales_price))</text>
+          <line x1="380" y1="102" x2="380" y2="118" stroke="#8a5a44" stroke-width="2"/>
 
-          <!-- panel 1 -->
-          <text x="130" y="36" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">① setRoot(singleRelA)</text>
-          <rect x="128" y="52" width="84" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="170" y="69" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">singleRelA</text>
-          <line x1="170" y1="78" x2="170" y2="92" stroke="#8a5a44" stroke-width="1.5"/>
-          <rect x="128" y="92" width="84" height="24" rx="6" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
-          <text x="170" y="108" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a5a44">leafRel</text>
+          <rect x="250" y="120" width="260" height="40" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="3"/>
+          <text x="380" y="145" text-anchor="middle" font-family="Nunito" font-size="12" font-weight="700" fill="#9a2f22">J1 = Join(J2, I)</text>
 
-          <rect x="30" y="140" width="200" height="72" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="130" y="160" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#9a2f22">setA</text>
-          <rect x="44" y="168" width="100" height="22" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
-          <text x="94" y="183" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">singleRelA</text>
-          <text x="218" y="184" text-anchor="end" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">500</text>
+          <line x1="330" y1="160" x2="200" y2="196" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="430" y1="160" x2="560" y2="196" stroke="#8a5a44" stroke-width="2"/>
 
-          <rect x="30" y="226" width="200" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
-          <text x="130" y="246" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">setB</text>
-          <rect x="44" y="252" width="100" height="22" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-          <text x="94" y="267" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">leafRel</text>
-          <text x="218" y="268" text-anchor="end" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">100</text>
+          <rect x="110" y="198" width="180" height="40" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="200" y="223" text-anchor="middle" font-family="Nunito" font-size="11.5" font-weight="700" fill="#8a6a1a">J2 = Join(D, S)</text>
 
-          <text x="130" y="310" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">root = setA · best 500</text>
-          <text x="130" y="328" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">leaf is in its own setB</text>
-          <text x="130" y="384" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">each rel → one set</text>
+          <rect x="480" y="198" width="160" height="40" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="560" y="218" text-anchor="middle" font-family="Nunito" font-size="10.5" font-weight="700" fill="#1c6f66">Filter(i_manufact_id=30)</text>
+          <text x="560" y="232" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">item · I</text>
 
-          <!-- panel 2 -->
-          <text x="380" y="36" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">② ensureRegistered(singleRelB, leafRel)</text>
-          <rect x="380" y="52" width="152" height="70" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
-          <text x="456" y="70" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">setB</text>
-          <rect x="390" y="76" width="130" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-          <text x="455" y="90" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">leafRel</text>
-          <rect x="390" y="98" width="130" height="20" rx="5" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
-          <text x="455" y="112" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">singleRelB</text>
+          <line x1="170" y1="238" x2="90" y2="268" stroke="#8a5a44" stroke-width="2"/>
+          <line x1="230" y1="238" x2="310" y2="268" stroke="#8a5a44" stroke-width="2"/>
 
-          <rect x="300" y="140" width="200" height="46" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="400" y="160" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#9a2f22">setA</text>
-          <text x="400" y="176" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">{ singleRelA } · 500</text>
+          <rect x="20" y="270" width="150" height="44" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="95" y="288" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">Filter(d_moy = 12)</text>
+          <text x="95" y="304" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">date_dim · D</text>
+          <rect x="250" y="270" width="150" height="44" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="325" y="288" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">store_sales</text>
+          <text x="325" y="304" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">S</text>
 
-          <path d="M 300 170 Q 280 132 300 100" fill="none" stroke="#d9503f" stroke-width="1.6" marker-end="url(#arrmrg)"/>
-          <path d="M 430 100 Q 440 132 430 166" fill="none" stroke="#d9503f" stroke-width="1.6" marker-end="url(#arrmrg)"/>
-          <text x="380" y="226" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">setA ↔ setB: each is parent of the other</text>
-
-          <text x="380" y="262" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">singleRelB declared ≡ leafRel</text>
-          <text x="380" y="280" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">→ registered into leafRel's set</text>
-          <text x="380" y="298" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">setB = { leafRel 100, singleRelB 550 }</text>
-          <text x="380" y="318" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">best 100</text>
-          <text x="380" y="384" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the cycle: setA needs setB, setB needs setA</text>
-
-          <!-- panel 3 -->
-          <text x="630" y="36" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">③ ensureRegistered(singleRelB, singleRelA)</text>
-          <text x="630" y="60" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">singleRelB already in setB</text>
-          <text x="630" y="78" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">singleRelA in setA → sets differ</text>
-          <text x="630" y="98" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">merge(setA, setB)</text>
-
-          <rect x="530" y="112" width="90" height="44" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="575" y="130" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">setA (1 rel)</text>
-          <text x="575" y="148" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">isSmaller ✓</text>
-          <line x1="620" y1="134" x2="650" y2="134" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrmrg)"/>
-          <text x="635" y="128" text-anchor="middle" font-family="Nunito" font-size="7" font-weight="700" fill="#d9503f">eqSet</text>
-          <rect x="652" y="112" width="90" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="697" y="130" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">setB (2 rels)</text>
-          <text x="697" y="148" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">leader</text>
-
-          <rect x="530" y="176" width="212" height="120" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="636" y="194" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">merged set = setB</text>
-          <rect x="540" y="202" width="140" height="22" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
-          <text x="610" y="217" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">leafRel</text>
-          <text x="734" y="218" text-anchor="end" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">100</text>
-          <rect x="540" y="228" width="140" height="22" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-          <text x="610" y="243" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">singleRelB</text>
-          <text x="734" y="244" text-anchor="end" font-family="Nunito" font-size="9" fill="#6b5b52">550</text>
-          <rect x="540" y="254" width="140" height="22" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-          <text x="610" y="269" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">singleRelA</text>
-          <text x="734" y="270" text-anchor="end" font-family="Nunito" font-size="9" fill="#6b5b52">500</text>
-          <text x="636" y="290" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">bestCost = 100 ✓</text>
-
-          <text x="630" y="330" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">canonize(root) → setB</text>
-          <text x="630" y="352" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#4d6220">root price: 500 → 100</text>
-          <text x="630" y="384" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the test asserts setA.equivalentSet == setB</text>
-
-          <defs>
-            <marker id="arrmrg" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
-          </defs>
+          <text x="600" y="290" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">join graph: D — S — I</text>
+          <text x="600" y="308" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">no predicate between D and I</text>
         </svg>
-        <figcaption>The merge in 3 steps: setA and setB exist separately (500 and 100) → singleRelB joins setB (still 100) → a second equivalence call proves singleRelA ≡ singleRelB, merging setA into setB. The root's price drops 500 → 100.</figcaption>
+        <figcaption>The plan the planner starts from (filters already pushed into the leaves). We only watch the join: <code>J1 = Join(J2, I)</code> where <code>J2 = Join(D, S)</code>.</figcaption>
       </figure>
 
-      <div class="callout olive">
-        <strong>The visible effect, in one table:</strong>
-      </div>
+      <p>Costs as on the other pages (illustrative, chosen to make the arithmetic visible):</p>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th></th><th>Before merge</th><th>After merge</th></tr></thead>
+          <thead><tr><th>Node</th><th>Rows out</th><th>Self</th><th>Total = self + inputs</th></tr></thead>
           <tbody>
-            <tr><td>Sets</td><td>setA {singleRelA: 500} and setB {leafRel: 100, singleRelB: 550}</td><td>one set {leafRel 100, singleRelB 550, singleRelA 500}; setA.equivalentSet = setB</td></tr>
-            <tr><td>Root's view (canonize)</td><td>500</td><td><strong>100</strong></td></tr>
-            <tr class="hot"><td>Returned plan</td><td><code>singleRelA</code> · 500</td><td><code>leafRel</code> · 100</td></tr>
+            <tr><td>D = Filter(date_dim, d_moy=12)</td><td>1,000</td><td>1,000</td><td>1,000</td></tr>
+            <tr><td>I = Filter(item, i_manufact_id=30)</td><td>100</td><td>100</td><td>100</td></tr>
+            <tr><td>S = store_sales</td><td>100,000</td><td>100,000</td><td>100,000</td></tr>
+            <tr><td>J2 = Join(D, S)</td><td>50,000</td><td>50,000</td><td>50,000 + 1,000 + 100,000 = <strong>151,000</strong></td></tr>
+            <tr class="hot"><td>J1 = Join(J2, I)</td><td>280</td><td>280</td><td>280 + 151,000 + 100 = <strong>151,380</strong></td></tr>
+            <tr><td>J1′ = Join(I, J2) <em>(commuted)</em></td><td>280</td><td>280</td><td>280 + 100 + 151,000 = <strong>151,380</strong></td></tr>
+            <tr><td>Project(J1′) <em>(swap project)</em></td><td>280</td><td>280</td><td>280 + 151,380 = <strong>151,660</strong></td></tr>
           </tbody>
         </table>
       </div>
+      <p style="color:var(--ink-soft)">Which rules fire? With Calcite's default rule set, <code>RelOptUtil.registerDefaultRules</code> → <code>registerBaseRules</code> registers <code>CoreRules.JOIN_COMMUTE</code> (<code>RelOptRules.java:65</code>). Note: the TPC-DS test helper <code>Programs.heuristicJoinOrder</code> <em>removes</em> commute/associate for queries with ≥ 2 joins (<code>Programs.java:220–228</code>), so a plan made through that hook never reaches the story below — use the default rule set.</p>
     </div>
   </section>
 
-  <!-- ============ 4. 6 FRAMES WITH A MERGE ============ -->
+  <!-- ============ 4. THE MERGE ON Q3 ============ -->
+  <section id="story">
+    <div class="section-head"><span class="num m">4</span><h2>The merge on Q3, step by step</h2></div>
+    <p class="lead">Three steps. The first commute creates a <em>second</em> set for the same 3-table answer; the second commute round-trips back to a rel whose digest already exists in the first set — and that collision merges the two sets.</p>
+    <div class="panel">
+      <pre><code>// JoinCommuteRule.onMatch:166 — the real rule, abridged
+Join newJoin = join.copy(traitSet, condition, join.getRight(), join.getLeft(), …);
+RelNode swapped = relBuilder.push(newJoin).project(exps, fieldNames).build();
+
+call.transformTo(swapped);                       // Project(newJoin) ≡ the matched join
+…
+call.getPlanner().ensureRegistered(relBuilder.build(), newJoin);   // Project(swapped) ≡ newJoin</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 440" role="img" aria-label="Three steps on Q3. Step 1: after the first commute, setJ1 holds Join(J2,I) 151,380 and Project(Join(I,J2)) 151,660, and a new setJ1' holds Join(I,J2) 151,380 and Project(Project) 151,940. Step 2: JoinCommute fires on Join(I,J2) and produces Join(J2,I), whose digest equals J1's, so registerImpl finds the digest already in setJ1 while registering it as equivalent to a rel in setJ1'. Step 3: registerSubset merges setJ1' and setJ1; isSmaller decides the leader; canonize(root) points at it; rules re-fire on the union.">
+          <defs>
+            <marker id="arrmrg" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <rect x="10" y="10" width="240" height="420" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="260" y="10" width="240" height="420" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="510" y="10" width="240" height="420" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <!-- step 1 -->
+          <text x="130" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">① first commute → two sets</text>
+          <rect x="26" y="48" width="208" height="106" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="38" y="66" font-family="Fredoka" font-size="10" font-weight="700" fill="#9a2f22">setJ1 · root set</text>
+          <rect x="36" y="74" width="150" height="20" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
+          <text x="111" y="88" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">J1 = Join(J2, I)</text>
+          <text x="224" y="89" text-anchor="end" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">151,380</text>
+          <rect x="36" y="98" width="150" height="20" rx="5" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="111" y="112" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">Project(J1′)  ← new</text>
+          <text x="224" y="113" text-anchor="end" font-family="Nunito" font-size="8.5" fill="#8a6a1a">151,660</text>
+          <text x="130" y="140" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">transformTo(swapped) ≡ J1</text>
+
+          <rect x="26" y="166" width="208" height="106" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="38" y="184" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">setJ1′ · new set</text>
+          <rect x="36" y="192" width="150" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="111" y="206" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">J1′ = Join(I, J2)</text>
+          <text x="224" y="207" text-anchor="end" font-family="Nunito" font-size="8.5" fill="#1c6f66">151,380</text>
+          <rect x="36" y="216" width="150" height="20" rx="5" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="111" y="230" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">Project(Project(J1′))</text>
+          <text x="224" y="231" text-anchor="end" font-family="Nunito" font-size="8.5" fill="#8a6a1a">151,940</text>
+          <text x="130" y="258" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">ensureRegistered(P2, J1′)</text>
+
+          <text x="130" y="300" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">two sets, both = "the 3-table join"</text>
+          <text x="130" y="320" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">the memo is wrong for a moment</text>
+          <text x="130" y="400" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">a parent of setJ1′ would see only 151,380…</text>
+          <text x="130" y="416" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">…and never the cheaper rel in the other set</text>
+
+          <!-- step 2 -->
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">② round-trip → digest collision</text>
+          <rect x="276" y="48" width="208" height="44" rx="9" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="380" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">JoinCommute fires on J1′</text>
+          <text x="380" y="82" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">swap(Join(I, J2)) → Join(J2, I)</text>
+
+          <rect x="276" y="106" width="208" height="40" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="380" y="124" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">Join(J2, I)</text>
+          <text x="380" y="139" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">same inputs, same condition → same digest as J1</text>
+
+          <text x="380" y="168" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">registerImpl:1306 looks up the digest</text>
+          <text x="380" y="186" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">mapDigestToRel → J1 (in setJ1)</text>
+          <text x="380" y="204" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">but it is being registered as ≡ J1′ (in setJ1′)</text>
+          <text x="380" y="226" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">registerSubset(setJ1′, subsetOf(J1))</text>
+          <text x="380" y="244" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">set != subset.set → merge</text>
+
+          <rect x="276" y="264" width="208" height="70" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="380" y="284" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">the two sets hold the same answer</text>
+          <text x="380" y="302" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">one of them must go</text>
+          <text x="380" y="320" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">VolcanoPlanner.java:1456–1465</text>
+          <text x="380" y="400" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">this is the same mechanism the repo pins with</text>
+          <text x="380" y="416" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">VolcanoPlannerTest.testSetMergeWithCycle:799</text>
+
+          <!-- step 3 -->
+          <text x="630" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">③ merge lands</text>
+          <rect x="526" y="48" width="84" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="568" y="64" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">setJ1′</text>
+          <text x="568" y="78" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">2 rels</text>
+          <line x1="610" y1="68" x2="640" y2="68" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrmrg)"/>
+          <text x="625" y="62" text-anchor="middle" font-family="Nunito" font-size="6.5" font-weight="700" fill="#d9503f">eqSet</text>
+          <rect x="642" y="48" width="90" height="40" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="687" y="64" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">setJ1</text>
+          <text x="687" y="78" text-anchor="middle" font-family="Nunito" font-size="7" fill="#9a2f22">2 rels · leader</text>
+          <text x="630" y="104" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">isSmaller → ties on parents and rels → younger id loses</text>
+
+          <rect x="526" y="116" width="208" height="122" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="630" y="134" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">merged set · 4 rels</text>
+          <rect x="536" y="142" width="150" height="20" rx="5" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="611" y="156" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">J1 = Join(J2, I)</text>
+          <text x="724" y="157" text-anchor="end" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">151,380 ✓</text>
+          <rect x="536" y="166" width="150" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="611" y="180" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">J1′ = Join(I, J2)</text>
+          <text x="724" y="181" text-anchor="end" font-family="Nunito" font-size="8.5" fill="#6b5b52">151,380</text>
+          <rect x="536" y="190" width="150" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="611" y="204" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Project(J1′)</text>
+          <text x="724" y="205" text-anchor="end" font-family="Nunito" font-size="8.5" fill="#6b5b52">151,660</text>
+          <rect x="536" y="214" width="150" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+          <text x="611" y="228" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">Project(Project(J1′))</text>
+          <text x="724" y="229" text-anchor="end" font-family="Nunito" font-size="8.5" fill="#6b5b52">151,940</text>
+
+          <text x="630" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">canonize(root) → the leader</text>
+          <text x="630" y="282" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">parents renamed · rules re-fire on all 4 rels</text>
+          <text x="630" y="306" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#4d6220">one set · best 151,380</text>
+          <text x="630" y="400" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">the winner is unchanged here —</text>
+          <text x="630" y="416" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">the merge's job is to keep the memo honest</text>
+        </svg>
+        <figcaption>The merge on Q3: the first commute creates a second set for the same answer, the round-trip commute collides with the first set's digest, and <code>registerSubset</code> merges them.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>How this was derived.</strong> The plan shape, the rule and every code path are read from this repo: <code>JoinCommuteRule.onMatch:166–192</code>, <code>VolcanoRuleCall.transformTo:99 → ensureRegistered(rel, rels[0]):143</code>, <code>registerImpl:1306–1331</code>, <code>registerSubset:1456</code>, <code>merge:1143</code>, <code>mergeWith:359</code>. The costs are illustrative (the same numbers as the other pages); the planner was not executed here, so set ids and the exact winner of <code>isSmaller</code> are shown as "ties → younger id loses".
+      </div>
+
+      <h3>What visibly changed</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Before the merge</th><th>After the merge</th></tr></thead>
+          <tbody>
+            <tr><td>Sets for the 3-table answer</td><td>two: <code>setJ1</code> {J1, Project(J1′)} and <code>setJ1′</code> {J1′, Project(Project(J1′))}</td><td>one: {J1, J1′, Project(J1′), Project(Project(J1′))}; the loser keeps only <code>equivalentSet</code></td></tr>
+            <tr><td>What a parent sees</td><td>only its own set's best</td><td>the best over the <strong>union</strong> of both</td></tr>
+            <tr><td>Root</td><td>points at whichever set it was registered in</td><td><code>canonize(root)</code> → the leader; if the root's set lost, the root subset is re-created and <code>ensureRootConverters()</code> re-runs (<code>merge:1194–1200</code>)</td></tr>
+            <tr><td>Rule matches</td><td>one per rel in its own set</td><td>re-fired for all 4 rels and their subsets — the CALCITE-3744 hazard</td></tr>
+            <tr class="hot"><td>Best cost of this answer</td><td>151,380 (in both sets, by luck)</td><td><strong>151,380</strong> — the winner is unchanged; what changed is that the memo no longer has two sets for one answer</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        <strong>Read that last row carefully.</strong> On Q3 the merge does <em>not</em> produce a cheaper plan — both sets happened to contain a 151,380 rel. The value of the merge is structural: one equivalence class per answer, one place for the DP to look, and a root that always points at the live set. The "500 → 100" kind of win happens when the two sets hold <em>different</em> alternatives and the union exposes the cheaper one to a parent.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. 6 FRAMES ON Q3 ============ -->
   <section id="frames">
-    <div class="section-head"><span class="num p">4</span><h2>The 6 frames with a merge</h2></div>
-    <p class="lead">The skeleton's 6 frames, replayed on the merge story. The gold frame cycles through the panels: register → claim #1 → claim #2 (merge begins) → merge lands → DP → materialize from the merged set.</p>
+    <div class="section-head"><span class="num p">5</span><h2>The 6 frames on Q3</h2></div>
+    <p class="lead">The skeleton's six frames, replayed on the Q3 plan. The gold frame cycles: register → first commute → round-trip commute (merge begins) → merge lands → DP → materialize from the canonized root.</p>
     <div class="panel">
       <figure>
-        <svg viewBox="0 0 960 460" role="img" aria-label="Six frames with a merge. Frame 1 register: setA singleRelA 500, setB leafRel 100. Frame 2 equivalence claim: ensureRegistered singleRelB leafRel puts singleRelB 550 into setB, best 100. Frame 3 second claim: ensureRegistered singleRelB singleRelA finds them in different sets, merge starts. Frame 4 merge lands: isSmaller setA setB, setA.equivalentSet equals setB, canonize root to setB. Frame 5 DP: merged set best 100 instead of 500. Frame 6 materialize: leafRel 100 instead of singleRelA 500.">
+        <svg viewBox="0 0 960 460" role="img" aria-label="Six frames on TPC-DS Q3. Frame 1 register: sets for D, S, I, J2 and J1 with J1 best 151,380. Frame 2 first commute: setJ1 gains Project(J1') 151,660 and a new setJ1' appears with J1' 151,380. Frame 3 round-trip commute: Join(J2,I) digest equals J1 in setJ1 while registered as equivalent to J1' in setJ1' so merge starts. Frame 4 merge lands: loser points at leader, canonize root, rules re-fire. Frame 5 DP: one set with 4 rels, best 151,380. Frame 6 materialize: Join(Join(D,S), I) 151,380.">
           <defs>
             <marker id="arrf2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
           </defs>
@@ -488,119 +578,128 @@ assertThat(setA.equivalentSet, sameInstance(setB));   // the test's assertion</c
           </rect>
 
           <!-- frame 1 -->
-          <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">① register(root = singleRelA)</text>
-          <rect x="30" y="52" width="110" height="64" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="85" y="70" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#9a2f22">setA</text>
-          <text x="85" y="88" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">singleRelA</text>
-          <text x="85" y="104" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">500</text>
-          <rect x="150" y="52" width="130" height="64" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
-          <text x="215" y="70" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">setB</text>
-          <text x="215" y="88" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">leafRel</text>
-          <text x="215" y="104" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">100</text>
-          <text x="160" y="146" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">singleRelA's input is leafRel</text>
-          <text x="160" y="164" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">→ two sets: setA, setB</text>
-          <text x="160" y="196" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">root price 500</text>
+          <text x="160" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">① register — one set per answer</text>
+          <rect x="26" y="46" width="80" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="66" y="61" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">D</text>
+          <text x="66" y="74" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">1,000</text>
+          <rect x="112" y="46" width="80" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="152" y="61" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">S</text>
+          <text x="152" y="74" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">100,000</text>
+          <rect x="198" y="46" width="80" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="238" y="61" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">I</text>
+          <text x="238" y="74" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">100</text>
+          <rect x="26" y="92" width="252" height="38" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="152" y="108" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">J2 = Join(D, S)</text>
+          <text x="152" y="123" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">50,000 + 1,000 + 100,000 = 151,000</text>
+          <rect x="26" y="140" width="252" height="38" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="152" y="156" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">J1 = Join(J2, I) · root</text>
+          <text x="152" y="171" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">280 + 151,000 + 100 = 151,380</text>
+          <text x="160" y="200" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">inputs registered first (registerImpl:1256)</text>
 
           <!-- frame 2 -->
-          <text x="480" y="36" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">② claim #1 → singleRelB joins setB</text>
-          <rect x="350" y="52" width="260" height="96" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
-          <text x="364" y="70" font-family="Fredoka" font-size="10" font-weight="700" fill="#1c6f66">setB</text>
-          <rect x="360" y="78" width="110" height="22" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
-          <text x="415" y="93" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">leafRel · 100</text>
-          <rect x="480" y="78" width="120" height="22" rx="5" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
-          <text x="540" y="93" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">singleRelB · 550</text>
-          <text x="480" y="120" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">ensureRegistered(singleRelB, leafRel)</text>
-          <text x="480" y="138" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">best stays 100</text>
-          <text x="480" y="176" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the equivalence lands in leafRel's set</text>
-          <text x="480" y="196" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changed = true</text>
+          <text x="480" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">② first commute — a second set appears</text>
+          <rect x="346" y="46" width="268" height="62" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="358" y="62" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#9a2f22">setJ1</text>
+          <text x="360" y="78" font-family="Nunito" font-size="8" fill="#9a2f22">J1 · 151,380</text>
+          <text x="360" y="94" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">+ Project(J1′) · 151,660</text>
+          <rect x="346" y="116" width="268" height="62" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="358" y="132" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#1c6f66">setJ1′ · new</text>
+          <text x="360" y="148" font-family="Nunito" font-size="8" fill="#1c6f66">J1′ = Join(I, J2) · 151,380</text>
+          <text x="360" y="164" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">+ Project(Project(J1′)) · 151,940</text>
+          <text x="480" y="196" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">JoinCommuteRule.onMatch:166</text>
 
           <!-- frame 3 -->
-          <text x="800" y="36" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">③ claim #2 → sets differ → merge</text>
-          <text x="800" y="60" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">ensureRegistered(singleRelB, singleRelA)</text>
-          <rect x="670" y="76" width="110" height="40" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="725" y="94" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">singleRelA</text>
-          <text x="725" y="108" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">in setA</text>
-          <rect x="820" y="76" width="110" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
-          <text x="875" y="94" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">singleRelB</text>
-          <text x="875" y="108" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">in setB</text>
-          <text x="800" y="138" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">subset.set ≠ equivSubset.set</text>
-          <text x="800" y="160" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">merge(setA, setB) begins</text>
-          <text x="800" y="196" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">ensureRegistered:601</text>
+          <text x="800" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">③ round-trip — digest collision</text>
+          <rect x="666" y="46" width="268" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="800" y="62" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">swap(Join(I, J2)) = Join(J2, I)</text>
+          <text x="800" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">digest(J1′) == digest(J1)</text>
+          <rect x="666" y="96" width="128" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="730" y="112" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">registered ≡ J1′</text>
+          <text x="730" y="128" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">→ setJ1′</text>
+          <rect x="806" y="96" width="128" height="44" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="870" y="112" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">digest already maps</text>
+          <text x="870" y="128" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">to J1 → setJ1</text>
+          <text x="800" y="162" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">set != subset.set</text>
+          <text x="800" y="182" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">registerSubset:1456 → merge(setJ1′, setJ1)</text>
+          <text x="800" y="202" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">registerImpl:1306–1331</text>
 
           <!-- frame 4 -->
-          <text x="160" y="266" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">④ merge lands — the loser points</text>
-          <rect x="30" y="282" width="110" height="44" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
-          <text x="85" y="300" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">setA</text>
-          <text x="85" y="316" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">loser</text>
-          <line x1="140" y1="304" x2="168" y2="304" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrf2)"/>
-          <rect x="170" y="282" width="110" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
-          <text x="225" y="300" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">setB</text>
-          <text x="225" y="316" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">leader</text>
-          <text x="160" y="346" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">isSmaller(setA, setB): 1 rel &lt; 2 rels</text>
-          <text x="160" y="366" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">setA.equivalentSet = setB</text>
-          <text x="160" y="390" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">rels united: leaf 100, singleRelB 550, singleRelA 500</text>
-          <text x="160" y="410" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">canonize(root) → setB · rules re-fire</text>
-          <text x="160" y="434" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">one set now</text>
+          <text x="160" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">④ merge lands</text>
+          <rect x="30" y="278" width="100" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="80" y="294" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">setJ1′</text>
+          <text x="80" y="308" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">loser</text>
+          <line x1="130" y1="298" x2="158" y2="298" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrf2)"/>
+          <rect x="160" y="278" width="120" height="40" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="220" y="294" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">setJ1</text>
+          <text x="220" y="308" text-anchor="middle" font-family="Nunito" font-size="7" fill="#9a2f22">leader · root set</text>
+          <text x="160" y="336" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">isSmaller:1208 — ties on parents/rels → younger id loses</text>
+          <text x="160" y="354" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">mergeWith:359 — rels, subsets, parents united</text>
+          <text x="160" y="374" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">canonize(root) → setJ1</text>
+          <text x="160" y="394" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">parents renamed · rules re-fire on all 4 rels</text>
+          <text x="160" y="416" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">CALCITE-3744: duplicate matches are the hazard</text>
 
           <!-- frame 5 -->
-          <text x="480" y="266" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">⑤ optimize — DP over the merged set</text>
-          <rect x="345" y="282" width="270" height="96" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
-          <text x="356" y="300" font-family="Nunito" font-size="8.5" fill="#8a6a1a">setA (before): singleRelA = 400 + 100 = 500</text>
-          <text x="356" y="320" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">merged: leafRel = 100 ✓</text>
-          <text x="356" y="338" font-family="Nunito" font-size="8.5" fill="#8a6a1a">singleRelB = 50 + 500 = 550</text>
-          <text x="356" y="356" font-family="Nunito" font-size="8.5" fill="#8a6a1a">singleRelA = 400 + 100 = 500</text>
-          <text x="356" y="372" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">best = leafRel, 100</text>
-          <text x="480" y="400" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">bestCost: 500 → 100</text>
-          <text x="480" y="424" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">min over the union of both sets</text>
+          <text x="480" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑤ optimize — DP over the merged set</text>
+          <rect x="345" y="278" width="270" height="118" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="356" y="296" font-family="Nunito" font-size="8" fill="#8a6a1a">J2 = Join(D,S): 50,000 + 1,000 + 100,000 = 151,000</text>
+          <text x="356" y="314" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">J1  = Join(J2,I): 280 + 151,000 + 100 = 151,380 ✓</text>
+          <text x="356" y="332" font-family="Nunito" font-size="8" fill="#8a6a1a">J1′ = Join(I,J2): 280 + 100 + 151,000 = 151,380</text>
+          <text x="356" y="350" font-family="Nunito" font-size="8" fill="#8a6a1a">Project(J1′): 280 + 151,380 = 151,660</text>
+          <text x="356" y="368" font-family="Nunito" font-size="8" fill="#8a6a1a">Project(Project(J1′)): 151,940</text>
+          <text x="356" y="388" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">best = J1, 151,380</text>
+          <text x="480" y="416" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">one set → one DP → one best</text>
 
           <!-- frame 6 -->
-          <text x="800" y="266" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">⑥ materialize — from the leader</text>
-          <rect x="700" y="288" width="200" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
-          <text x="800" y="308" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">canonize(root) = setB → leafRel 100</text>
-          <line x1="800" y1="318" x2="800" y2="342" stroke="#8a5a44" stroke-width="1.5"/>
-          <rect x="700" y="342" width="200" height="30" rx="8" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
-          <text x="800" y="362" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">leafRel · 100</text>
-          <text x="800" y="398" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">before the merge: singleRelA · 500</text>
-          <text x="800" y="418" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">the plan changed: singleRelA → leafRel</text>
-          <text x="800" y="438" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">follow best from the canonized root subset</text>
+          <text x="800" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑥ materialize from the canonized root</text>
+          <rect x="690" y="280" width="220" height="28" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+          <text x="800" y="298" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">Join(Join(D, S), I) · 151,380</text>
+          <line x1="800" y1="308" x2="735" y2="336" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="800" y1="308" x2="865" y2="336" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="670" y="336" width="130" height="28" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="735" y="354" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">Join(D, S) · 151,000</text>
+          <rect x="810" y="336" width="130" height="28" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="875" y="354" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">item · I · 100</text>
+          <line x1="735" y1="364" x2="735" y2="386" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="800" y="404" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">follow best down from the canonized root subset</text>
+          <text x="800" y="424" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">the plan is the same shape as before the merge</text>
         </svg>
-        <figcaption>The same 6 frames with a merge. Frame ③ detects the cross-set equivalence, frame ④ lands the union-find link and canonizes the root, frame ⑤ scores the union (100 instead of 500), frame ⑥ returns the cheaper plan.</figcaption>
+        <figcaption>The six frames on Q3. Frames ②–④ are where the flesh lives: a second set appears, a digest collides across sets, and the union-find link lands. Frames ⑤–⑥ look ordinary again — because the merge fixed the memo rather than the plan.</figcaption>
       </figure>
 
       <div class="callout mustard">
-        <strong>Where this merges relative to the skeleton:</strong> the merge is not a new frame — it happens <em>inside</em> frame ④ (after a rule call / ensureRegistered the driver canonizes). Frame ① and ② look exactly like before; only frames ③–⑥ change visibly.
+        <strong>Why frames ⑤–⑥ look unchanged.</strong> On this query both sets already held a 151,380 rel, so the union's best is the same. The merge still did three jobs: it removed the duplicate equivalence class, it made <code>root</code> point at the live set, and it re-fired the rules over all four rels.
       </div>
     </div>
   </section>
 
-  <!-- ============ 5. EFFECTS TABLE ============ -->
+  <!-- ============ 6. EFFECTS TABLE ============ -->
   <section id="effects">
-    <div class="section-head"><span class="num t">5</span><h2>Before / after: effects on the 6 frames</h2></div>
-    <p class="lead">One row per frame — what the skeleton (+ traits) did, and what Flesh #2 adds.</p>
+    <div class="section-head"><span class="num t">6</span><h2>Before / after: effects on the 6 frames</h2></div>
+    <p class="lead">One row per frame — what the skeleton + traits did on Q3, and what Flesh #2 adds.</p>
     <div class="panel">
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Frame</th><th>Skeleton + traits (before flesh #2)</th><th>With set merge</th></tr></thead>
           <tbody>
-            <tr><td><strong>① register</strong></td><td>two separate RelSets: setA {singleRelA}, setB {leafRel}</td><td>unchanged — two sets exist because nothing has claimed them equivalent yet</td></tr>
-            <tr><td><strong>② claim #1</strong></td><td><code>ensureRegistered(singleRelB, leafRel)</code> registers singleRelB into <em>leafRel's</em> set</td><td>unchanged — setB = {leafRel, singleRelB}, best still 100</td></tr>
-            <tr class="hot"><td><strong>③ claim #2</strong></td><td>singleRelB is in setB, singleRelA is in setA — the skeleton would treat them as two independent answers</td><td>detects <code>subset.set != equivSubset.set</code> → <code>merge(setA, setB)</code> (<code>ensureRegistered:601</code>)</td></tr>
-            <tr><td><strong>④ merge</strong></td><td>—</td><td><code>isSmaller(setA, setB)</code> → setA loses; <code>setA.equivalentSet = setB</code>; rels/subsets/parents united; <code>canonize(root)</code> → setB; rules re-fire for the merged rels</td></tr>
-            <tr><td><strong>⑤ optimize DP</strong></td><td>root (setA) sees only 500</td><td>one merged set: <code>min(100, 550, 500) = 100</code> — bestCost 500 → 100</td></tr>
-            <tr><td><strong>⑥ materialize</strong></td><td>returns <code>singleRelA</code> · 500</td><td>returns <code>leafRel</code> · 100 — the cheaper plan came from the other set</td></tr>
+            <tr><td><strong>① register</strong></td><td>one set per answer: D, S, I, J2, J1</td><td>unchanged — nothing has claimed an equivalence yet</td></tr>
+            <tr><td><strong>② first commute</strong></td><td><code>Project(J1′)</code> joins setJ1; <code>J1′</code> and <code>Project(Project(J1′))</code> form a new set</td><td>unchanged — the new set is legal until something proves it equals setJ1</td></tr>
+            <tr class="hot"><td><strong>③ round-trip commute</strong></td><td><code>Join(J2, I)</code> is registered as equivalent to J1′ — the two sets stay separate forever</td><td>its digest already maps to J1 in setJ1 → <code>registerSubset:1456</code> sees <code>set != subset.set</code> → <code>merge</code></td></tr>
+            <tr><td><strong>④ merge</strong></td><td>—</td><td><code>isSmaller</code> picks the loser; <code>equivalentSet</code> points at the leader; rels/subsets/parents unite; <code>canonize(root)</code>; parents renamed; rules re-fire (CALCITE-3744)</td></tr>
+            <tr><td><strong>⑤ optimize DP</strong></td><td>two independent DPs, one per set</td><td>one DP over the union of 4 rels → best 151,380</td></tr>
+            <tr><td><strong>⑥ materialize</strong></td><td>follow <code>best</code> from whichever set the root points at</td><td><code>canonize(root)</code> first, then follow <code>best</code> — the same plan here, but never from a dead set</td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="callout olive">
-        <strong>The one-line summary:</strong> set merge turns "two sets that happen to be the same answer" into one set: the loser forwards to the winner via <code>equivalentSet</code>, every lookup goes through <code>canonize</code>, and the union's bestCost can only improve (here 500 → 100).
+        <strong>The one-line summary:</strong> set merge turns "two sets that happen to be the same answer" into one — the loser forwards via <code>equivalentSet</code>, every lookup goes through <code>canonize</code>, and the union's best is what every parent sees.
       </div>
     </div>
   </section>
 
-  <!-- ============ 6. NEXT ============ -->
+  <!-- ============ 7. NEXT ============ -->
   <section id="next">
-    <div class="section-head"><span class="num b">6</span><h2>What this unlocks next</h2></div>
+    <div class="section-head"><span class="num b">7</span><h2>What this unlocks next</h2></div>
     <div class="panel">
       <div class="tbl-wrap">
         <table>
@@ -615,27 +714,27 @@ assertThat(setA.equivalentSet, sameInstance(setB));   // the test's assertion</c
           </tbody>
         </table>
       </div>
-      <p style="color:var(--ink-soft)">See also <a href="cbo-flesh1-traits.html">Flesh #1 — Traits &amp; RelSubset</a> and <a href="cbo-step0-foundations.html">Step 0 — Foundations</a> (the union-find basics).</p>
+      <p style="color:var(--ink-soft)">See also <a href="cbo-flesh1-traits.html">Flesh #1 — Traits &amp; RelSubset</a> and <a href="cbo-step0-foundations.html">Step 0 — Foundations</a> (union-find basics). The mechanism on this page is pinned by <span class="inl">VolcanoPlannerTest.testSetMergeWithCycle:799</span>.</p>
     </div>
   </section>
 
-  <!-- ============ 7. CHECKPOINT ============ -->
+  <!-- ============ 8. CHECKPOINT ============ -->
   <section id="checkpoint">
     <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
     <div class="panel">
       <ol class="q">
-        <li>When does a RelSet merge with another RelSet? Name the call and the condition on the two subsets.</li>
-        <li>What exactly does <code>isSmaller</code> compare, and which set wins in the 500/100 story?</li>
-        <li>Why is the loser not deleted — what does <code>equivalentSet</code> let old references still see?</li>
-        <li>Why does the merged set's bestCost drop from 500 to 100, and what must happen before a parent sees the new number?</li>
-        <li>After a merge, why do rules fire again for the merged rels? Which bug class did that cause (CALCITE-3744)?</li>
-        <li>Walk the 6-frame story: register → claim #1 → claim #2 → merge → DP → materialize.</li>
+        <li>On Q3, which two sets exist after the first <code>JoinCommuteRule</code> firing, and why are they "the same answer"?</li>
+        <li>Why does the round-trip commute produce a rel whose digest equals J1's — and what does <code>registerImpl:1306</code> do with that?</li>
+        <li>What does <code>isSmaller</code> compare, in order, and what decides the winner when parents and rels tie?</li>
+        <li>Why is the losing set kept instead of deleted? What would break if it were deleted?</li>
+        <li>The merge does not change Q3's best cost (151,380). So what did it actually buy?</li>
+        <li>Why does <code>mergeWith</code> re-fire rules on every rel of the merged set, and which bug did that cause?</li>
       </ol>
     </div>
   </section>
 
   <footer>
-    Flesh #2 — Set Merge (union-find) · Apache Calcite CBO learning plan<br>
+    Flesh #2 — Set Merge (union-find) on TPC-DS Q3 · Apache Calcite CBO learning plan<br>
     The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Flesh #2 · Step 1 · Step 2 · Step 3
   </footer>
 
