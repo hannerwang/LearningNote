@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flesh #3 — The Rule Matching Engine: operand tree, class index, call walk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Left: skeleton has a flat loop for every rel for every rule if matches. Right: Flesh #3 replaces it with an operand tree, a class index that looks up only operands for the rel's class, and a recursive call walk that fills rels and fires onMatch.">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+
+      <!-- before -->
+      <rect x="10" y="12" width="300" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">before · flat loop over all rules</text>
+      <rect x="30" y="50" width="260" height="128" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="46" y="72" font-family="Nunito" font-size="10.5" fill="#9a2f22">for (group g : allGroups())</text>
+      <text x="60" y="92" font-family="Nunito" font-size="10.5" fill="#9a2f22">for (rel : g.rels)</text>
+      <text x="74" y="112" font-family="Nunito" font-size="10.5" fill="#9a2f22">for (rule : rules)</text>
+      <text x="88" y="132" font-family="Nunito" font-size="10.5" font-weight="700" fill="#9a2f22">if (rule.matches(rel))</text>
+      <text x="102" y="152" font-family="Nunito" font-size="10.5" fill="#9a2f22">rewrite(rel)</text>
+      <text x="160" y="196" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">one rel, hand-written matches, scan everything</text>
+      <text x="160" y="212" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">no sub-patterns · no trait filter · no index</text>
+
+      <defs>
+        <marker id="arrf3" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+      </defs>
+      <line x1="314" y1="115" x2="346" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrf3)"/>
+      <text x="330" y="102" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#d9503f">flesh #3</text>
+
+      <!-- after -->
+      <rect x="350" y="12" width="460" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="580" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">after · operand tree + class index + call walk</text>
+
+      <rect x="366" y="50" width="130" height="72" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="431" y="70" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">classOperands</text>
+      <text x="431" y="88" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">Map&lt;Class, List&lt;Operand&gt;&gt;</text>
+      <text x="431" y="106" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">Join → [JoinCommute, JoinAssociate…]</text>
+
+      <line x1="496" y1="86" x2="516" y2="86" stroke="#2a9d8f" stroke-width="2" marker-end="url(#arrf3)"/>
+
+      <rect x="520" y="50" width="276" height="72" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="658" y="70" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#8a6a1a">operand tree (declared once)</text>
+      <text x="658" y="88" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">Join.class / trait / predicate</text>
+      <text x="658" y="106" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">child operand · ANY / SOME / LEAF / UNORDERED</text>
+
+      <rect x="366" y="132" width="430" height="70" rx="10" fill="#d6efe9" stroke="#1c6f66" stroke-width="1.5"/>
+      <text x="580" y="152" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">matchRecurse: walk solveOrder, collect rels[], then onMatch()</text>
+      <text x="580" y="172" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">rels[0] = root · rels[1] = child · guard = rule.matches(call)</text>
+      <text x="580" y="190" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">each match is a VolcanoRuleCall → queued until fired</text>
+    </svg>
+    <div class="kicker">Apache Calcite · Skeleton CBO · Flesh #3</div>
+    <h1>Flesh #3 — <span class="accent">The Matching Engine</span></h1>
+    <p class="sub">Rules stop being "objects with a hand-written <code>matches(rel)</code>" and become an <strong>operand tree</strong>; the planner indexes them by class and walks the tree to bind operands.</p>
+    <div class="goal">
+      <strong>Why this flesh:</strong> the skeleton could only ask "<em>does this one rel match?</em>". Real rules need "<em>a Join whose left input is a Join</em>" (<code>JoinAssociateRule</code>), "<em>a Filter over a Filter</em>" (<code>FilterMergeRule</code>), "<em>a rel with ENUMERABLE trait</em>", and consistently "<em>these rels with a disjoint operand (1,2)</em>". The operand tree + index + recursive walk is what makes that possible.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="cbo-skeleton.html">Skeleton CBO</a>
+    <a href="cbo-flesh1-traits.html">Flesh #1 · Traits</a>
+    <a href="cbo-flesh2-set-merge.html">Flesh #2 · Set merge</a>
+    <a class="here" href="#top">Flesh #3 · Rule matching</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#why">Why the operand tree</a></li>
+      <li><a href="#operand">What an operand is</a></li>
+      <li><a href="#diff">The skeleton diff — tree, index, walk</a></li>
+      <li><a href="#walk">The walk on Q3 — JoinAssociateRule</a></li>
+      <li><a href="#frames">The 6 frames on Q3 with Flesh #3</a></li>
+      <li><a href="#effects">Before / after: effects on the 6 frames</a></li>
+      <li><a href="#next">What this unlocks next</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHY ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num o">1</span><h2>Why the operand tree</h2></div>
+    <p class="lead">The skeleton's <code>explore()</code> is a triple loop ending in <code>if (r.matches(rel))</code>. That is fine for one-rel patterns. Calcite's rule set is full of <em>tree</em> patterns.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY — what the flat loop cannot say.</b> <code>FilterMergeRule</code> must match a <code>Filter</code> whose <em>input</em> is a <code>Filter</code> (<code>FilterMergeRule.java:79–82</code>). <code>JoinAssociateRule</code> must match a <code>Join</code> whose <em>left input</em> is a <code>Join</code> (<code>JoinAssociateRule.java:189–193</code>). The skeleton's <code>matches(rel)</code> gets one rel — it has no vocabulary for "my child must be of class Join, and its inputs must be ANY".</div>
+        <div class="step how"><b>HOW — an operand tree + an index + a walk.</b> A rule declares a tree of <code>RelOptRuleOperand</code>: class + trait + predicate + child operands with a policy (<code>ANY</code>, <code>LEAF</code>, <code>SOME</code>, <code>UNORDERED</code>). The planner keeps <code>classOperands</code>: for each concrete class, the operands that could match it. <code>fireRules(rel)</code> looks up only that list; <code>VolcanoRuleCall.match(rel)</code> walks the tree (<code>matchRecurse</code>) along <code>solveOrder</code>, fills <code>rels[]</code>, and finally calls <code>onMatch()</code>.</div>
+        <div class="step solved"><b>SOLVED — multi-operand matching, indexed.</b> One generic mechanism matches single rels, parent+child patterns, unordered inputs and trait-qualified operands. No more hand-written <code>matches</code>; no more scanning every rule for every rel.</div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Pattern shape</th><th>Skeleton: can you say it?</th><th>Operand tree</th></tr></thead>
+          <tbody>
+            <tr><td>one relation of class J</td><td>yes — <code>rel instanceof J</code></td><td><code>b0.operand(Join.class).anyInputs()</code></td></tr>
+            <tr><td>J whose input 0 is a J</td><td>only by walking inputs by hand</td><td><code>b0.operand(Join.class).inputs(b1 -&gt; b1.operand(Join.class).anyInputs(), b2 -&gt; b2.operand(RelNode.class).anyInputs())</code> — <code>JoinAssociateRule:189</code></td></tr>
+            <tr><td>Filter over Filter</td><td>only by walking inputs by hand</td><td><code>b0.operand(Filter.class).oneInput(b1 -&gt; b1.operand(Filter.class).anyInputs())</code> — <code>FilterMergeRule:79</code></td></tr>
+            <tr><td>a rel in a given trait</td><td>hand-coded check</td><td><code>.trait(ENUMERABLE)</code> / <code>.convert(inTrait)</code> (<code>RelRule.java:208, 230</code>)</td></tr>
+            <tr><td>any order among children</td><td>not expressible</td><td>child policy <code>UNORDERED</code> (<code>RelOptRuleOperandChildPolicy:49</code>)</td></tr>
+            <tr><td>a leaf (no inputs)</td><td>hand-coded</td><td>child policy <code>LEAF</code> (<code>:37</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout teal">
+        <strong>Note the two halves.</strong> A "match" has a <em>pattern</em> half (the operand tree, operand class / trait / predicate / children) and a <em>guard</em> half (<code>RelOptRule.matches(RelOptRuleCall):530</code>, called after every operand is bound). E.g. <code>JoinCommuteRule</code> declares its pattern in <code>Config.withOperandFor:258</code> and its guard in <code>matches(RelOptRuleCall):145</code>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. WHAT AN OPERAND IS ============ -->
+  <section id="operand">
+    <div class="section-head"><span class="num t">2</span><h2>What an operand is</h2></div>
+    <p class="lead">One <code>RelOptRuleOperand</code> = “match a rel that is a <em>class</em>, optionally in a <em>trait</em>, passing a <em>predicate</em>, with children matching these operands under this <em>policy</em>”.</p>
+    <div class="panel">
+      <pre><code>// RelOptRuleOperand.java:45–70 (fields)
+class RelOptRuleOperand {
+  RelOptRuleOperand parent;           // parent in the tree
+  RelOptRule rule;                    // the rule this operand belongs to
+  Predicate&lt;RelNode&gt; predicate;        // e.g. j.getLeft().getId() != j.getRight().getId()
+  int[] solveOrder;                   // the visit order (computed by RelOptRule.assignSolveOrder:418)
+  int ordinalInParent;                // which input of the parent (0, 1, …)
+  int ordinalInRule;                  // 0-based id in the flattened operand list
+  RelTrait trait;                     // e.g. EnumerableConvention.INSTANCE — optional
+  Class&lt;? extends RelNode&gt; clazz;      // Join.class, Filter.class, …
+  List&lt;RelOptRuleOperand&gt; children;    // child operands (a tree)
+  RelOptRuleOperandChildPolicy childPolicy;  // ANY | LEAF | SOME | UNORDERED
+}</code></pre>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Child policy</th><th>Meaning</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td><code>ANY</code></td><td>operand may have any number of inputs; the pattern says nothing about them</td><td><code>RelOptRuleOperandChildPolicy:27</code></td></tr>
+            <tr><td><code>LEAF</code></td><td>operand must have no inputs (a table scan, VALUES, …)</td><td><code>:37</code></td></tr>
+            <tr><td><code>SOME</code></td><td>the operand's children must match the child operands <em>in order</em></td><td><code>:43</code></td></tr>
+            <tr><td><code>UNORDERED</code></td><td>the child operand may match <em>any</em> of the parent's inputs (the ones in <code>inputs(...)</code> are unordered)</td><td><code>:49</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>How rules declare patterns — the builder API</h3>
+      <pre><code>// RelRule.java:187–231 — the builder inside Config.withOperandSupplier(...)
+b0.operand(Join.class)          // OperandBuilder.operand(Class)      :191
+   .trait(ENUMERABLE)            // trait(RelTrait)                    :208
+   .predicate(j -&gt; j.getLeft().getId() != j.getRight().getId())   // :211
+   .anyInputs()                  // child policy ANY                   :223   → done
+   // or:
+   // .oneInput(b1 -&gt; b1.operand(Filter.class).anyInputs())       :214
+   // .inputs(b1 -&gt; …, b2 -&gt; …)                                  — JoinAssociateRule
+   // .convert(inTrait)                                          :230   → done, adds trait</code></pre>
+
+      <h3>Two real patterns from the Flesh #2 story</h3>
+      <pre><code>// JoinCommuteRule.java:258 — one operand, ANY children, a predicate guard
+b.operand(joinClass)
+ .predicate(j -&gt; j.getLeft().getId() != j.getRight().getId()
+     &amp;&amp; j.getSystemFieldList().isEmpty())
+ .anyInputs()
+
+// FilterMergeRule.java:79 — two operands: Filter whose single input is a Filter
+b0.operand(filterClass).oneInput(b1 -&gt;
+    b1.operand(filterClass).anyInputs())</code></pre>
+
+      <h3>The index: classOperands</h3>
+      <pre><code>// VolcanoPlanner.java:111 — Multimap: concrete class → operands that could match it
+private final Multimap&lt;Class&lt;? extends RelNode&gt;, RelOptRuleOperand&gt; classOperands;
+
+// addRule:413 — each operand of a rule is an "entry point"; register it for every
+// concrete sub-class that could match its class (skipping physical classes for
+// transformation rules, :427–430)
+for (RelOptRuleOperand operand : rule.getOperands()) {
+  for (Class&lt;? extends RelNode&gt; subClass : subClasses(operand.getMatchedClass())) {
+    classOperands.put(subClass, operand);
+  }
+}
+
+// fireRules:1101 — called when a rel is registered (registerImpl) or a subset is created
+void fireRules(RelNode rel) {
+  for (RelOptRuleOperand operand : classOperands.get(rel.getClass())) {
+    if (operand.matches(rel)) {
+      final VolcanoRuleCall ruleCall;
+      ruleCall = new DeferringRuleCall(this, operand);  // :1629 → VolcanoRuleMatch → queue
+      ruleCall.match(rel);                              // :256 → matchRecurse :269
+    }
+  }
+}</code></pre>
+
+      <div class="callout mustard">
+        <strong>Every operand is an entry point.</strong> <code>addRule:426</code> adds <em>all</em> operands of a rule to <code>classOperands</code>, not just the root. When a rel lands in the memo, it can start the match from <em>any</em> operand position (child, sibling). That is why <code>matchRecurse</code> handles both upward (ascending, from a child to its parent) and downward (descending, from a parent to its children) steps.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. THE DIFF ============ -->
+  <section id="diff">
+    <div class="section-head"><span class="num m">3</span><h2>The skeleton diff — tree, index, walk</h2></div>
+    <p class="lead">Four parts replace the triple loop. Everything else (register, merge, DP, materialize) is untouched.</p>
+    <div class="panel">
+      <h3>Part 1 — Rule: from “matches(rel)” to “operand tree”</h3>
+      <pre><code>// BEFORE (skeleton)
+class Rule {
+  boolean matches(PlanNode n)  { ... }   // hand-written, one rel
+  PlanNode rewrite(PlanNode n) { ... }
+}
+
+// AFTER — Calcite: a rule owns a flattened operand list + a guard
+class Rule {                              // Calcite: RelOptRule
+  final List&lt;Operand&gt; operands;           // flattened tree, ordinalInRule = index
+  final List&lt;Class&lt;? extends RelNode&gt;&gt; classes;  // same size
+
+  boolean matches(RelOptRuleCall call) { return true; }  // guard, after operands bound (:530)
+  RelNode[] rels;                         // filled during the walk
+}</code></pre>
+
+      <h3>Part 2 — fireRules: class index instead of scanning all rules</h3>
+      <pre><code>// BEFORE
+for (Group g : snapshot(allGroups()))
+  for (PlanNode rel : snapshot(g.rels))
+    for (Rule r : rules)                      // ← every rule, every rel
+      if (r.matches(rel)) { addEquivalent(r.rewrite(rel), g); }
+
+// AFTER — VolcanoPlanner.fireRules:1101
+for (Operand operand : classOperands.get(rel.getClass())) {   // ← only candidates
+  if (operand.matches(rel)) {
+    new DeferringRuleCall(planner, operand).match(rel);       // → VolcanoRuleMatch → queue
+  }
+}
+// and registerImpl calls fireRules(rel) for every new rel (and for new subsets)</code></pre>
+
+      <h3>Part 3 — operand.matches: class + trait + predicate</h3>
+      <pre><code>// RelOptRuleOperand.matches:277
+public boolean matches(RelNode rel) {
+  if (!clazz.isInstance(rel)) return false;
+  if (trait != null &amp;&amp; !rel.getTraitSet().contains(trait)) return false;
+  return predicate.test(rel);
+}</code></pre>
+
+      <h3>Part 4 — the walk: match(rel) → matchRecurse(solve)</h3>
+      <pre><code>// VolcanoRuleCall.match:256 — called with the rel that matched one operand
+void match(RelNode rel) {
+  int operandOrdinal = operand0.solveOrder[0];
+  this.rels[operandOrdinal] = rel;
+  matchRecurse(1);
+}
+
+// matchRecurse:269 (simplified) — follows operand0.solveOrder
+private void matchRecurse(int solve) {
+  if (solve == operands.size()) {            // every operand bound
+    if (rule.matches(this)) onMatch();        // guard → fire
+    return;
+  }
+  int ordinal = operand0.solveOrder[solve];
+  Operand operand = operands.get(ordinal);
+  Operand prev = operands.get(operand0.solveOrder[solve - 1]);
+  boolean ascending = ordinal &lt; prev.ordinalInRule;   // stepping up to the parent?
+
+  Collection&lt;RelNode&gt; candidates;
+  if (ascending) {                           // from a child up to its parent
+    candidates = getParentRels(rels[prev.ordinalInRule]);
+  } else if (operand.parent.childPolicy == UNORDERED) {
+    candidates = allRelsInAllInputs(rels[operand.parent.ordinalInRule]);
+  } else {                                   // down into the input at operand.ordinalInParent
+    RelSubset input = (RelSubset) rels[operand.parent.ordinalInRule]
+        .getInput(operand.ordinalInParent);
+    candidates = input.getRelList();
+  }
+  for (RelNode candidate : candidates) {
+    if (operand.matches(candidate)) {
+      rels[ordinal] = candidate;
+      matchRecurse(solve + 1);
+    }
+  }
+}</code></pre>
+
+      <div class="callout">
+        <strong>solveOrder is just “bind the known rel first, then walk the rest”.</strong> For a 2-operand tree <code>[root(0), child(1)]</code>, <code>assignSolveOrder</code> (<code>RelOptRule.java:418</code>) gives: operand 0 → <code>[0, 1]</code>; operand 1 → <code>[1, 0]</code>. So if the match starts at the child, the walk goes <em>up</em> to the parent first (ascending); if it starts at the root, it goes <em>down</em> (descending).
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. THE WALK ON Q3 ============ -->
+  <section id="walk">
+    <div class="section-head"><span class="num p">4</span><h2>The walk on Q3 — JoinAssociateRule</h2></div>
+    <p class="lead">On TPC-DS Q3's <code>J1 = Join(J2, I)</code> with <code>J2 = Join(D, S)</code>, <code>JoinAssociateRule</code> is the two-operand rule: <em>a Join whose left input is a Join</em>. This is the rule the flat skeleton could not express cleanly — watch the tree and the walk.</p>
+    <div class="panel">
+      <pre><code>// JoinAssociateRule.java:189–193 — the operand tree
+withOperandSupplier(b0 -&gt;
+    b0.operand(joinClass).inputs(                       // operand 0: the top Join
+        b1 -&gt; b1.operand(joinClass).anyInputs(),        // operand 1: input 0 must be a Join
+        b2 -&gt; b2.operand(RelNode.class).anyInputs()))   // operand 2: input 1 is anything
+    .as(Config.class);</code></pre>
+
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="JoinAssociateRule operand tree: operand 0 is Join with two child operands b1 Join anyInputs and b2 RelNode anyInputs. Match walk: fireRules(J1) finds operand 0 matches J1, rels[0]=J1; descending solve step goes to b1 ordinalInParent 0, candidates are rels of input subset J2=Join(D,S), matches, rels[1]=J2; b2 matches I, rels[2]=I; all bound, guard matches, onMatch called producing Join(D, Join(S,I)).">
+          <defs>
+            <marker id="arrwalk" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2a9d8f"/></marker>
+          </defs>
+
+          <!-- left: operand tree -->
+          <rect x="10" y="10" width="330" height="400" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="175" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">operand tree (declared once)</text>
+
+          <rect x="95" y="56" width="180" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="185" y="78" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">operand 0 · Join</text>
+          <text x="185" y="94" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">childPolicy = SOME</text>
+          <text x="185" y="110" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">ordinalInRule = 0</text>
+
+          <line x1="60" y1="118" x2="120" y2="146" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="310" y1="118" x2="250" y2="146" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="86" y="140" font-family="Nunito" font-size="7.5" fill="#6b5b52" text-anchor="middle">ordinalInParent 0</text>
+          <text x="280" y="140" font-family="Nunito" font-size="7.5" fill="#6b5b52" text-anchor="middle">ordinalInParent 1</text>
+
+          <rect x="28" y="150" width="150" height="60" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="103" y="172" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">operand 1 · Join</text>
+          <text x="103" y="188" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">anyInputs (ANY)</text>
+          <text x="103" y="203" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">ordinalInRule = 1</text>
+
+          <rect x="196" y="150" width="140" height="60" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="266" y="172" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">operand 2 · RelNode</text>
+          <text x="266" y="188" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">anyInputs (ANY)</text>
+          <text x="266" y="203" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">ordinalInRule = 2</text>
+
+          <text x="175" y="244" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">solveOrder (from operand0):</text>
+          <text x="175" y="264" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a5a44">[0, 1, 2]</text>
+          <text x="175" y="286" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">bind operand 0 first, then</text>
+          <text x="175" y="302" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">descend via ordinalInParent</text>
+          <text x="175" y="336" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the guard runs only when all 3</text>
+          <text x="175" y="352" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">operands are bound</text>
+          <text x="175" y="384" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">VolcanoRuleCall.java:256 → 269</text>
+
+          <!-- right: the walk on Q3 -->
+          <rect x="360" y="10" width="390" height="400" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="555" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">walk on Q3</text>
+
+          <rect x="500" y="52" width="220" height="36" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="610" y="75" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">J1 = Join(J2, I)</text>
+          <line x1="560" y1="88" x2="500" y2="112" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="660" y1="88" x2="720" y2="112" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="420" y="112" width="160" height="30" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="500" y="131" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">J2 = Join(D, S)</text>
+          <rect x="650" y="112" width="80" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="690" y="131" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">I</text>
+
+          <text x="555" y="170" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">① fireRules(J1) — classOperands.get(Join.class)</text>
+          <text x="555" y="188" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">operand 0 matches J1 → rels[0] = J1</text>
+
+          <line x1="555" y1="198" x2="555" y2="210" stroke="#2a9d8f" stroke-width="2" marker-end="url(#arrwalk)"/>
+
+          <text x="555" y="230" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">② solve 1 → operand 1, descending</text>
+          <text x="555" y="248" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">candidates = input(ordinalInParent 0) = J2's subset</text>
+          <text x="555" y="266" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">J2 is a Join → rels[1] = J2</text>
+
+          <line x1="555" y1="276" x2="555" y2="288" stroke="#2a9d8f" stroke-width="2" marker-end="url(#arrwalk)"/>
+
+          <text x="555" y="308" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">③ solve 2 → operand 2, RelNode</text>
+          <text x="555" y="326" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">input(1) = I → rels[2] = I</text>
+
+          <text x="555" y="356" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">④ all bound → rule.matches(call) → onMatch()</text>
+          <text x="555" y="378" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">produces Join(D, Join(S, I)) — new join order</text>
+          <text x="555" y="398" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">VolcanoRuleCall.match:256 → matchRecurse:269</text>
+        </svg>
+        <figcaption>The operand tree on the left, the walk on Q3 on the right: bind the root, descend into input 0 (must be a Join), descend into input 1 (anything), then fire.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>Why the walk is recursive, not a nested loop.</strong> The depth of a rule's tree is arbitrary (<code>FilterMergeRule</code> is 2, <code>JoinAssociateRule</code> is 3 operands, deeper patterns exist). <code>matchRecurse</code> handles any depth with one function. It also supports starting from a child operand (<code>ascending</code> → go up to parents via <code>getParentRels</code>), because every operand is registered in <code>classOperands</code> as an entry point.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. 6 FRAMES ON Q3 ============ -->
+  <section id="frames">
+    <div class="section-head"><span class="num o">5</span><h2>The 6 frames on Q3 with Flesh #3</h2></div>
+    <p class="lead">The same six frames as Flesh #2, now showing <em>where</em> each match comes from: the class index instead of a scan, the tree instead of a single-rel check. The gold frame cycles through the panels.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 960 460" role="img" aria-label="Six frames with the matching engine. Frame 1 register: registerImpl registers D, S, I, J2 and J1; fireRules(rel) looks up classOperands for the rel class and creates DeferringRuleCall matches. Frame 2 first commute: JoinCommute operand matches J1 and J1 gains Project(J1') and new setJ1'. Frame 3 round-trip: fireRules(J1') enqueues JoinCommute on J1' because J1' is a Join; its output collides with J1's digest and merges. Frame 4 fixpoint: the queue of matches drains; JoinAssociate's 3-operand walk adds Join(D, Join(S,I)). Frame 5 DP. Frame 6 materialize.">
+          <defs>
+            <marker id="arrf3b" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="10" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="none" stroke="#e6a817" stroke-width="5" opacity="0.9">
+            <animate attributeName="x" values="10;330;650;650;330;10" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="10;10;10;240;240;240" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <!-- frame 1 -->
+          <text x="160" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">① register → fireRules via class index</text>
+          <rect x="26" y="48" width="120" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="86" y="63" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">D, S, I, J2, J1</text>
+          <text x="86" y="76" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">registered first</text>
+          <rect x="158" y="48" width="116" height="34" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="216" y="63" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">fireRules(rel)</text>
+          <text x="216" y="76" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">classOperands.get(…)</text>
+          <rect x="26" y="94" width="248" height="50" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.2"/>
+          <text x="40" y="112" font-family="Nunito" font-size="8" fill="#1c6f66">Join → [JoinCommute, JoinAssociate, …]</text>
+          <text x="40" y="128" font-family="Nunito" font-size="8" fill="#1c6f66">operand.matches(rel): class · trait · predicate</text>
+          <text x="160" y="170" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">no scan over all rules</text>
+          <text x="160" y="190" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">match → DeferringRuleCall → VolcanoRuleMatch → queue</text>
+
+          <!-- frame 2 -->
+          <text x="480" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">② first commute — operand match on J1</text>
+          <rect x="346" y="48" width="268" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="356" y="64" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">operand: Join.predicate(...).anyInputs()</text>
+          <text x="356" y="80" font-family="Nunito" font-size="7.5" fill="#8a6a1a">rels[0] = J1 (the only operand)</text>
+          <rect x="346" y="98" width="268" height="54" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="358" y="114" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#9a2f22">setJ1</text>
+          <text x="360" y="130" font-family="Nunito" font-size="8" fill="#9a2f22">J1 · 151,380   + Project(J1′) · 151,660</text>
+          <text x="360" y="146" font-family="Nunito" font-size="8" fill="#6b5b52">output registered → transformTo → ensureRegistered</text>
+          <rect x="346" y="160" width="268" height="42" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="358" y="176" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#1c6f66">setJ1′ · new</text>
+          <text x="360" y="192" font-family="Nunito" font-size="8" fill="#1c6f66">J1′ = Join(I, J2) 151,380 · Project(…) 151,940</text>
+
+          <!-- frame 3 -->
+          <text x="800" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">③ register J1′ → fireRules(J1′)</text>
+          <text x="800" y="60" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">J1′ is a Join → the index yields the SAME operands:</text>
+          <rect x="666" y="70" width="268" height="36" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="800" y="86" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">JoinCommute.operand matches J1′</text>
+          <text x="800" y="100" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">→ second match queued, on the new rel</text>
+          <text x="800" y="132" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">swap(Join(I, J2)) = Join(J2, I)</text>
+          <text x="800" y="152" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">digest == J1's → registerImpl:1306 → merge</text>
+          <text x="800" y="180" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">(the Flesh #2 merge, triggered by the index)</text>
+          <text x="800" y="204" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">VolcanoPlanner.fireRules:1101</text>
+
+          <!-- frame 4 -->
+          <text x="160" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">④ fixpoint — queue drains</text>
+          <rect x="26" y="278" width="248" height="62" rx="9" fill="#d6efe9" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="40" y="296" font-family="Nunito" font-size="8" fill="#1c6f66">JoinAssociate: 3 operands — rels[0]=J1, rels[1]=J2, rels[2]=I</text>
+          <text x="40" y="314" font-family="Nunito" font-size="8" fill="#1c6f66">→ produces Join(D, Join(S, I))</text>
+          <text x="40" y="332" font-family="Nunito" font-size="8" fill="#1c6f66">FilterMerge / JoinCommute … same walk</text>
+          <text x="160" y="368" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">no rule matches from the class index → stop</text>
+          <text x="160" y="396" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">changed = false ✓</text>
+          <text x="160" y="420" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">RelOptRule.matches:530 is the guard at the leaf of the walk</text>
+
+          <!-- frame 5 -->
+          <text x="480" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑤ optimize — DP unchanged</text>
+          <rect x="345" y="280" width="270" height="96" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="356" y="298" font-family="Nunito" font-size="8" fill="#8a6a1a">J2 = Join(D,S): 50,000 + 1,000 + 100,000 = 151,000</text>
+          <text x="356" y="316" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">J1  = Join(J2,I): 280 + 151,000 + 100 = 151,380 ✓</text>
+          <text x="356" y="334" font-family="Nunito" font-size="8" fill="#8a6a1a">J1′ = Join(I,J2): 280 + 100 + 151,000 = 151,380</text>
+          <text x="356" y="352" font-family="Nunito" font-size="8" fill="#8a6a1a">Project(J1′): 280 + 151,380 = 151,660</text>
+          <text x="356" y="370" font-family="Nunito" font-size="8" fill="#8a6a1a">new: Join(D, Join(S, I)) — candidate too</text>
+          <text x="480" y="404" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">best = 151,380</text>
+          <text x="480" y="426" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">matching engine is out of the picture here</text>
+
+          <!-- frame 6 -->
+          <text x="800" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑥ materialize — same as Flesh #2</text>
+          <rect x="690" y="282" width="220" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+          <text x="800" y="302" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">canonize(root) → Join(Join(D,S), I) 151,380</text>
+          <line x1="800" y1="312" x2="735" y2="340" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="800" y1="312" x2="865" y2="340" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="670" y="340" width="130" height="28" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="735" y="358" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">Join(D, S) · 151,000</text>
+          <rect x="810" y="340" width="130" height="28" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="875" y="358" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">item · I · 100</text>
+          <text x="800" y="400" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">matching only changes HOW rules are found</text>
+          <text x="800" y="422" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">the DP and the answer are the same</text>
+        </svg>
+        <figcaption>Flesh #3 in the 6 frames: frames ①③ are where the matching engine lives (class index when a rel is registered; the same index firing again on the newly registered J1′); frame ④ shows a 3-operand walk; frames ⑤–⑥ are unchanged.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>The subtle link to Flesh #2.</strong> In Flesh #2's story the round-trip merge started because <code>fireRules(J1′)</code> queued a second JoinCommute match. That "second match" only appears because <code>addRule:426</code> registers every operand of every rule in the class index, and <code>fireRules:1101</code> runs for every newly registered rel. Flesh #3 is the machinery that makes Flesh #2's merge happen.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. EFFECTS TABLE ============ -->
+  <section id="effects">
+    <div class="section-head"><span class="num t">6</span><h2>Before / after: effects on the 6 frames</h2></div>
+    <p class="lead">One row per frame — what the skeleton did, and what Flesh #3 replaces it with.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Frame</th><th>Skeleton (after Flesh #1/#2)</th><th>With Flesh #3</th></tr></thead>
+          <tbody>
+            <tr class="hot"><td><strong>① register</strong></td><td>after registering a rel: <code>for rule in rules: if rule.matches(rel)</code> — every rule checked</td><td><code>registerImpl</code> calls <code>fireRules(rel)</code> (<code>:1101</code>): <code>classOperands.get(rel.getClass())</code> yields only candidate operands; <code>operand.matches(rel)</code> checks class + trait + predicate</td></tr>
+            <tr><td><strong>② first commute</strong></td><td>hand-written <code>matches</code> on Join; rewrite gets one rel</td><td>operand <code>Join.predicate(…).anyInputs()</code> matches J1; <code>VolcanoRuleCall</code> carries <code>rels[]</code>; <code>onMatch</code> uses <code>call.rel(0)</code></td></tr>
+            <tr><td><strong>③ round-trip</strong></td><td>a second match only if the flat loop happens to re-check J1′</td><td>registering J1′ fires <code>fireRules(J1′)</code> → the index yields JoinCommute again → new match → digest collision → merge (Flesh #2)</td></tr>
+            <tr><td><strong>④ fixpoint</strong></td><td>stop when no <em>rel</em> added</td><td>stop when no match produces a new rel; multi-operand rules (<code>JoinAssociateRule</code>: <code>rels[]</code> of 3) matched by <code>matchRecurse</code>; guard <code>RelOptRule.matches:530</code> at the end of each walk</td></tr>
+            <tr><td><strong>⑤ optimize DP</strong></td><td>unchanged</td><td>unchanged — the DP never uses operands</td></tr>
+            <tr><td><strong>⑥ materialize</strong></td><td>unchanged</td><td>unchanged</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        <strong>The one-line summary:</strong> Flesh #3 swaps “<em>scan all rules with a hand-written predicate</em>” for “<em>index by class, walk an operand tree, bind <code>rels[]</code>, run the guard</em>”. The plan math (DP) and the answer do not change; the set of rules that <em>can be expressed</em> and the cost of finding them do.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. NEXT ============ -->
+  <section id="next">
+    <div class="section-head"><span class="num b">7</span><h2>What this unlocks next</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Flesh #</th><th>Next plates</th><th>Page</th></tr></thead>
+          <tbody>
+            <tr class="hot"><td>4</td><td><strong>Rule queue &amp; deferred calls</strong> — matches are popped from <code>IterativeRuleQueue</code> instead of being applied inline; <code>DeferringRuleCall</code> (<code>VolcanoPlanner:1629</code>) creates a <code>VolcanoRuleMatch</code> and queues it</td><td><a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching</a></td></tr>
+            <tr><td>5</td><td><strong>Metadata → rows</strong> — <code>selfCost()</code> becomes <code>mq.getRowCount(...)</code>; costs become estimates</td><td><a href="cbo-step3-cost.html">Step 3</a></td></tr>
+            <tr><td>6</td><td><strong>Incremental cost propagation</strong> — <code>propagateCostImprovements:954</code></td><td><a href="cbo-step3-cost.html">Step 3</a></td></tr>
+            <tr><td>7</td><td><strong>Top-down + branch &amp; bound</strong> — <code>TopDownRuleDriver</code>, budget pruning</td><td><a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a></td></tr>
+            <tr><td>8</td><td><strong>Pruning &amp; substitution</strong> — <code>SubstitutionRule.autoPruneOld</code>, <code>prune()</code></td><td><a href="cbo-step2-rules.html">Step 2</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">See also <a href="cbo-flesh2-set-merge.html">Flesh #2 — Set merge</a> and <a href="cbo-skeleton.html">Skeleton CBO</a>. The tests that pin operand matching: <span class="inl">VolcanoPlannerTest.testMatchedOperandsDifferent</span>, <span class="inl">testMultiInputsParentOpMatching</span>, <span class="inl">ComboRuleTest.testCombo</span>.</p>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What can an operand tree express that the skeleton's <code>matches(rel)</code> could not? Give two examples from the repo.</li>
+        <li>What does the <code>classOperands</code> index save compared to the triple loop, and what does it cost to build?</li>
+        <li>In <code>matchRecurse</code>, why are there both “ascending” and “descending” steps? What does <code>solveOrder</code> look like for a 2-operand rule?</li>
+        <li>Where does the rule-level guard (<code>RelOptRule.matches</code>) run relative to operand matching?</li>
+        <li>On Q3, what fires the second JoinCommute match on <code>J1′</code>? Which line of code is it?</li>
+        <li>Which of the 6 frames are unchanged by Flesh #3, and why?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Flesh #3 — The Rule Matching Engine (operand tree, class index, call walk) · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Flesh #2 · Flesh #3 · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
