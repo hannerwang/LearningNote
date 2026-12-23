@@ -198,6 +198,7 @@
       <li><a href="#calcite">Where Calcite stands</a></li>
       <li><a href="#pipelined">Pipelined OLAP engines — does it fit Trino?</a></li>
       <li><a href="#trino">Trino's answer: dynamic filtering</a></li>
+      <li><a href="#stability">Query plan stability</a></li>
       <li><a href="#checkpoint">Checkpoint questions</a></li>
     </ol>
   </nav>
@@ -530,7 +531,82 @@
     </div>
   </section>
 
-  <!-- ============ 7. CHECKPOINT ============ -->
+  <!-- ============ 7. QUERY PLAN STABILITY ============ -->
+  <section id="stability">
+    <div class="section-head"><span class="num t">7</span><h2>Query plan stability</h2></div>
+    <p class="lead"><strong>Plan stability</strong> is the property that the optimizer keeps producing the <strong>same (or predictably similar) plan</strong> for the same query — across executions, after a statistics refresh, across parameter values, and after an upgrade. Its opposite is <em>plan instability</em> (or <em>plan flapping</em>): a tiny change in the inputs flips the plan, sometimes to a much slower one — a <strong>plan regression</strong>.</p>
+    <div class="panel">
+
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Top: same SQL, same stats, same rules, same cost model produce the same plan — stable. Bottom: if one input changes — a stats refresh, a different parameter, a planner timeout, or a new optimizer version — the plan flips to a different one, which can be a regression.">
+          <defs>
+            <marker id="arrstab" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2a9d8f"/></marker>
+            <marker id="arrstab2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- stable -->
+          <rect x="10" y="10" width="740" height="140" rx="14" fill="#fffdf8" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#4d6220">stable · same inputs → same plan</text>
+          <rect x="30" y="50" width="300" height="80" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="180" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">same SQL · same stats · same rules</text>
+          <text x="180" y="90" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">same cost model · same config</text>
+          <text x="180" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">→ the optimizer is a function of its inputs</text>
+
+          <line x1="334" y1="90" x2="420" y2="90" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#arrstab)"/>
+
+          <rect x="426" y="50" width="300" height="80" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="576" y="74" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">same plan ✓</text>
+          <text x="576" y="94" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">the plan you measured, cached and tuned for</text>
+          <text x="576" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">predictable latency</text>
+
+          <!-- unstable -->
+          <rect x="10" y="166" width="740" height="152" rx="14" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+          <text x="380" y="190" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#9a2f22">unstable · one input changes → the plan flips</text>
+          <rect x="30" y="204" width="300" height="98" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="180" y="224" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">what changed?</text>
+          <text x="180" y="242" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">stats refresh · a different parameter value</text>
+          <text x="180" y="258" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">a planner timeout · an optimizer version upgrade</text>
+          <text x="180" y="274" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">a tie broken the other way · cache eviction</text>
+          <text x="180" y="292" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">any of these can flip a near-tie in the cost model</text>
+
+          <line x1="334" y1="250" x2="420" y2="250" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrstab2)"/>
+
+          <rect x="426" y="204" width="300" height="98" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="576" y="228" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">a different plan ✗</text>
+          <text x="576" y="248" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">was fast yesterday, slow today</text>
+          <text x="576" y="268" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">= plan regression / plan flapping</text>
+          <text x="576" y="288" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the cost model can’t tell “barely better” from “safely better”</text>
+        </svg>
+        <figcaption>The optimizer is a function of its inputs: SQL, statistics, rules, cost model, configuration. Stability is that function being robust to small changes.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Source of instability</th><th>What happens</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Statistics refresh</strong></td><td>row counts / histograms change → costs change → a different plan wins</td></tr>
+            <tr><td><strong>Parameter values</strong> (parameter sniffing)</td><td>a prepared statement is planned once; a value with very different selectivity would want another plan</td></tr>
+            <tr><td><strong>Optimizer tie-breaking</strong></td><td>two equal-cost plans — whichever is seen first wins; rule order, queue order, iteration order decide it</td></tr>
+            <tr><td><strong>Planner timeout / budget</strong></td><td>if the search stops early, the winner can differ run to run</td></tr>
+            <tr><td><strong>Runtime adaptivity</strong></td><td>adaptive operators / adaptive plans / feedback loops deliberately change the plan</td></tr>
+            <tr><td><strong>Environment</strong></td><td>optimizer version upgrade (new rules), memory/workload, plan-cache eviction</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="steps">
+        <div class="step why"><b>WHY it matters.</b> A query that was fast can become slow overnight after a stats refresh — hard to debug, hard to promise an SLA. Prepared statements and plan caches assume the plan can be reused; DBAs need a way to freeze a good plan; version-to-version performance comparisons get noisy.</div>
+        <div class="step how"><b>HOW engines get stability.</b> <strong>Plan baselines / forced plans</strong> (Oracle SQL Plan Management, SQL Server Query Store → Force Plan, hints, plan guides) record a known-good plan and keep using it; <strong>parameterized-plan control</strong> (PostgreSQL <code>plan_cache_mode</code>, SQL Server <code>OPTIMIZE FOR</code>, <code>RECOMPILE</code>); <strong>deterministic tie-breaking</strong> (stable rule order, stable sort, no hash-order dependence); <strong>conservative re-planning</strong> (only when statistics changed significantly); <strong>plan pinning</strong> in the cache.</div>
+        <div class="step solved"><b>SOLVED — the trade-off.</b> Stability and runtime adaptivity pull in opposite directions: a plan that never changes is predictable but cannot react to a bad estimate; a plan that adapts is faster on average but non-deterministic. Real systems pick a point — e.g. adapt the <em>data read</em> (dynamic filtering, stable plan shape) while keeping the <em>plan</em> fixed.</div>
+      </div>
+
+      <div class="callout teal">
+        <strong>In Calcite.</strong> The CBO is deterministic <em>given</em> the same inputs — but “inputs” includes the <strong>rule set and its registration order</strong>, the <strong>match-queue order</strong> (FIFO in <code>IterativeRuleQueue</code>), <strong>tie-breaking</strong> (<code>VolcanoCost.isLt</code> compares <strong>rows only</strong>, so equal-cost plans are common and the winner is whichever the search reaches first), the statistics, and the planner configuration (<code>calcite.planner.topdown.opt</code>, timeouts). Change any of them and the same SQL can get a different plan.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
   <section id="checkpoint">
     <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
     <div class="panel">
@@ -541,6 +617,8 @@
         <li>Why does a pipelined engine like Trino prefer <em>data-reducing</em> runtime optimizations over mid-query re-optimization?</li>
         <li>How does Trino’s dynamic filtering work — what is collected, where is it pushed, and what is bounded?</li>
         <li>Where does Calcite’s CBO stop — which of the six families is not implemented in Calcite?</li>
+        <li>What is query plan stability, and why can a small statistics refresh flip the plan?</li>
+        <li>Name two mechanisms engines use to keep a plan stable — and how does stability trade off against runtime adaptivity?</li>
       </ol>
     </div>
   </section>
