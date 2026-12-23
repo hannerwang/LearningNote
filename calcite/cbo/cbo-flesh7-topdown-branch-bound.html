@@ -205,6 +205,7 @@
     <ol>
       <li><a href="#story">The story — a budget instead of a full ledger</a></li>
       <li><a href="#numbers">Two numbers: ceiling and floor</a></li>
+      <li><a href="#complexity">The time complexity change in Big-O</a></li>
       <li><a href="#todo">The to-do list — the task stack</a></li>
       <li><a href="#q3">On Q3 — try A, then B, then prune</a></li>
       <li><a href="#frames">The 6 frames on Q3 with Flesh #7</a></li>
@@ -342,9 +343,97 @@
     </div>
   </section>
 
-  <!-- ============ 3. TASK STACK ============ -->
+  <!-- ============ 3. TIME COMPLEXITY ============ -->
+  <section id="complexity">
+    <div class="section-head"><span class="num m">3</span><h2>The time complexity change in Big-O</h2></div>
+    <p class="lead">Branch-and-bound does not shrink the search space on paper — it changes how much of it gets visited. Here is the honest Big-O story: the worst case stays the same; the typical case collapses.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Situation</th><th>Big-O</th><th>Comment</th></tr></thead>
+          <tbody>
+            <tr><td>No bound — left-deep join orders</td><td><strong>Θ(n!)</strong></td><td>all permutations of the n tables</td></tr>
+            <tr><td>No bound — bushy join trees</td><td><strong>Θ((2n−3)!!)</strong></td><td>e.g. 17!! ≈ 3.4 × 10<sup>7</sup> for n = 10</td></tr>
+            <tr><td>No bound — System R subset DP (bushy)</td><td><strong>O(3<sup>n</sup>)</strong> time, O(2<sup>n</sup>) space</td><td>the classic DP bound</td></tr>
+            <tr><td>No bound — rule saturation (iterative driver)</td><td><strong>O(P · R)</strong>, P ≈ n!</td><td>fires rules until nothing new appears (P = plans, R = rules)</td></tr>
+            <tr><td>With bound — <strong>worst case</strong></td><td><strong>O(n!)</strong> — unchanged</td><td>loose ceiling → nothing is pruned</td></tr>
+            <tr class="hot"><td>With bound — <strong>best case</strong></td><td><strong>O(n²)</strong></td><td>walk the winning chain (n levels), reject each sibling alternative with one check</td></tr>
+            <tr class="hot"><td>With bound — cost of a pruned branch</td><td><strong>O(1)</strong> instead of its subtree size</td><td>one floor-sum check (O(1) for a binary join) replaces expanding the whole subtree</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout teal">
+        <strong>Worst case — unchanged.</strong> If the ceiling stays loose (a poor plan tried first, or all costs nearly equal), nothing is pruned and the search visits the same O(n!) space as the exhaustive driver. Branch-and-bound is not a complexity-class miracle.
+      </div>
+      <div class="callout olive">
+        <strong>Typical / best case — polynomial.</strong> The first good complete plan sets a tight ceiling; every other alternative is rejected by one floor-sum check. Work becomes “the winning chain (n levels) × one check per rejected sibling” — O(n²) — instead of “all n! plans”.
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 400" role="img" aria-label="Search tree: root with ceiling 101,936. Left alternative A has floor 151,100 above its budget 101,656, so the whole subtree below A is crossed out — cost paid is one O(1) floor-sum check, work saved is the whole subtree which can be exponential. Right alternative B fits the budget and its children are optimized under their own budgets; B completes and lowers the ceiling, so every later alternative is checked against a tighter ceiling.">
+          <defs>
+            <marker id="arrc7" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <rect x="250" y="14" width="260" height="42" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="40" text-anchor="middle" font-family="Nunito" font-size="10.5" font-weight="700" fill="#1c6f66">root group · ceiling 101,936</text>
+
+          <line x1="330" y1="56" x2="200" y2="94" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrc7)"/>
+          <line x1="430" y1="56" x2="560" y2="94" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrc7)"/>
+
+          <!-- left alternative: pruned -->
+          <rect x="50" y="96" width="300" height="50" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="200" y="118" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#9a2f22">alt A · budget 101,656</text>
+          <text x="200" y="136" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">floor 151,100 &gt; budget → PRUNE</text>
+
+          <rect x="60" y="170" width="280" height="150" rx="12" fill="none" stroke="#d9503f" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <rect x="80" y="186" width="110" height="30" rx="7" fill="#fffdf8" stroke="#b98a86" stroke-width="1.2"/>
+          <text x="135" y="205" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">Join(D, S)</text>
+          <rect x="210" y="186" width="110" height="30" rx="7" fill="#fffdf8" stroke="#b98a86" stroke-width="1.2"/>
+          <text x="265" y="205" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">I</text>
+          <rect x="80" y="240" width="110" height="30" rx="7" fill="#fffdf8" stroke="#b98a86" stroke-width="1.2"/>
+          <text x="135" y="259" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">D</text>
+          <rect x="210" y="240" width="110" height="30" rx="7" fill="#fffdf8" stroke="#b98a86" stroke-width="1.2"/>
+          <text x="265" y="259" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">S</text>
+          <text x="200" y="296" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">its inputs are never optimized</text>
+          <line x1="70" y1="180" x2="330" y2="310" stroke="#d9503f" stroke-width="5" opacity="0.8"/>
+          <line x1="330" y1="180" x2="70" y2="310" stroke="#d9503f" stroke-width="5" opacity="0.8"/>
+
+          <text x="200" y="352" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">cost paid: one floor-sum check — O(1)</text>
+          <text x="200" y="372" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">work saved: the whole subtree (can be exponential)</text>
+
+          <!-- right alternative: kept -->
+          <rect x="410" y="96" width="300" height="50" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="560" y="118" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#4d6220">alt B · budget 151,100</text>
+          <text x="560" y="136" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">floor 101,656 ≤ budget → optimize inputs</text>
+
+          <line x1="480" y1="146" x2="440" y2="178" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="640" y1="146" x2="680" y2="178" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="410" y="180" width="140" height="34" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="480" y="202" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">Join(I, S) · 100,656</text>
+          <rect x="590" y="180" width="140" height="34" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="660" y="202" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">D · 1,000</text>
+          <text x="560" y="250" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">children are optimized under their own budgets</text>
+          <text x="560" y="276" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">B completes → ceiling ← 101,936</text>
+          <text x="560" y="304" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">every later alternative is checked against the tighter ceiling</text>
+          <text x="560" y="352" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">the tighter the ceiling, the more subtrees get skipped</text>
+          <text x="560" y="372" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">ceiling is monotone: it only ever goes down</text>
+        </svg>
+        <figcaption>One O(1) floor check on the left replaces expanding the whole subtree below A. On the right, B fits the budget, its children are optimized, and its completion lowers the ceiling for everything that follows.</figcaption>
+      </figure>
+
+      <p>On Q3 (n = 3): 6 permutations, of which 4 are valid connected join orders (D–S–I, S–D–I, S–I–D, I–S–D). Without a bound, all 4 orders and their physical alternatives get scored. With a bound: A sets the ceiling 151,380 → B fits → B completes 101,936 → ceiling drops; any remaining order whose floor exceeds 101,936 − self is pruned before its inputs are optimized.</p>
+
+      <div class="callout mustard">
+        <strong>The one-sentence Big-O summary:</strong> no bound = Θ(n!) (or O(3<sup>n</sup>) for DP); with a bound the worst case is still O(n!), but the best case is O(n²) and a pruned branch costs O(1) instead of the size of its subtree.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. TASK STACK ============ -->
   <section id="todo">
-    <div class="section-head"><span class="num m">3</span><h2>The to-do list — the task stack</h2></div>
+    <div class="section-head"><span class="num p">4</span><h2>The to-do list — the task stack</h2></div>
     <p class="lead">The iterative driver loops over matches in a queue. The top-down driver instead keeps a <strong>stack of tasks</strong>: push the next steps, pop one, do it, push more. Each task carries the budget it works under.</p>
     <div class="panel">
       <figure>
@@ -410,9 +499,9 @@
     </div>
   </section>
 
-  <!-- ============ 4. ON Q3 ============ -->
+  <!-- ============ 5. ON Q3 ============ -->
   <section id="q3">
-    <div class="section-head"><span class="num p">4</span><h2>On Q3 — try A, then B, then prune</h2></div>
+    <div class="section-head"><span class="num o">5</span><h2>On Q3 — try A, then B, then prune</h2></div>
     <p class="lead">The same TPC-DS Q3 join from the <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a> page. Two join orders share the root group; watch the ceiling and floor decide which one is worth optimizing.</p>
     <div class="panel">
       <div class="tbl-wrap">
@@ -475,9 +564,9 @@
     </div>
   </section>
 
-  <!-- ============ 5. FRAMES ============ -->
+  <!-- ============ 6. FRAMES ============ -->
   <section id="frames">
-    <div class="section-head"><span class="num o">5</span><h2>The 6 frames on Q3 with Flesh #7</h2></div>
+    <div class="section-head"><span class="num t">6</span><h2>The 6 frames on Q3 with Flesh #7</h2></div>
     <p class="lead">The same six frames, now driven by the task stack and budgets. The gold frame cycles through the panels.</p>
     <div class="panel">
       <figure>
@@ -573,9 +662,9 @@
     </div>
   </section>
 
-  <!-- ============ 6. EFFECTS ============ -->
+  <!-- ============ 7. EFFECTS ============ -->
   <section id="effects">
-    <div class="section-head"><span class="num t">6</span><h2>Before / after: effects on the 6 frames</h2></div>
+    <div class="section-head"><span class="num b">7</span><h2>Before / after: effects on the 6 frames</h2></div>
     <p class="lead">One row per frame — what the skeleton (after Flesh #6) did, and what Flesh #7 replaces it with.</p>
     <div class="panel">
       <div class="tbl-wrap">
@@ -598,9 +687,9 @@
     </div>
   </section>
 
-  <!-- ============ 7. CODE POINTERS ============ -->
+  <!-- ============ 8. CODE POINTERS ============ -->
   <section id="code">
-    <div class="section-head"><span class="num b">7</span><h2>Where it lives in Calcite</h2></div>
+    <div class="section-head"><span class="num b">8</span><h2>Where it lives in Calcite</h2></div>
     <p class="lead">Just pointers — the picture above is the lesson; these are the names to recognize when you meet them in the source.</p>
     <div class="panel">
       <div class="tbl-wrap">
@@ -625,7 +714,7 @@
     </div>
   </section>
 
-  <!-- ============ 8. CHECKPOINT ============ -->
+  <!-- ============ 9. CHECKPOINT ============ -->
   <section id="checkpoint">
     <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
     <div class="panel">
