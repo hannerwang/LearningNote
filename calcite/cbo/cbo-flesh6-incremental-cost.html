@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flesh #6 — Incremental Cost Propagation: no accounting night</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Left: before, explore collects candidates with blank cards, then a separate accounting night pass fills the cards bottom-up. Right: after, each new plan is priced immediately, compared with the group's best card, and if cheaper the card is replaced and the parent groups are woken — a ripple climbing upward.">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+
+      <!-- before: two phases -->
+      <rect x="10" y="12" width="300" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">before · two phases</text>
+      <rect x="30" y="48" width="260" height="56" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="160" y="70" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">EXPLORE</text>
+      <text x="160" y="88" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">collect candidates · cards blank (best = ?)</text>
+      <line x1="160" y1="104" x2="160" y2="118" stroke="#8a5a44" stroke-width="2"/>
+      <rect x="30" y="120" width="260" height="56" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="160" y="142" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">ACCOUNTING NIGHT (frame ⑤)</text>
+      <text x="160" y="160" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">one bottom-up pass · leaves → root</text>
+      <text x="160" y="198" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">nothing is known until the very end</text>
+
+      <defs>
+        <marker id="arrr6" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+      </defs>
+      <line x1="314" y1="115" x2="346" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrr6)"/>
+      <text x="330" y="102" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#d9503f">flesh #6</text>
+
+      <!-- after: ripple -->
+      <rect x="350" y="12" width="460" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="580" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">after · no accounting night — a ripple</text>
+
+      <rect x="366" y="52" width="150" height="58" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="441" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">new plan filed</text>
+      <text x="441" y="88" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">price it from input cards</text>
+      <text x="441" y="102" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">compare with group card</text>
+
+      <line x1="516" y1="81" x2="534" y2="81" stroke="#2a9d8f" stroke-width="2" marker-end="url(#arrr6)"/>
+
+      <rect x="536" y="52" width="120" height="58" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="596" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">cheaper?</text>
+      <text x="596" y="88" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">replace card</text>
+      <text x="596" y="102" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">wake parents</text>
+
+      <line x1="656" y1="81" x2="672" y2="81" stroke="#2a9d8f" stroke-width="2" marker-end="url(#arrr6)"/>
+
+      <rect x="674" y="52" width="122" height="58" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="735" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">D card 900</text>
+      <text x="735" y="88" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">wake J2 …</text>
+      <text x="735" y="102" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">wake J1</text>
+
+      <path d="M 735 110 Q 735 134 441 134" fill="none" stroke="#d9503f" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrr6)"/>
+      <text x="588" y="150" text-anchor="middle" font-family="Nunito" font-size="8" fill="#d9503f">a parent whose card changed wakes ITS parents — up to the root</text>
+
+      <text x="580" y="178" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">not cheaper? the ripple dies at the first box</text>
+      <text x="580" y="204" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#1c6f66">the cards are always up to date</text>
+    </svg>
+    <div class="kicker">Apache Calcite · Skeleton CBO · Flesh #6</div>
+    <h1>Flesh #6 — <span class="accent">The Cost Ripple</span></h1>
+    <p class="sub">No accounting night. The moment a new plan is filed, its price is stamped, the group's “best card” is updated if beaten, and the change ripples up to the groups that use it.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> the skeleton computed the DP <strong>once at the end</strong>; Flesh #6 computes it <strong>as things change</strong> — a cheaper plan never waits for a final pass, it wakes its parents right away.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="cbo-skeleton.html">Skeleton CBO</a>
+    <a href="cbo-flesh1-traits.html">Flesh #1 · Traits</a>
+    <a href="cbo-flesh2-set-merge.html">Flesh #2 · Set merge</a>
+    <a href="cbo-flesh3-rule-matching.html">Flesh #3 · Rule matching</a>
+    <a href="cbo-flesh4-rule-queue.html">Flesh #4 · Rule queue</a>
+    <a class="here" href="#top">Flesh #6 · Cost ripple</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#night">The story — no accounting night</a></li>
+      <li><a href="#rules">The rules of the ripple</a></li>
+      <li><a href="#queue">Why a priority queue, and the version stamp</a></li>
+      <li><a href="#ripple">The ripple in motion on Q3</a></li>
+      <li><a href="#frames">The 6 frames on Q3 with Flesh #6</a></li>
+      <li><a href="#effects">Before / after: effects on the 6 frames</a></li>
+      <li><a href="#code">Where it lives in Calcite</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. THE STORY ============ -->
+  <section id="night">
+    <div class="section-head"><span class="num o">1</span><h2>The story — no accounting night</h2></div>
+    <p class="lead">Think of every group as a drawer of candidate plans and a <strong>best card</strong> pinned on it: <em>the best plan found so far, and its price</em>. The skeleton leaves every card blank until the end, then does one long counting night.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 360" role="img" aria-label="Top: skeleton two-phase flow — explore collects candidates with blank cards, then an accounting night pass fills cards bottom-up, leaves to root. Bottom: Calcite flow — a new plan is priced from its input cards, compared with the group card, if cheaper the card is replaced and the parent groups are woken, which repeats the same loop upward.">
+          <defs>
+            <marker id="arrs6" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- top: skeleton -->
+          <rect x="10" y="10" width="740" height="140" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">skeleton · collect first, count later</text>
+
+          <rect x="36" y="52" width="200" height="76" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="136" y="74" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">EXPLORE</text>
+          <text x="136" y="94" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">drawers fill with candidates</text>
+          <text x="136" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">best cards: all blank</text>
+
+          <line x1="240" y1="90" x2="286" y2="90" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrs6)"/>
+
+          <rect x="290" y="52" width="210" height="76" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="395" y="74" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a6a1a">ACCOUNTING NIGHT (frame ⑤)</text>
+          <text x="395" y="94" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">one pass: leaves → parents → root</text>
+          <text x="395" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">fill every card, bottom-up</text>
+
+          <line x1="504" y1="90" x2="548" y2="90" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrs6)"/>
+
+          <rect x="552" y="52" width="180" height="76" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="642" y="74" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#4d6220">cards filled</text>
+          <text x="642" y="94" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">every group knows its best</text>
+          <text x="642" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">… only now</text>
+
+          <!-- bottom: ripple -->
+          <rect x="10" y="164" width="740" height="186" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="380" y="188" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">Calcite (Flesh #6) · price it the moment it lands</text>
+
+          <rect x="36" y="206" width="160" height="66" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="116" y="228" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">a new plan lands</text>
+          <text x="116" y="246" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">in some group's drawer</text>
+          <text x="116" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">(registered)</text>
+
+          <line x1="200" y1="239" x2="228" y2="239" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrs6)"/>
+
+          <rect x="232" y="206" width="170" height="66" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="317" y="228" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">price it</text>
+          <text x="317" y="246" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">own cost + current cards</text>
+          <text x="317" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">of its input groups</text>
+
+          <line x1="406" y1="239" x2="434" y2="239" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrs6)"/>
+
+          <rect x="438" y="206" width="150" height="66" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="513" y="228" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a6a1a">cheaper than</text>
+          <text x="513" y="246" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a6a1a">the card?</text>
+          <text x="513" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">no → stop, nothing happens</text>
+
+          <line x1="592" y1="239" x2="620" y2="239" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrs6)"/>
+
+          <rect x="624" y="206" width="112" height="66" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="680" y="228" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#4d6220">yes →</text>
+          <text x="680" y="246" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">replace card</text>
+          <text x="680" y="262" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">wake parents</text>
+
+          <path d="M 680 274 Q 680 320 116 320 Q 60 320 60 276" fill="none" stroke="#d9503f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrs6)"/>
+          <text x="400" y="340" text-anchor="middle" font-family="Nunito" font-size="9" fill="#d9503f">each woken parent is just “a new plan” — the same loop repeats, one level up, until the root</text>
+        </svg>
+        <figcaption>Top: the skeleton's two phases. Bottom: Flesh #6 — pricing and comparing happen immediately; a cheaper card wakes the groups that use it, and the same loop runs again one level up.</figcaption>
+      </figure>
+
+      <div class="steps">
+        <div class="step why"><b>WHY the accounting night is wasteful.</b> After exploration, one pass re-reads every group from the leaves up. Worse: while exploring, nobody knows any price — a rule cannot tell “this new plan is already worse than what we have”.</div>
+        <div class="step how"><b>HOW the ripple replaces it.</b> Each group carries a best card (best plan + price). A new plan is priced immediately from its inputs' current cards; if cheaper, the card is replaced and every group that uses this one as an input is woken — it re-prices, and if its card changes it wakes <em>its</em> parents. The wave climbs to the root and stops.</div>
+        <div class="step solved"><b>SOLVED.</b> When exploration ends, every card is already final. “Optimize” is no longer a phase — it just walks the cards from the root: follow <em>best</em> pointers down.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. THE RULES ============ -->
+  <section id="rules">
+    <div class="section-head"><span class="num t">2</span><h2>The rules of the ripple</h2></div>
+    <p class="lead">Four sentences. If you can retell these, you can retell Flesh #6 without reading a line of code.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b>Rule 1 — price it.</b> A new plan's price = its own cost + the <em>current</em> prices on the best cards of the groups it reads from.</div>
+        <div class="step how"><b>Rule 2 — compare with the card.</b> Not cheaper than this group's best card? Stop. The plan stays in the drawer (it may still matter later when an input gets cheaper), but no card changes and nobody is woken.</div>
+        <div class="step how"><b>Rule 3 — replace, then wake parents.</b> Cheaper → write it on the card, then wake every group that uses this group as an input. Each woken group runs Rule 1 again. Up the chain, until the root (or until a card does not change).</div>
+        <div class="step how"><b>Rule 4 — stamp and forget.</b> Every card has a version stamp. When it changes, the stamp bumps and anything remembered about this group (cached facts like row counts) is scratched.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 440" role="img" aria-label="Ripple on the Q3 join chain: D card 1000 becomes 900 when a new cheaper plan lands; waking J2 recomputes 50000 + 900 + 100000 = 150900, card 151000 becomes 150900; waking J1 recomputes 280 + 150900 + 100 = 151280, card 151380 becomes 151280. S and I cards unchanged at 100000 and 100. Stop case: if the new plan were 1200 it would not beat 1000 so nobody is woken.">
+          <defs>
+            <marker id="arrrp" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- J1 -->
+          <rect x="230" y="16" width="300" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="380" y="38" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">J1 = Join(J2, I) · the root</text>
+          <text x="380" y="58" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">card: 151,380  →  <tspan font-weight="700" fill="#4d6220">151,280 ✓</tspan></text>
+          <text x="380" y="74" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">280 + 150,900 + 100 = 151,280</text>
+
+          <!-- I -->
+          <rect x="570" y="24" width="170" height="54" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="655" y="44" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a5a44">I = Filter(item)</text>
+          <text x="655" y="62" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">card 100 (unchanged)</text>
+          <line x1="570" y1="52" x2="536" y2="52" stroke="#8a5a44" stroke-width="1.5"/>
+
+          <!-- J2 -->
+          <rect x="230" y="150" width="300" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="172" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">J2 = Join(D, S)</text>
+          <text x="380" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">card: 151,000  →  <tspan font-weight="700" fill="#4d6220">150,900 ✓</tspan></text>
+          <text x="380" y="208" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">50,000 + 900 + 100,000 = 150,900</text>
+
+          <!-- arrows J2 -> J1 -->
+          <line x1="380" y1="150" x2="380" y2="92" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrrp)"/>
+          <text x="392" y="126" font-family="Nunito" font-size="8.5" font-weight="700" fill="#d9503f">wake J1</text>
+
+          <!-- D -->
+          <rect x="30" y="262" width="180" height="72" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="120" y="284" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#1c6f66">D = Filter(date_dim)</text>
+          <text x="120" y="304" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">card: 1,000 → <tspan font-weight="700" fill="#4d6220">900 ✓</tspan></text>
+          <text x="120" y="322" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">new candidate arrived, cheaper</text>
+
+          <!-- S -->
+          <rect x="520" y="262" width="180" height="72" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="610" y="284" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">S = store_sales</text>
+          <text x="610" y="304" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">card: 100,000</text>
+          <text x="610" y="322" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">(unchanged)</text>
+
+          <!-- arrows D,S -> J2 -->
+          <line x1="170" y1="262" x2="290" y2="224" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrrp)"/>
+          <text x="150" y="248" font-family="Nunito" font-size="8.5" font-weight="700" fill="#d9503f">wake J2</text>
+          <line x1="560" y1="262" x2="470" y2="224" stroke="#8a5a44" stroke-width="1.5"/>
+
+          <!-- stop case -->
+          <rect x="30" y="356" width="700" height="70" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="380" y="382" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">the stop case: if the new candidate in D had price 1,200 instead of 900</text>
+          <text x="380" y="404" text-anchor="middle" font-family="Nunito" font-size="10" fill="#9a2f22">1,200 &gt; 1,000 → card unchanged → J2 and J1 are never woken — the ripple dies at the first box</text>
+        </svg>
+        <figcaption>The ripple on Q3's join chain: D's card drops 1,000 → 900, which wakes J2 (150,900), which wakes J1 (151,280). Unchanged inputs (S, I) are not woken.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>One honest wrinkle: a card can go <em>up</em>.</strong> In Calcite a card is rewritten whenever its price <em>changes</em>, not only when it improves (the planner's own comment points at a test case where a cost increased). The ripple is really “tell my parents my price changed” — improvements are just the common case.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. PRIORITY QUEUE + STAMP ============ -->
+  <section id="queue">
+    <div class="section-head"><span class="num m">3</span><h2>Why a priority queue, and the version stamp</h2></div>
+    <p class="lead">Two small pieces keep the ripple tidy when several price changes are pending at once.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Left: pending ripples in a priority queue — the smallest price is popped first so a cheaper change is handled before a more expensive one that it would dominate. Right: a best card carries best plan, best price and a version stamp; when the card changes the stamp bumps and cached facts about the group are scratched.">
+          <!-- left: priority queue -->
+          <rect x="10" y="10" width="360" height="280" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="190" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">pending ripples — smallest first</text>
+
+          <rect x="40" y="60" width="120" height="30" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="100" y="80" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">900 · D</text>
+          <rect x="40" y="100" width="120" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="100" y="120" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a5a44">150,900 · J2</text>
+          <rect x="40" y="140" width="120" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="100" y="160" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a5a44">151,280 · J1</text>
+
+          <text x="190" y="100" font-family="Nunito" font-size="9" fill="#6b5b52">← popped first</text>
+          <text x="190" y="118" font-family="Nunito" font-size="9" fill="#6b5b52">(the biggest saving</text>
+          <text x="190" y="134" font-family="Nunito" font-size="9" fill="#6b5b52">moves the needle most)</text>
+
+          <text x="190" y="206" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">why: if a cheaper change is handled first, a parent</text>
+          <text x="190" y="222" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">recomputes once instead of twice</text>
+          <text x="190" y="256" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">“pending” = a plan whose price changed, waiting</text>
+          <text x="190" y="272" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">to tell its parents</text>
+
+          <!-- right: the card -->
+          <rect x="390" y="10" width="360" height="280" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="570" y="36" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a5a44">a best card, up close</text>
+
+          <rect x="420" y="60" width="300" height="120" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="570" y="86" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">best card of subset J2</text>
+          <line x1="440" y1="100" x2="700" y2="100" stroke="#2a9d8f" stroke-width="1"/>
+          <text x="440" y="122" font-family="Nunito" font-size="9.5" fill="#1c6f66">best plan:  <tspan font-weight="700">Join(D, S)</tspan></text>
+          <text x="440" y="142" font-family="Nunito" font-size="9.5" fill="#1c6f66">best price: <tspan font-weight="700">150,900</tspan></text>
+          <text x="440" y="162" font-family="Nunito" font-size="9.5" fill="#1c6f66">stamp:      <tspan font-weight="700">v7 → v8</tspan></text>
+
+          <text x="570" y="208" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">card changes → stamp bumps →</text>
+          <text x="570" y="226" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">anything remembered about this group</text>
+          <text x="570" y="244" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">(cached row counts, cached facts) is scratched</text>
+          <text x="570" y="270" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the stamp is how “stale” is detected later</text>
+        </svg>
+        <figcaption>Left: pending ripples wait in a priority queue, smallest price first. Right: the card is (best plan, best price, version stamp); a change bumps the stamp and invalidates cached facts.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>Why this stays cheap.</strong> The ripple only touches the path from the changed group to the root. If a new plan is not cheaper, it touches nothing. Groups that do not use the changed group are never woken.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. ANIMATED RIPPLE ============ -->
+  <section id="ripple">
+    <div class="section-head"><span class="num p">4</span><h2>The ripple in motion on Q3</h2></div>
+    <p class="lead">Watch the highlight climb: a new candidate lands in D at 900 → D's card drops → J2 is woken → J1 is woken → the root's card is final. Loops every 9 seconds.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="Animated ripple: a gold highlight visits D then J2 then J1. D's card changes from 1000 to 900, then J2 from 151000 to 150900, then J1 from 151380 to 151280. Each wake is shown by a dashed flow on the arrow to the parent.">
+          <defs>
+            <marker id="arrrpa" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- J1 -->
+          <rect x="230" y="16" width="300" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="380" y="38" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">J1 = Join(J2, I) · the root</text>
+          <text x="380" y="58" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">card: 151,380</text>
+          <text x="380" y="76" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220" opacity="0">→ 151,280 ✓
+            <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.74;0.80;0.97;1" dur="9s" repeatCount="indefinite"/>
+          </text>
+
+          <!-- I -->
+          <rect x="570" y="24" width="170" height="54" rx="10" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="655" y="44" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a5a44">I = Filter(item)</text>
+          <text x="655" y="62" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">card 100 (unchanged)</text>
+          <line x1="570" y1="52" x2="536" y2="52" stroke="#8a5a44" stroke-width="1.5"/>
+
+          <!-- J2 -->
+          <rect x="230" y="150" width="300" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="380" y="172" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">J2 = Join(D, S)</text>
+          <text x="380" y="192" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">card: 151,000</text>
+          <text x="380" y="210" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220" opacity="0">→ 150,900 ✓
+            <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.42;0.48;0.97;1" dur="9s" repeatCount="indefinite"/>
+          </text>
+
+          <!-- arrow J2 -> J1 with flow -->
+          <line x1="380" y1="150" x2="380" y2="92" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrrpa)"/>
+          <line x1="368" y1="150" x2="368" y2="94" stroke="#e6a817" stroke-width="2" stroke-dasharray="6 5">
+            <animate attributeName="stroke-dashoffset" from="0" to="-22" dur="0.9s" repeatCount="indefinite"/>
+          </line>
+          <text x="392" y="126" font-family="Nunito" font-size="8.5" font-weight="700" fill="#d9503f">wake J1</text>
+
+          <!-- D -->
+          <rect x="30" y="262" width="180" height="72" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2.5"/>
+          <text x="120" y="284" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#1c6f66">D = Filter(date_dim)</text>
+          <text x="120" y="304" text-anchor="middle" font-family="Nunito" font-size="10" fill="#1c6f66">card: 1,000</text>
+          <text x="120" y="324" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#4d6220" opacity="0">→ 900 ✓
+            <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.10;0.16;0.97;1" dur="9s" repeatCount="indefinite"/>
+          </text>
+
+          <!-- S -->
+          <rect x="520" y="262" width="180" height="72" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="610" y="284" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">S = store_sales</text>
+          <text x="610" y="304" text-anchor="middle" font-family="Nunito" font-size="10" fill="#6b5b52">card: 100,000</text>
+          <text x="610" y="322" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">(unchanged)</text>
+
+          <!-- arrows D,S -> J2 -->
+          <line x1="170" y1="262" x2="290" y2="224" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrrpa)"/>
+          <line x1="164" y1="256" x2="278" y2="220" stroke="#e6a817" stroke-width="2" stroke-dasharray="6 5">
+            <animate attributeName="stroke-dashoffset" from="0" to="-22" dur="0.9s" repeatCount="indefinite"/>
+          </line>
+          <text x="140" y="248" font-family="Nunito" font-size="8.5" font-weight="700" fill="#d9503f">wake J2</text>
+          <line x1="560" y1="262" x2="470" y2="224" stroke="#8a5a44" stroke-width="1.5"/>
+
+          <!-- moving highlight: D -> J2 -> J1 -->
+          <rect x="30" y="262" width="180" height="72" rx="12" fill="none" stroke="#e6a817" stroke-width="4">
+            <animate attributeName="x" values="30;230;230" keyTimes="0;0.3333;0.6666" dur="9s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="262;150;16" keyTimes="0;0.3333;0.6666" dur="9s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="width" values="180;300;300" keyTimes="0;0.3333;0.6666" dur="9s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="height" values="72;70;70" keyTimes="0;0.3333;0.6666" dur="9s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <text x="380" y="384" text-anchor="middle" font-family="Nunito" font-size="9.5" fill="#6b5b52">a new candidate lands in D at 900 → D card → wake J2 → J2 card → wake J1 → J1 card → done</text>
+          <text x="380" y="404" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the ripple only touches the path to the root · everything else in the memo is untouched</text>
+        </svg>
+        <figcaption>Animated ripple on Q3: D (1,000 → 900) wakes J2 (151,000 → 150,900), which wakes J1 (151,380 → 151,280). S and I stay unchanged.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 5. 6 FRAMES ============ -->
+  <section id="frames">
+    <div class="section-head"><span class="num o">5</span><h2>The 6 frames on Q3 with Flesh #6</h2></div>
+    <p class="lead">The same six frames as Flesh #4, now with cards updating during the frames — and frame ⑤ gone. The gold frame cycles through the panels.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 960 460" role="img" aria-label="Six frames with incremental cost propagation. Frame 1 register: each rel priced immediately and cards fill in — D 1000, S 100000, I 100, J2 151000, J1 151380 — ripple climbs while registering. Frame 2 first commute: Project(J1') 151660 priced, not cheaper than card 151380, ripple dies. Frame 3 round-trip merge: merge re-prices changed rels and parents, card stays 151380. Frame 4 fixpoint: queue drains, cards final. Frame 5 optimize DP: no pass needed — the ripple did it. Frame 6 materialize: walk cards from root following best.">
+          <defs>
+            <marker id="arrf6b" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="10" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="none" stroke="#e6a817" stroke-width="5" opacity="0.9">
+            <animate attributeName="x" values="10;330;650;650;330;10" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="10;10;10;240;240;240" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <!-- frame 1 -->
+          <text x="160" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">① register — cards fill as rels land</text>
+          <rect x="26" y="48" width="248" height="30" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="38" y="67" font-family="Nunito" font-size="8" fill="#1c6f66">D 1,000 · S 100,000 · I 100 — cards set</text>
+          <rect x="26" y="86" width="248" height="30" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="38" y="105" font-family="Nunito" font-size="8" fill="#8a6a1a">J2 priced: 50,000 + 1,000 + 100,000 = 151,000</text>
+          <rect x="26" y="124" width="248" height="30" rx="7" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="38" y="143" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">J1 priced: 280 + 151,000 + 100 = 151,380 ✓</text>
+          <text x="160" y="176" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">each new rel wakes its parents at once</text>
+          <text x="160" y="198" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">ripple climbs while registering</text>
+
+          <!-- frame 2 -->
+          <text x="480" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">② first commute — priced, not cheaper</text>
+          <rect x="346" y="48" width="268" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="358" y="66" font-family="Nunito" font-size="8" fill="#1c6f66">Project(J1′) lands in setJ1, priced 151,660</text>
+          <text x="358" y="82" font-family="Nunito" font-size="8" fill="#1c6f66">compare with card 151,380</text>
+          <rect x="346" y="100" width="268" height="44" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="358" y="118" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">151,660 &gt; 151,380 → no card change</text>
+          <text x="358" y="134" font-family="Nunito" font-size="8" fill="#9a2f22">nobody is woken — ripple dies here</text>
+          <text x="480" y="176" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the plan stays in the drawer</text>
+          <text x="480" y="198" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">it may matter later if an input gets cheaper</text>
+
+          <!-- frame 3 -->
+          <text x="800" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">③ round-trip → merge → re-price</text>
+          <rect x="666" y="48" width="268" height="44" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="800" y="66" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">digest collision → registerSubset → merge</text>
+          <text x="800" y="82" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">sets become one</text>
+          <rect x="666" y="100" width="268" height="44" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="800" y="118" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">merge re-prices changed rels and parents</text>
+          <text x="800" y="134" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">card stays 151,380</text>
+          <text x="800" y="176" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the union's best is still J1</text>
+          <text x="800" y="198" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">no cheaper plan appeared</text>
+
+          <!-- frame 4 -->
+          <text x="160" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">④ fixpoint — cards already final</text>
+          <rect x="26" y="278" width="248" height="66" rx="9" fill="#d6efe9" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="40" y="298" font-family="Nunito" font-size="8" fill="#1c6f66">match queue drains (Flesh #4)</text>
+          <text x="40" y="316" font-family="Nunito" font-size="8" fill="#1c6f66">every card reflects its latest price</text>
+          <text x="40" y="334" font-family="Nunito" font-size="8" fill="#1c6f66">pending ripple queue: empty</text>
+          <text x="160" y="380" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">no separate pass runs here</text>
+          <text x="160" y="404" text-anchor="middle" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#4d6220">fixpoint ✓</text>
+          <text x="160" y="426" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">the skeleton would start its accounting night now</text>
+
+          <!-- frame 5 -->
+          <text x="480" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑤ optimize — no pass needed</text>
+          <rect x="345" y="280" width="270" height="74" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="480" y="304" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">the bottom-up DP pass is gone</text>
+          <text x="480" y="322" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">the ripple did it in frames ①–④</text>
+          <text x="480" y="340" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">every group's card is already final</text>
+          <rect x="345" y="366" width="270" height="46" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="480" y="384" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">root card: best = J1 · 151,380</text>
+          <text x="480" y="400" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">read it straight from the card</text>
+          <text x="480" y="436" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">nothing to compute, nothing to wait for</text>
+
+          <!-- frame 6 -->
+          <text x="800" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑥ materialize — walk the cards</text>
+          <rect x="690" y="282" width="220" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+          <text x="800" y="302" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">root card → Join(Join(D,S), I) 151,380</text>
+          <line x1="800" y1="312" x2="735" y2="340" stroke="#8a5a44" stroke-width="1.5"/>
+          <line x1="800" y1="312" x2="865" y2="340" stroke="#8a5a44" stroke-width="1.5"/>
+          <rect x="670" y="340" width="130" height="28" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="735" y="358" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">Join(D, S) · 151,000</text>
+          <rect x="810" y="340" width="130" height="28" rx="7" fill="#fffdf8" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="875" y="358" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">item · I · 100</text>
+          <text x="800" y="400" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">follow best pointers down the cards</text>
+          <text x="800" y="422" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">the plan is the same as before</text>
+        </svg>
+        <figcaption>Flesh #6 in the 6 frames: frame ① fills the cards as rels are registered; ② prices and discards; ③ re-prices after the merge; ④ cards final; ⑤ disappears; ⑥ walks the cards.</figcaption>
+      </figure>
+
+      <div class="callout olive">
+        <strong>What happened to frame ⑤?</strong> It is not deleted from the story — it was <em>absorbed</em>. The skeleton needed a separate pass because nothing was priced during exploration. Now every card was priced the moment its plan landed, so by the time exploration ends there is nothing left to compute.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. EFFECTS ============ -->
+  <section id="effects">
+    <div class="section-head"><span class="num t">6</span><h2>Before / after: effects on the 6 frames</h2></div>
+    <p class="lead">One row per frame — what the skeleton did, and what Flesh #6 changes.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Frame</th><th>Skeleton (after Flesh #4)</th><th>With Flesh #6 (the ripple)</th></tr></thead>
+          <tbody>
+            <tr class="hot"><td><strong>① register</strong></td><td>sets/subsets created; no prices known</td><td>every rel is priced immediately from its input cards; cheaper → card replaced → parents woken; cards are current by the time registration finishes</td></tr>
+            <tr><td><strong>② first commute</strong></td><td>new rel added; price unknown until ⑤</td><td><code>Project(J1′)</code> 151,660 is priced at once; not cheaper than 151,380 → no card change, ripple dies</td></tr>
+            <tr><td><strong>③ round-trip merge</strong></td><td>merge lands; no re-pricing</td><td>the merge re-prices the changed rels and all parent rels; card stays 151,380</td></tr>
+            <tr><td><strong>④ fixpoint</strong></td><td>match queue empties</td><td>match queue empties <em>and</em> the ripple queue is empty → every card final</td></tr>
+            <tr class="hot"><td><strong>⑤ optimize DP</strong></td><td>one bottom-up pass over all groups</td><td><strong>gone</strong> — the ripple already did it in ①–④; read the root card</td></tr>
+            <tr><td><strong>⑥ materialize</strong></td><td>follow <code>best</code> from the root</td><td>same — <code>best</code> was maintained incrementally</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout olive">
+        <strong>The one-line summary:</strong> Flesh #6 replaces “collect everything, then compute all prices in one pass” with “price each new plan immediately; if its group's card improves, wake its parents and repeat upward” — the DP becomes a ripple that only touches the path to the root.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. CODE POINTERS ============ -->
+  <section id="code">
+    <div class="section-head"><span class="num b">7</span><h2>Where it lives in Calcite</h2></div>
+    <p class="lead">Just pointers — the picture above is the lesson; these are the names to recognize when you meet them in the source.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Picture</th><th>Calcite</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>“a new plan lands” → start the ripple</td><td><code>addRelToSet</code> ends with <code>propagateCostImprovements(rel)</code></td><td><code>VolcanoPlanner.java:1433, 1444</code></td></tr>
+            <tr><td>the ripple itself</td><td><code>propagateCostImprovements(rel)</code> — priority queue, update <code>best</code>/<code>bestCost</code>/<code>timestamp</code>, clear metadata cache, re-price parents</td><td><code>VolcanoPlanner.java:954</code></td></tr>
+            <tr><td>price of a parent</td><td><code>getCostOrInfinite(parent, mq)</code> → <code>getCost</code></td><td><code>VolcanoPlanner.java:715, 720</code></td></tr>
+            <tr><td>the best card</td><td><code>RelSubset.best</code>, <code>bestCost</code>, <code>timestamp</code></td><td><code>RelSubset.java:98, 104, 107</code></td></tr>
+            <tr><td>a card changed → scratch cached facts</td><td><code>mq.clearCache(subset)</code>, <code>mq.clearCache(parent)</code></td><td>inside <code>propagateCostImprovements</code></td></tr>
+            <tr><td>a merge re-prices</td><td><code>mergeWith</code> calls <code>propagateCostImprovements</code> for changed rels and parents</td><td><code>RelSet.java:426, 448</code></td></tr>
+            <tr><td>“only when a subset is created”</td><td><code>computeBestCost</code> — the fallback pass for a newly created subsumed subset</td><td><code>RelSubset.java:174</code></td></tr>
+            <tr><td>frame ⑥ — walk the cards</td><td><code>buildCheapestPlan</code> reads <code>best</code> down the chain</td><td><code>RelSubset.java:432</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What are the two phases in the skeleton, and which one disappears in Flesh #6?</li>
+        <li>When a new plan lands in a group, what two things does the group do? What makes the ripple stop?</li>
+        <li>Why does a cheaper card wake only the groups that <em>use</em> it — not the whole memo?</li>
+        <li>On Q3, trace the ripple when a 900-price candidate arrives in D: what happens to J2's and J1's cards?</li>
+        <li>Why keep pending ripples in a priority queue (smallest price first)?</li>
+        <li>What is the version stamp for, and what gets scratched when it bumps?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Flesh #6 — Incremental Cost Propagation (the cost ripple) · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Flesh #2 · Flesh #3 · Flesh #4 · Flesh #6 · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
