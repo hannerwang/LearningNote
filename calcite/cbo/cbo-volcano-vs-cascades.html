@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Volcano vs Cascades — same kitchen, two bosses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 250" role="img" aria-label="Shared core: memo, rules, cost, properties. Two bosses sit on top of it: Volcano's boss keeps a queue of rule matches and pops until empty; Cascades' boss keeps a stack of task notes, each a goal plus a budget, pops one, does it, pushes more.">
+      <rect x="0" y="0" width="820" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- shared core -->
+      <rect x="110" y="10" width="600" height="56" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="410" y="30" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#1c6f66">shared core — the same kitchen in both architectures</text>
+      <rect x="130" y="38" width="120" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="190" y="52" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">MEMO (groups)</text>
+      <rect x="260" y="38" width="120" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="320" y="52" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">RULES (rewrite)</text>
+      <rect x="390" y="38" width="120" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="450" y="52" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">COST (self + Σ)</text>
+      <rect x="520" y="38" width="170" height="20" rx="5" fill="#fffdf8" stroke="#1c6f66" stroke-width="1"/>
+      <text x="605" y="52" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">PROPERTIES (traits)</text>
+
+      <defs>
+        <marker id="arrv8" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+      </defs>
+      <line x1="320" y1="66" x2="210" y2="104" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrv8)"/>
+      <line x1="500" y1="66" x2="610" y2="104" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrv8)"/>
+      <text x="250" y="86" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a5a44">who decides what to do next?</text>
+      <text x="570" y="86" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a5a44">who decides what to do next?</text>
+
+      <!-- volcano boss -->
+      <rect x="20" y="108" width="380" height="128" rx="14" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+      <text x="210" y="130" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#9a2f22">Volcano boss · a queue of matches</text>
+      <rect x="40" y="142" width="120" height="26" rx="6" fill="#fffdf8" stroke="#d9503f" stroke-width="1.2"/>
+      <text x="100" y="159" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">JoinCommute(J1)</text>
+      <rect x="168" y="142" width="120" height="26" rx="6" fill="#fffdf8" stroke="#d9503f" stroke-width="1.2"/>
+      <text x="228" y="159" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">JoinAssociate(J1)</text>
+      <rect x="296" y="142" width="84" height="26" rx="6" fill="#fffdf8" stroke="#d9503f" stroke-width="1.2"/>
+      <text x="338" y="159" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">…</text>
+      <text x="210" y="192" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">“what matches can fire next?”</text>
+      <text x="210" y="212" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">no goal, no budget — pop, fire, repeat</text>
+      <text x="210" y="228" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">stops when the queue is empty</text>
+
+      <!-- cascades boss -->
+      <rect x="420" y="108" width="380" height="128" rx="14" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+      <text x="610" y="130" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a6a1a">Cascades boss · a stack of task notes</text>
+      <rect x="438" y="142" width="190" height="24" rx="6" fill="#fffdf8" stroke="#e6a817" stroke-width="1.2"/>
+      <text x="533" y="158" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">OptimizeGroup(root, ∞)</text>
+      <rect x="438" y="170" width="190" height="24" rx="6" fill="#fffdf8" stroke="#e6a817" stroke-width="1.2"/>
+      <text x="533" y="186" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">OptimizeInputs(A)</text>
+      <rect x="438" y="198" width="190" height="24" rx="6" fill="#fffdf8" stroke="#e6a817" stroke-width="1.2"/>
+      <text x="533" y="214" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">ExploreInput(J1, 0)</text>
+      <text x="700" y="160" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">“what goal must</text>
+      <text x="700" y="176" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">I achieve next?”</text>
+      <text x="700" y="200" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">each note carries</text>
+      <text x="700" y="214" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">a budget</text>
+    </svg>
+    <div class="kicker">Apache Calcite · CBO learning plan</div>
+    <h1><span class="accent">Volcano</span> vs <span class="accent">Cascades</span> — same kitchen, two bosses</h1>
+    <p class="sub">Both architectures share the memo, the rules, the cost model and the properties. The only difference: <strong>who decides what to do next</strong> — a queue of matches, or a stack of goal notes.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> <strong>Volcano</strong>'s boss pops a <em>match</em> (“this rule can fire on this plan”); <strong>Cascades</strong>' boss pops a <em>task</em> (“achieve this goal under this budget”). One saturates the whole search space; the other walks goal by goal and can prune.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="cbo-skeleton.html">Skeleton CBO</a>
+    <a href="cbo-flesh1-traits.html">Flesh #1 · Traits</a>
+    <a href="cbo-flesh2-set-merge.html">Flesh #2 · Set merge</a>
+    <a href="cbo-flesh3-rule-matching.html">Flesh #3 · Rule matching</a>
+    <a href="cbo-flesh4-rule-queue.html">Flesh #4 · Rule queue</a>
+    <a href="cbo-flesh6-incremental-cost.html">Flesh #6 · Cost ripple</a>
+    <a href="cbo-flesh7-topdown-branch-bound.html">Flesh #7 · Top-down</a>
+    <a href="cbo-flesh8-pruning.html">Flesh #8 · Pruning</a>
+    <a class="here" href="#top">Volcano vs Cascades</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#core">Same kitchen, two bosses</a></li>
+      <li><a href="#volcano">Volcano — the match queue</a></li>
+      <li><a href="#cascades">Cascades — the sticky-note stack</a></li>
+      <li><a href="#trace">The stack trace on Q3</a></li>
+      <li><a href="#moments">The same 6 moments</a></li>
+      <li><a href="#why">Why Cascades was invented</a></li>
+      <li><a href="#calcite">In Calcite — two drivers, one planner</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. SAME KITCHEN ============ -->
+  <section id="core">
+    <div class="section-head"><span class="num o">1</span><h2>Same kitchen, two bosses</h2></div>
+    <p class="lead">Volcano (Graefe, 1993) and Cascades (Graefe, 1995, its successor) use the <strong>same four ingredients</strong>. The question is never “what algorithms exist?”—it is <strong>“who decides what to do next?”</strong></p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHAT IS SHARED.</b> A <strong>memo</strong> (drawers of equivalent plans, each with a best card), <strong>rules</strong> (pattern → replacement), a <strong>cost model</strong> (self + inputs), and <strong>properties</strong> (traits a parent requires: enumerable, sorted…).</div>
+        <div class="step how"><b>WHAT DIFFERS.</b> Only the <strong>boss</strong>: the control structure that picks the next action. Volcano keeps a queue of <em>matches</em>. Cascades keeps a stack of <em>task notes</em>, each a goal plus a budget.</div>
+        <div class="step solved"><b>WHY IT MATTERS.</b> A boss with no goal and no budget can only saturate the whole search space. A boss with goal notes can be lazy (explore only when a parent asks) and can prune (a note is crumpled when its floor exceeds its budget).</div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Volcano</th><th>Cascades</th></tr></thead>
+          <tbody>
+            <tr><td>Paper</td><td>Graefe, “The Volcano Optimizer Generator”, 1993</td><td>Graefe, “The Cascades Framework for Query Optimization”, 1995</td></tr>
+            <tr><td>Boss</td><td>a queue of rule matches</td><td>a stack of task notes</td></tr>
+            <tr><td>Question the boss asks</td><td>“what match can fire next?”</td><td>“what goal must I achieve next?”</td></tr>
+            <tr><td>Search style</td><td>saturate: fire until the queue is empty</td><td>goal-driven: pop a note, do it, push more</td></tr>
+            <tr><td>Budget / pruning</td><td>none in the queue (no budget exists)</td><td>budget on every task; floor ≥ budget → crumple the note</td></tr>
+            <tr><td>Extensible search steps?</td><td>the loop is fixed</td><td>each step is a task object — add a new task type</td></tr>
+            <tr class="hot"><td>Shared</td><td colspan="2">memo · rules · cost · properties</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. VOLCANO ============ -->
+  <section id="volcano">
+    <div class="section-head"><span class="num t">2</span><h2>Volcano — the match queue</h2></div>
+    <p class="lead">The boss keeps a <strong>queue of matches</strong>. A match is “this rule can fire on this plan”. Any time a new plan appears, some matches are born; the boss pops them one by one, fires them, and new plan → new matches → back in the queue.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 360" role="img" aria-label="Volcano loop: a queue of matches; pop one match; fire the rule, which adds a new plan to the memo; registering the new plan creates new matches; those go back into the queue. The loop repeats until the queue is empty.">
+          <defs>
+            <marker id="arrq8" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <rect x="20" y="16" width="330" height="74" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+          <text x="185" y="38" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#9a2f22">① queue of matches</text>
+          <rect x="34" y="48" width="130" height="24" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
+          <text x="99" y="64" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">JoinCommute(J1)</text>
+          <rect x="172" y="48" width="164" height="24" rx="5" fill="#fffdf8" stroke="#d9503f" stroke-width="1"/>
+          <text x="254" y="64" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">JoinAssociate(J1)</text>
+
+          <line x1="350" y1="52" x2="418" y2="52" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrq8)"/>
+
+          <rect x="424" y="16" width="316" height="74" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="582" y="38" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a6a1a">② pop one match → fire the rule</text>
+          <text x="582" y="60" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">JoinCommute(J1) → new plan Project(J1′)</text>
+          <text x="582" y="78" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">rule.onMatch(call) → transformTo(...)</text>
+
+          <line x1="582" y1="90" x2="582" y2="140" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrq8)"/>
+
+          <rect x="424" y="144" width="316" height="74" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="582" y="166" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#1c6f66">③ new plan lands in the memo</text>
+          <text x="582" y="188" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">registered in a group; its card is priced</text>
+          <text x="582" y="206" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">registerImpl → fireRules(newRel)</text>
+
+          <line x1="424" y1="182" x2="356" y2="182" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrq8)"/>
+
+          <rect x="20" y="144" width="330" height="74" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="185" y="166" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a6a1a">④ new matches are born</text>
+          <text x="185" y="188" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">the class index finds operands for the new plan</text>
+          <text x="185" y="206" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">JoinCommute(J1′), JoinAssociate(J1′) …</text>
+
+          <line x1="185" y1="144" x2="185" y2="94" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrq8)"/>
+
+          <rect x="20" y="240" width="720" height="56" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="380" y="262" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">loop ① → ② → ③ → ④ → ① until the queue is empty</text>
+          <text x="380" y="282" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">no goal · no budget · no “is this worth doing?” — the search simply saturates the space of plans</text>
+
+          <text x="380" y="330" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">Calcite: IterativeRuleDriver.drive — popMatch → onMatch → canonize → repeat until popMatch returns null</text>
+          <text x="380" y="350" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the default driver (calcite.planner.topdown.opt = false)</text>
+        </svg>
+        <figcaption>Volcano's boss is a loop over a match queue: pop a match, fire it, a new plan appears, new matches are born, back to the queue — until empty.</figcaption>
+      </figure>
+
+      <div class="callout">
+        <strong>What the Volcano boss does NOT know.</strong> No goal, no budget, no “why this match matters now”. All matches are equal. That is why it is called <em>saturation</em>: it explores everything the rules can reach.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. CASCADES ============ -->
+  <section id="cascades">
+    <div class="section-head"><span class="num m">3</span><h2>Cascades — the sticky-note stack</h2></div>
+    <p class="lead">The boss keeps a <strong>stack of task notes</strong>. Each note is a goal plus what it is allowed to spend. The boss's whole life: <strong>pop a note → do it → maybe write more notes on top → repeat</strong>.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="Cascades task notes on a stack: OptimizeGroup, ExploreGroup or OptimizeMExpr, ApplyRules, ApplyRule, OptimizeInputs, CheckInput, DeriveTrait, GroupOptimized. Each note is a goal with a budget. Start note is OptimizeGroup root with budget infinity.">
+          <!-- the stack -->
+          <rect x="10" y="10" width="330" height="400" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="175" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">the task stack (top = next)</text>
+
+          <rect x="30" y="52" width="290" height="36" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="175" y="75" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">OptimizeGroup(root, budget ∞)  ← start</text>
+
+          <rect x="30" y="96" width="290" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="175" y="118" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">OptimizeMExpr(J1) · ExploreInput(J1, i)</text>
+
+          <rect x="30" y="138" width="290" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="175" y="160" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">ApplyRules(J1) · ApplyRule(match)</text>
+
+          <rect x="30" y="180" width="290" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="175" y="202" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">OptimizeInputs(alt) · CheckInput</text>
+
+          <rect x="30" y="222" width="290" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="175" y="244" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">DeriveTrait(rel) · GroupOptimized(group)</text>
+
+          <text x="175" y="290" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">push = write a new note on top</text>
+          <text x="175" y="310" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">pop = take the top note and do it</text>
+          <text x="175" y="336" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">stack empty → root goal achieved</text>
+          <text x="175" y="372" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">TopDownRuleDriver.drive:90</text>
+          <text x="175" y="392" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">tasks: Deque&lt;Task&gt;, Task.perform()</text>
+
+          <!-- note glossary -->
+          <rect x="360" y="10" width="390" height="400" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="555" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">what each note says (plain English)</text>
+
+          <rect x="376" y="48" width="358" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="388" y="66" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">OptimizeGroup(group, budget)</text>
+          <text x="388" y="81" font-family="Nunito" font-size="8" fill="#1c6f66">“Get the best plan for this group, under this budget.”</text>
+
+          <rect x="376" y="94" width="358" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="388" y="112" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">OptimizeMExpr(rel) · ExploreInput(rel, i)</text>
+          <text x="388" y="127" font-family="Nunito" font-size="8" fill="#8a6a1a">“Look at this one expression / go explore input i’s group — on demand.”</text>
+
+          <rect x="376" y="140" width="358" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="388" y="158" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">ApplyRules(rel) · ApplyRule(match)</text>
+          <text x="388" y="173" font-family="Nunito" font-size="8" fill="#8a6a1a">“Pull this expression’s matches / fire this one match.”</text>
+
+          <rect x="376" y="186" width="358" height="46" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="388" y="204" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">OptimizeInputs(alt) — the budget note</text>
+          <text x="388" y="219" font-family="Nunito" font-size="8" fill="#9a2f22">“Split the budget for the inputs; floor ≥ budget → crumple this note.”</text>
+
+          <rect x="376" y="238" width="358" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="388" y="256" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">CheckInput · DeriveTrait · GroupOptimized</text>
+          <text x="388" y="271" font-family="Nunito" font-size="8" fill="#8a6a1a">“After a child is done, continue · now enforce properties · mark done.”</text>
+
+          <text x="555" y="310" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">every note names a goal and carries a budget</text>
+          <text x="555" y="332" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">a note that cannot win is crumpled: that is pruning</text>
+          <text x="555" y="360" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the “promise” of the papers = the floor: the lower bound on a group’s cost</text>
+          <text x="555" y="386" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the stack is explicit — you can add a new note type without touching the engine</text>
+        </svg>
+        <figcaption>Cascades' boss is a stack of goal notes. Each note is a task with a goal and a budget; a note is crumpled (pruned) when its floor already exceeds its budget.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 4. STACK TRACE ON Q3 ============ -->
+  <section id="trace">
+    <div class="section-head"><span class="num p">4</span><h2>The stack trace on Q3</h2></div>
+    <p class="lead">Watch the stack on the TPC-DS Q3 join (<code>J1 = Join(J2, I)</code>, <code>J2 = Join(D, S)</code>). Bottom of the stack on the right; the top note is the next to pop. The gold frame cycles through the six moments.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 960 460" role="img" aria-label="Six moments of the Cascades task stack on Q3. 1 start: OptimizeGroup(root, infinity). 2 pop it, push GroupOptimized, OptimizeMExpr(J1), OptimizeInputs(A), OptimizeInputs(B). 3 pop OptimizeMExpr(J1), push ApplyRules(J1), ExploreInput(J1,1), ExploreInput(J1,0). 4 pop ExploreInput(J1,0), explore child group J2 on demand, push OptimizeMExpr(J2). 5 pop ApplyRules(J1), push ApplyRule(JoinCommute(J1)), ApplyRule(JoinAssociate(J1)); JoinCommute fires and adds Project(J1'). 6 pop OptimizeInputs(A), budget 151,100 versus floors 101,656, keep, push CheckInput and OptimizeGroup(child, budget); later GroupOptimized(root) closes the group and the stack is empty.">
+          <defs>
+            <marker id="arrt8" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="10" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="10" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="330" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <rect x="650" y="240" width="300" height="210" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+
+          <rect x="10" y="10" width="300" height="210" rx="16" fill="none" stroke="#e6a817" stroke-width="5" opacity="0.9">
+            <animate attributeName="x" values="10;330;650;650;330;10" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+            <animate attributeName="y" values="10;10;10;240;240;240" keyTimes="0;0.1666;0.3333;0.5;0.6666;0.8333" dur="18s" calcMode="discrete" repeatCount="indefinite"/>
+          </rect>
+
+          <!-- panel 1 -->
+          <text x="160" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">① start: one note</text>
+          <rect x="40" y="58" width="240" height="40" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="160" y="76" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">OptimizeGroup(root, budget ∞)</text>
+          <text x="160" y="92" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">the goal: best plan for the root</text>
+          <text x="160" y="132" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">stack: one note</text>
+          <text x="160" y="160" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">no match has fired yet</text>
+          <text x="160" y="188" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">TopDownRuleDriver.drive:90</text>
+
+          <!-- panel 2 -->
+          <text x="480" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">② pop → push three</text>
+          <text x="480" y="58" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">pop OptimizeGroup(root) →</text>
+          <rect x="346" y="68" width="268" height="26" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="480" y="85" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push GroupOptimized(root)</text>
+          <rect x="346" y="98" width="268" height="26" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="480" y="115" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push OptimizeMExpr(J1)</text>
+          <rect x="346" y="128" width="268" height="26" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="480" y="145" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push OptimizeInputs(A), OptimizeInputs(B)</text>
+          <text x="480" y="178" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">startOptimize(∞): group remembers its budget</text>
+          <text x="480" y="200" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">OptimizeGroup:309</text>
+
+          <!-- panel 3 -->
+          <text x="800" y="34" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">③ OptimizeMExpr(J1) → explore</text>
+          <text x="800" y="58" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">pop OptimizeMExpr(J1) →</text>
+          <rect x="666" y="68" width="268" height="26" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="800" y="85" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push ApplyRules(J1)</text>
+          <rect x="666" y="98" width="268" height="26" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="800" y="115" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push ExploreInput(J1, 1), ExploreInput(J1, 0)</text>
+          <text x="800" y="146" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">“look at this one expression, and go</text>
+          <text x="800" y="162" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">explore its inputs — on demand”</text>
+          <text x="800" y="192" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">OptimizeMExpr:388</text>
+
+          <!-- panel 4 -->
+          <text x="160" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">④ ExploreInput(J1,0) → child group</text>
+          <rect x="26" y="280" width="248" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="160" y="296" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">pop ExploreInput(J1, 0) — input 0 is J2</text>
+          <text x="160" y="312" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">“go explore J2’s group — on demand”</text>
+          <rect x="26" y="326" width="248" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="160" y="342" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push EnsureGroupExplored(J2’s group)</text>
+          <text x="160" y="358" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push OptimizeMExpr(J2, explore)</text>
+          <text x="160" y="392" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">same pattern one level down … to the leaves</text>
+          <text x="160" y="414" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">ExploreInput:455</text>
+
+          <!-- panel 5 -->
+          <text x="480" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑤ ApplyRules(J1) → fire a match</text>
+          <rect x="346" y="280" width="268" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="480" y="296" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">pop ApplyRules(J1) — pull J1’s matches</text>
+          <text x="480" y="312" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push ApplyRule(JoinCommute(J1)), ApplyRule(JoinAssociate(J1))</text>
+          <rect x="346" y="326" width="268" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="480" y="342" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">pop ApplyRule(JoinCommute(J1)) → fires</text>
+          <text x="480" y="358" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">Project(J1′) registered; new matches queued for later</text>
+          <text x="480" y="392" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the match queue still exists — tasks pull from it</text>
+          <text x="480" y="414" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">ApplyRules:486 · ApplyRule:516</text>
+
+          <!-- panel 6 -->
+          <text x="800" y="264" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">⑥ OptimizeInputs(A) → budget or crumple</text>
+          <rect x="666" y="280" width="268" height="44" rx="8" fill="#fffdf8" stroke="#1c6f66" stroke-width="1.5"/>
+          <text x="800" y="296" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">budget for inputs = 151,380 − 280 = 151,100</text>
+          <text x="800" y="312" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">floors = 100,656 + 1,000 = 101,656 ≤ 151,100 → keep</text>
+          <rect x="666" y="330" width="268" height="40" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="800" y="346" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">push CheckInput(A, child), OptimizeGroup(child, budget)</text>
+          <text x="800" y="362" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">if floors &gt; budget → crumple the note (prune)</text>
+          <text x="800" y="392" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">… later: pop GroupOptimized(root) → stack empty → done</text>
+          <text x="800" y="414" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">OptimizeInputs:667 · CheckInput:769 · DeriveTrait:828</text>
+        </svg>
+        <figcaption>The Cascades stack on Q3: a note is popped, work is done, more notes go on top; a note whose floor exceeds its budget is crumpled (pruned). The stack empties when the root goal is achieved.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>The one sentence to remember.</strong> Volcano's boss pops a <em>match</em>; Cascades' boss pops a <em>goal note</em>. A goal note can be crumpled; a match cannot.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. SAME 6 MOMENTS ============ -->
+  <section id="moments">
+    <div class="section-head"><span class="num t">5</span><h2>The same 6 moments under both bosses</h2></div>
+    <p class="lead">Same memo, same rules, same cost — the difference is only what the boss keeps and what it does next.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Moment</th><th>Volcano (queue boss)</th><th>Cascades (task boss)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>start</strong></td><td>register the plan; <code>fireRules</code> queues matches</td><td>one note: <code>OptimizeGroup(root, ∞)</code></td></tr>
+            <tr><td><strong>a new plan appears</strong></td><td><code>fireRules</code> → matches pushed to queue</td><td>same — matches pushed to the queue</td></tr>
+            <tr class="hot"><td><strong>decide what to do next</strong></td><td>pop the next <strong>match</strong> (FIFO)</td><td>pop the next <strong>task</strong> (LIFO — the most recent goal first)</td></tr>
+            <tr><td><strong>what is remembered</strong></td><td>a match: rule + rels</td><td>a task: goal + group + budget + properties</td></tr>
+            <tr><td><strong>when done</strong></td><td>queue empty</td><td>stack empty (root goal achieved)</td></tr>
+            <tr class="hot"><td><strong>pruning</strong></td><td>none — no budget exists</td><td><code>OptimizeInputs</code>: floor ≥ budget → crumple the note</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. WHY CASCADES ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num m">6</span><h2>Why Cascades was invented</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>Volcano's search loop is fixed.</b> Its boss can only pop matches. You cannot change the search — add a goal, carry a budget, skip a branch — without rewriting the engine.</div>
+        <div class="step how"><b>Cascades makes the search steps first-class objects.</b> A task is a regular object with <code>perform()</code>. Adding a new kind of step (enforce a property, derive a trait, explore only on demand) = adding a task type; the memo, rules and cost are untouched.</div>
+        <div class="step solved"><b>Two payoffs fall straight out of the task design:</b> <strong>lazy exploration</strong> (<code>ExploreInput</code> — explore a group only when a parent asks) and <strong>budgeted pruning</strong> (<code>OptimizeInputs</code> — carry the ceiling down and crumple notes whose floor already loses). The papers' “promise” is the same floor; Calcite reads it via the lower-bound metadata (see Flesh #7).</div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Property</th><th>Volcano</th><th>Cascades</th></tr></thead>
+          <tbody>
+            <tr><td>Search steps extensible?</td><td>no — the loop is fixed</td><td>yes — a task is an object</td></tr>
+            <tr><td>Lazy exploration</td><td>no — saturates the space</td><td>yes — <code>ExploreInput</code> on demand</td></tr>
+            <tr><td>Budget / pruning</td><td>no budget in the queue</td><td>budget on every task; floor check prunes</td></tr>
+            <tr><td>Properties</td><td>enforcers in the memo</td><td>a <code>DeriveTrait</code> task + enforcers</td></tr>
+            <tr><td>Best use</td><td>small searches, exploration, debugging</td><td>large searches with a tight bound</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. IN CALCITE ============ -->
+  <section id="calcite">
+    <div class="section-head"><span class="num b">7</span><h2>In Calcite — two drivers, one planner</h2></div>
+    <p class="lead">One class, <code>VolcanoPlanner</code>, owns the memo, rules and cost — the same kitchen. The switch <code>calcite.planner.topdown.opt</code> picks the boss.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Volcano-style</th><th>Cascades-style</th></tr></thead>
+          <tbody>
+            <tr><td>Driver</td><td><code>IterativeRuleDriver</code> (default)</td><td><code>TopDownRuleDriver</code> (opt-in)</td></tr>
+            <tr><td>Switch</td><td><code>calcite.planner.topdown.opt=false</code></td><td><code>calcite.planner.topdown.opt=true</code> (<code>CalciteSystemProperty.java:162</code>)</td></tr>
+            <tr><td>Chosen in</td><td colspan="2"><code>VolcanoPlanner.initRuleQueue:244–250</code></td></tr>
+            <tr><td>Control</td><td>match queue (<code>VolcanoRuleMatch</code>)</td><td>task stack (<code>Task.perform()</code>)</td></tr>
+            <tr><td>Loop</td><td><code>IterativeRuleDriver.drive:49</code>: popMatch → onMatch → canonize</td><td><code>TopDownRuleDriver.drive:90</code>: pop task → perform → push more</td></tr>
+            <tr class="hot"><td>Tasks</td><td>—</td><td><code>OptimizeGroup:309</code> → <code>OptimizeMExpr:388</code> → <code>ExploreInput:455</code> → <code>ApplyRules:486</code> → <code>ApplyRule:516</code> → <code>OptimizeInputs:667</code> → <code>CheckInput:769</code> → <code>DeriveTrait:828</code> → <code>GroupOptimized:368</code></td></tr>
+            <tr><td>Pruning</td><td>none (queue empties when saturated)</td><td>budget vs lower bound: <code>OptimizeInputs:712</code></td></tr>
+            <tr><td>Shared</td><td colspan="2">memo (<code>RelSet</code>/<code>RelSubset</code>) · rules · cost · traits</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--ink-soft)">See <a href="cbo-flesh4-rule-queue.html">Flesh #4 — Rule queue</a> (Volcano side) and <a href="cbo-flesh7-topdown-branch-bound.html">Flesh #7 — Top-down</a> (Cascades side).</p>
+    </div>
+  </section>
+
+  <!-- ============ 8. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What do Volcano and Cascades share? Name the four ingredients of the “shared core”.</li>
+        <li>What does the Volcano boss keep, and what question does it ask every step?</li>
+        <li>What does the Cascades boss keep, and what does each note carry?</li>
+        <li>On Q3, what does <code>OptimizeInputs(A)</code> do — and when is the note crumpled?</li>
+        <li>Why was Cascades invented over Volcano? Give two payoffs of making steps tasks.</li>
+        <li>Which Calcite driver is Volcano-style and which is Cascades-style? Which one is the default?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Volcano vs Cascades — same kitchen, two bosses · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Flesh #2 · Flesh #3 · Flesh #4 · Flesh #6 · Flesh #7 · Flesh #8 · Volcano vs Cascades · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
