@@ -507,6 +507,27 @@
           </tbody>
         </table>
       </div>
+
+      <h3>Time complexity — same worst case, different work in practice</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Situation</th><th>Volcano</th><th>Cascades</th></tr></thead>
+          <tbody>
+            <tr><td>Search space on paper</td><td>Θ(n!) join orders · O(3ⁿ) DP</td><td><strong>the same</strong></td></tr>
+            <tr><td>Worst case (loose ceiling)</td><td>Θ(n!)</td><td><strong>Θ(n!) — unchanged</strong></td></tr>
+            <tr><td>Best case</td><td>Θ(n!) — saturates everything</td><td><strong>O(n²)</strong> — winning chain + one check per rejected sibling</td></tr>
+            <tr class="hot"><td>Pruned subtree</td><td>never pruned</td><td><strong>O(1)</strong> instead of its subtree size</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <strong>Same worst-case Big-O.</strong> The task stack does not shrink the search space. What it makes natural is <em>avoiding</em> the worst case: <strong>budgeted pruning</strong> (branch &amp; bound: one O(1) floor check skips a whole subtree) and <strong>lazy exploration</strong> (a child group is explored only when a parent asks). The saving comes from the <em>bound</em> — a tight ceiling early plus an admissible floor — not from the task object itself. The original Volcano paper also had branch-and-bound with a “promise” (lower bound); Cascades turned the search steps into first-class task objects so such strategies plug in cleanly.
+      </div>
+
+      <div class="callout teal">
+        <strong>In Calcite this is concrete.</strong> <code>IterativeRuleDriver</code> (Volcano-style, default) has no ceiling → it pops matches until the queue is empty → the Θ(n!) behaviour. <code>TopDownRuleDriver</code> (Cascades-style, opt-in) carries budgets, prunes at <code>OptimizeInputs:712</code> and explores on demand → the same worst case O(n!), but far less work in practice. See <a href="cbo-flesh7-topdown-branch-bound.html">Flesh #7 — the Big-O table</a>.
+      </div>
     </div>
   </section>
 
