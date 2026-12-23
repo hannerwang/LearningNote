@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runtime Optimization — when the plan meets reality</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Left: compile-time CBO chooses a plan from statistics, memo and cost. Right: the plan executes; the execution observes actual rows, memory and skew, and feeds them back to re-optimize or adapt.">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+
+      <!-- compile time -->
+      <rect x="10" y="12" width="360" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="190" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">compile time (plan time)</text>
+      <rect x="30" y="50" width="320" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="190" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">SQL → parse → validate</text>
+      <line x1="190" y1="80" x2="190" y2="94" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="30" y="96" width="320" height="56" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="190" y="116" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">CBO — Volcano / Cascades</text>
+      <text x="190" y="132" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">memo · rules · cost · statistics</text>
+      <text x="190" y="146" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">estimates → one fixed plan</text>
+      <line x1="190" y1="152" x2="190" y2="166" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="30" y="168" width="320" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="190" y="190" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a6a1a">plan = join order · algorithms · properties</text>
+
+      <defs>
+        <marker id="arrrt" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+      </defs>
+      <line x1="372" y1="115" x2="428" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrrt)"/>
+      <text x="400" y="102" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#d9503f">plan</text>
+
+      <!-- runtime -->
+      <rect x="440" y="12" width="370" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="625" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">runtime</text>
+      <rect x="460" y="50" width="330" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="625" y="71" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#8a6a1a">execute the chosen plan</text>
+      <rect x="460" y="94" width="330" height="44" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.2"/>
+      <text x="625" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a5a44">observed: actual rows · memory · skew · parameter values</text>
+      <text x="625" y="128" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">far from the estimate? this is where runtime optimization lives</text>
+      <line x1="625" y1="138" x2="625" y2="152" stroke="#d9503f" stroke-width="2" marker-end="url(#arrrt)"/>
+      <rect x="460" y="156" width="330" height="46" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+      <text x="625" y="176" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">react: re-optimize · switch operator · prune · resize</text>
+      <text x="625" y="192" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">or feed the numbers back for the next plan</text>
+    </svg>
+    <div class="kicker">Query optimization · beyond the compile-time CBO</div>
+    <h1>Runtime Optimization</h1>
+    <p class="sub">Everything in the CBO pages is <strong>compile-time</strong> optimization: pick the plan before execution from estimates. Runtime optimization decides <em>during</em> execution, from what is actually observed.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> the cost model's weakest link is <strong>cardinality estimation</strong> — estimates can be off by orders of magnitude. Runtime optimization gets real numbers while the query runs and reacts: re-plan, switch an operator, prune, resize memory, or learn for next time.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="cbo-skeleton.html">Skeleton CBO</a>
+    <a href="cbo-flesh1-traits.html">Flesh #1 · Traits</a>
+    <a href="cbo-flesh2-set-merge.html">Flesh #2 · Set merge</a>
+    <a href="cbo-flesh3-rule-matching.html">Flesh #3 · Rule matching</a>
+    <a href="cbo-flesh4-rule-queue.html">Flesh #4 · Rule queue</a>
+    <a href="cbo-flesh6-incremental-cost.html">Flesh #6 · Cost ripple</a>
+    <a href="cbo-flesh7-topdown-branch-bound.html">Flesh #7 · Top-down</a>
+    <a href="cbo-flesh8-pruning.html">Flesh #8 · Pruning</a>
+    <a href="cbo-volcano-vs-cascades.html">Volcano vs Cascades</a>
+    <a class="here" href="#top">Runtime optimization</a>
+    <a href="cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#why">Why runtime optimization exists</a></li>
+      <li><a href="#families">The six families</a></li>
+      <li><a href="#glance">Compile-time vs runtime at a glance</a></li>
+      <li><a href="#calcite">Where Calcite stands</a></li>
+      <li><a href="#pipelined">Pipelined OLAP engines — does it fit Trino?</a></li>
+      <li><a href="#trino">Trino's answer: dynamic filtering</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHY ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num o">1</span><h2>Why runtime optimization exists</h2></div>
+    <p class="lead">A compile-time CBO is only as good as its estimates. When the estimate and the reality disagree, the plan it chose can be very wrong — and the optimizer cannot know that until the query runs.</p>
+    <div class="panel">
+
+      <figure>
+        <svg viewBox="0 0 760 340" role="img" aria-label="TPC-DS Q3 example: the compile-time estimate says the item filter yields 100 rows, so the planner picks Join(I,S) first with I as the small hash build side. At runtime the item filter actually yields 50,000 rows; the hash table spills and the chosen join is suddenly wrong. A runtime optimizer would notice the actual size and switch the join algorithm or order.">
+          <defs>
+            <marker id="arrwhy" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- estimate side -->
+          <rect x="10" y="10" width="350" height="320" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="185" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">compile time · the estimate</text>
+          <rect x="34" y="52" width="302" height="42" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="185" y="70" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">Filter(item, i_manufact_id = 30)</text>
+          <text x="185" y="86" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">estimated rows: 100</text>
+          <rect x="34" y="104" width="302" height="48" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="185" y="124" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">planner picks Join(I, S) first</text>
+          <text x="185" y="140" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">hash join · I is the small build side ✓</text>
+          <text x="185" y="182" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">total cost from the estimate: 121,936</text>
+          <text x="185" y="206" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the plan looks optimal — in the estimated world</text>
+          <text x="185" y="244" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">the CBO’s weakest link: cardinality estimation</text>
+          <text x="185" y="274" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">stale stats · correlated predicates · skew</text>
+          <text x="185" y="292" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">UDFs · parameter values</text>
+          <text x="185" y="316" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">estimates can be off by orders of magnitude</text>
+
+          <line x1="364" y1="170" x2="404" y2="170" stroke="#d9503f" stroke-width="3" marker-end="url(#arrwhy)"/>
+
+          <!-- reality side -->
+          <rect x="408" y="10" width="342" height="320" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="579" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">runtime · the reality</text>
+          <rect x="430" y="52" width="298" height="42" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="579" y="70" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">Filter(item, i_manufact_id = 30)</text>
+          <text x="579" y="86" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">actual rows: 50,000  (500× the estimate)</text>
+          <rect x="430" y="104" width="298" height="48" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="579" y="124" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">hash build side is huge → spills to disk</text>
+          <text x="579" y="140" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">the chosen join is suddenly a bad plan</text>
+          <text x="579" y="182" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">a runtime optimizer sees the real size and reacts:</text>
+          <text x="579" y="206" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">switch join algorithm / order · resize · re-plan</text>
+          <text x="579" y="244" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">the plan was fixed; the world was not</text>
+          <text x="579" y="274" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">runtime optimization closes the loop:</text>
+          <text x="579" y="292" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">observe → decide → react — during execution</text>
+          <text x="579" y="316" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">(illustrative numbers, same Q3 tables as the other pages)</text>
+        </svg>
+        <figcaption>Estimates vs reality on Q3: the compile-time plan can be optimal for the estimated world and bad for the actual one. Runtime optimization is the feedback loop.</figcaption>
+      </figure>
+
+      <div class="steps">
+        <div class="step why"><b>WHY.</b> Statistics are collected at some time and summarised: histograms, distinct counts, average widths. They miss correlation between predicates, skew, UDF selectivity, values known only per execution (parameters), and data that changed since the stats were taken.</div>
+        <div class="step how"><b>HOW.</b> During execution the engine can measure real row counts, memory use, operator timing, and see actual values (e.g. join keys). It then does something the compile-time plan did not anticipate: re-plan a part, switch an algorithm, prune data early, adjust memory, or record feedback.</div>
+        <div class="step solved"><b>SOLVED.</b> The plan adapts to the world it actually sees. Trade-off: the engine pays for measurement and switching, loses determinism (the same SQL can run a different plan next time), and the plan structure must allow it.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. THE SIX FAMILIES ============ -->
+  <section id="families">
+    <div class="section-head"><span class="num t">2</span><h2>The six families</h2></div>
+    <p class="lead">All of them happen <em>during execution</em>. What differs is <strong>what is allowed to change</strong>: the whole plan, one operator, the data flowing, or only the memory / statistics for next time.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 420" role="img" aria-label="Six runtime optimization families: 1 mid-query re-optimization — re-run the optimizer at checkpoints with actual cardinalities; 2 adaptive operators — the operator picks its algorithm at runtime; 3 adaptive query processing (Eddies) — routes tuples among alternative plans; 4 runtime filters / dynamic pruning — use actual values from the build side to skip probe-side data; 5 feedback loops — record what happened and fix estimates or plans next time; 6 adaptive plans — run a default plan and switch to an alternative mid-flight.">
+          <defs>
+            <marker id="arrfam" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- 1 -->
+          <rect x="10" y="10" width="240" height="190" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="130" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">① mid-query re-optimization</text>
+          <rect x="30" y="50" width="200" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="130" y="69" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">execute part of the plan</text>
+          <line x1="130" y1="80" x2="130" y2="94" stroke="#8a5a44" stroke-width="1.5" marker-end="url(#arrfam)"/>
+          <rect x="30" y="96" width="200" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="130" y="115" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">checkpoint: actual cardinalities</text>
+          <text x="130" y="146" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">re-run the optimizer, replace the rest</text>
+          <text x="130" y="164" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">Kabra &amp; DeWitt, 1998</text>
+          <text x="130" y="184" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changes: the remaining plan</text>
+
+          <!-- 2 -->
+          <rect x="260" y="10" width="240" height="190" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">② adaptive operators</text>
+          <rect x="280" y="50" width="200" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="380" y="69" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">operator sees the actual size</text>
+          <line x1="380" y1="80" x2="380" y2="94" stroke="#8a5a44" stroke-width="1.5" marker-end="url(#arrfam)"/>
+          <rect x="280" y="96" width="200" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="380" y="115" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">pick the algorithm at runtime</text>
+          <text x="380" y="146" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">SQL Server adaptive join</text>
+          <text x="380" y="164" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">hash ↔ nested-loop</text>
+          <text x="380" y="184" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changes: one operator’s algorithm</text>
+
+          <!-- 3 -->
+          <rect x="510" y="10" width="240" height="190" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="630" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">③ adaptive query processing</text>
+          <rect x="530" y="50" width="200" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="630" y="69" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">tuple arrives at a router</text>
+          <line x1="630" y1="80" x2="630" y2="94" stroke="#8a5a44" stroke-width="1.5" marker-end="url(#arrfam)"/>
+          <rect x="530" y="96" width="200" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="630" y="115" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">routed among alternative plans</text>
+          <text x="630" y="146" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">“Eddies” (Avnur &amp; Hellerstein, 2000)</text>
+          <text x="630" y="164" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">continuously adaptive</text>
+          <text x="630" y="184" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changes: the route of each tuple</text>
+
+          <!-- 4 -->
+          <rect x="10" y="216" width="240" height="190" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="130" y="240" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">④ runtime filters · pruning</text>
+          <rect x="30" y="256" width="200" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="130" y="275" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">collect values from the build side</text>
+          <line x1="130" y1="286" x2="130" y2="300" stroke="#8a5a44" stroke-width="1.5" marker-end="url(#arrfam)"/>
+          <rect x="30" y="302" width="200" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="130" y="321" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">push them into the probe-side scan</text>
+          <text x="130" y="352" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">dynamic filtering (Trino) · bloom filters</text>
+          <text x="130" y="370" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">dynamic partition pruning (Spark, Hive)</text>
+          <text x="130" y="390" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changes: how much data is read</text>
+
+          <!-- 5 -->
+          <rect x="260" y="216" width="240" height="190" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="380" y="240" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">⑤ feedback loops</text>
+          <rect x="280" y="256" width="200" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="380" y="275" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">remember what actually happened</text>
+          <line x1="380" y1="286" x2="380" y2="300" stroke="#8a5a44" stroke-width="1.5" marker-end="url(#arrfam)"/>
+          <rect x="380" y="302" width="200" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2" transform="translate(-200 0)"/>
+          <text x="380" y="321" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">fix estimates · resize · re-plan next time</text>
+          <text x="380" y="352" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">cardinality feedback · memory-grant feedback</text>
+          <text x="380" y="370" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">parameter-sensitive plans · DB2 LEO</text>
+          <text x="380" y="390" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changes: the next plan</text>
+
+          <!-- 6 -->
+          <rect x="510" y="216" width="240" height="190" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="630" y="240" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">⑥ adaptive plans</text>
+          <rect x="530" y="256" width="200" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="630" y="275" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">run a default plan</text>
+          <line x1="630" y1="286" x2="630" y2="300" stroke="#8a5a44" stroke-width="1.5" marker-end="url(#arrfam)"/>
+          <rect x="530" y="302" width="200" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="630" y="321" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">switch to an alternative mid-flight</text>
+          <text x="630" y="352" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">Oracle 12c adaptive plans</text>
+          <text x="630" y="370" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">hash ↔ nested-loop switch</text>
+          <text x="630" y="390" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">changes: the running plan</text>
+        </svg>
+        <figcaption>Six ways to react at runtime. The common thread: an <em>observation</em> made during execution changes a <em>decision</em> the compile-time plan had already made.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Family</th><th>What is observed</th><th>What changes</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>①</td><td>Mid-query re-optimization</td><td>actual cardinalities at a checkpoint</td><td>the rest of the plan</td><td>Kabra &amp; DeWitt 1998; SQL Server automatic recompilation</td></tr>
+            <tr><td>②</td><td>Adaptive operators</td><td>actual size seen by an operator</td><td>one operator’s algorithm</td><td>SQL Server adaptive join</td></tr>
+            <tr><td>③</td><td>Adaptive query processing</td><td>each tuple’s path/timing</td><td>where tuples are routed</td><td>Eddies</td></tr>
+            <tr class="hot"><td>④</td><td>Runtime filters / pruning</td><td>actual values from the build side</td><td>how much data is read</td><td>Trino dynamic filtering; Spark dynamic partition pruning</td></tr>
+            <tr><td>⑤</td><td>Feedback loops</td><td>what actually happened</td><td>the next plan / memory</td><td>cardinality feedback, memory-grant feedback, DB2 LEO</td></tr>
+            <tr><td>⑥</td><td>Adaptive plans</td><td>actual cardinality early in the plan</td><td>the running plan</td><td>Oracle 12c adaptive plans</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. AT A GLANCE ============ -->
+  <section id="glance">
+    <div class="section-head"><span class="num m">3</span><h2>Compile-time vs runtime at a glance</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Compile-time CBO (what we learned)</th><th>Runtime optimization</th></tr></thead>
+          <tbody>
+            <tr><td>When</td><td>before execution</td><td>during execution</td></tr>
+            <tr><td>Input</td><td>statistics, cost model, rules</td><td>actual rows, memory, skew, parameter values</td></tr>
+            <tr><td>What it decides</td><td>the plan: join order, algorithms, properties</td><td>re-plan, switch operator, prune data, resize memory</td></tr>
+            <tr><td>Machinery</td><td>memo, rules, cost (Volcano / Cascades)</td><td>checkpoints, runtime counters, switchable operators, feedback</td></tr>
+            <tr><td>Cost</td><td>planning time once</td><td>measurement overhead; plan instability; non-determinism</td></tr>
+            <tr class="hot"><td>Failure mode</td><td>bad estimate → bad plan, fixed forever</td><td>overhead, flapping, harder to reason about</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. WHERE CALCITE STANDS ============ -->
+  <section id="calcite">
+    <div class="section-head"><span class="num p">4</span><h2>Where Calcite stands</h2></div>
+    <p class="lead">Calcite is a <strong>compile-time</strong> CBO—everything in the Flesh pages is plan-time. Its runtime side is code generation and execution, not adaptive re-optimization.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Calcite feature</th><th>When</th><th>Belongs to</th></tr></thead>
+          <tbody>
+            <tr><td><code>VolcanoPlanner.findBestExp</code> — memo, rules, cost, both drivers (Flesh #1–#8)</td><td>plan time</td><td>compile-time CBO</td></tr>
+            <tr><td>Top-down budget pruning (<code>OptimizeInputs:712</code>, Flesh #7)</td><td>plan time</td><td>compile-time CBO</td></tr>
+            <tr><td>Materialized-view / lattice substitution</td><td>plan time</td><td>compile-time CBO</td></tr>
+            <tr><td>Prepared-statement plan caching</td><td>plan time (reuse)</td><td>plan cache</td></tr>
+            <tr><td><code>EnumerableRel</code> → generated Java code</td><td>run time</td><td>execution</td></tr>
+            <tr class="hot"><td>Adaptive re-optimization / dynamic filtering</td><td>—</td><td>not in Calcite — the engine that embeds it adds it</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout mustard">
+        <strong>The boundary.</strong> Calcite answers “what is the best plan for the estimated world?” It does not answer “what happened, and should I change the plan now?” That second question is the job of the execution engine (Trino, Spark, SQL Server, Oracle…).
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. PIPELINED ENGINES ============ -->
+  <section id="pipelined">
+    <div class="section-head"><span class="num o">5</span><h2>Pipelined OLAP engines — does it fit Trino?</h2></div>
+    <p class="lead"><strong>Yes — but only the runtime optimizations that don’t re-plan.</strong> A pipelined engine streams data through operators; there is no natural place to stop, look at the numbers, and re-run the optimizer. What fits is the <em>data-reducing</em> kind: dynamic filters, dynamic partition pruning.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 360" role="img" aria-label="Top: a pipelined engine — operators connected by pipes, data flowing continuously; no stage barrier to pause and re-plan. Bottom: what fits vs what does not. Fits: dynamic filtering, dynamic partition pruning, bloom filters — they reduce data read, no plan change. Does not fit: mid-query re-optimization, adaptive join strategy switch — the pipeline is already moving.">
+          <defs>
+            <marker id="arrpipe" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2a9d8f"/></marker>
+          </defs>
+
+          <!-- pipeline -->
+          <rect x="10" y="10" width="740" height="140" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">a pipelined engine — data flows continuously</text>
+          <rect x="40" y="60" width="130" height="44" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="105" y="80" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">scan (probe)</text>
+          <text x="105" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">streams rows</text>
+          <line x1="172" y1="82" x2="222" y2="82" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#arrpipe)"/>
+          <rect x="226" y="60" width="130" height="44" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="291" y="80" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">hash probe</text>
+          <text x="291" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">streams rows</text>
+          <line x1="358" y1="82" x2="408" y2="82" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#arrpipe)"/>
+          <rect x="412" y="60" width="130" height="44" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="477" y="80" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">aggregate</text>
+          <text x="477" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">streams rows</text>
+          <line x1="544" y1="82" x2="594" y2="82" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#arrpipe)"/>
+          <rect x="598" y="60" width="130" height="44" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="663" y="80" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">output</text>
+          <text x="663" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">streams rows</text>
+
+          <text x="380" y="132" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">no stage barrier — the pipeline is already moving: by the time you know the real count, the rows have gone by</text>
+
+          <!-- fits vs not -->
+          <rect x="10" y="166" width="360" height="184" rx="14" fill="#fffdf8" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="190" y="190" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#4d6220">fits a pipeline ✓</text>
+          <text x="30" y="216" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">runtime filters — collect build-side keys,</text>
+          <text x="30" y="232" font-family="Nunito" font-size="9" fill="#4d6220">push a predicate into the probe-side scan</text>
+          <text x="30" y="256" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">dynamic partition pruning — prune splits</text>
+          <text x="30" y="272" font-family="Nunito" font-size="9" fill="#4d6220">or partitions from the coordinator</text>
+          <text x="30" y="296" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">bloom filters — skip probe rows early</text>
+          <text x="30" y="322" font-family="Nunito" font-size="8.5" fill="#6b5b52">they only reduce data read — no plan change,</text>
+          <text x="30" y="336" font-family="Nunito" font-size="8.5" fill="#6b5b52">no operator is replaced</text>
+
+          <rect x="390" y="166" width="360" height="184" rx="14" fill="#fffdf8" stroke="#d9503f" stroke-width="2"/>
+          <text x="570" y="190" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#9a2f22">does not fit a pipeline ✗</text>
+          <text x="410" y="216" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">mid-query re-optimization — needs a place</text>
+          <text x="410" y="232" font-family="Nunito" font-size="9" fill="#9a2f22">to stop and re-run the optimizer</text>
+          <text x="410" y="256" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">adaptive join strategy switch — the probe</text>
+          <text x="410" y="272" font-family="Nunito" font-size="9" fill="#9a2f22">side is already streaming</text>
+          <text x="410" y="296" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">whole-plan re-planning — replace running</text>
+          <text x="410" y="312" font-family="Nunito" font-size="9" fill="#9a2f22">operators mid-flight</text>
+          <text x="410" y="338" font-family="Nunito" font-size="8.5" fill="#6b5b52">stage-based engines (Spark AQE) do these between materialized stages</text>
+        </svg>
+        <figcaption>Pipelined engines stream rows through operators. What fits: runtime data-reduction (filters, pruning). What doesn’t: re-planning the pipeline while it is moving.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Runtime optimization</th><th>Pipelined engine (Trino)</th><th>Stage-based engine (Spark AQE)</th></tr></thead>
+          <tbody>
+            <tr class="hot"><td>Runtime filters / dynamic filtering</td><td><strong>✓ on by default</strong></td><td>✓</td></tr>
+            <tr><td>Dynamic partition pruning</td><td>✓ (coordinator prunes partitions/splits)</td><td>✓</td></tr>
+            <tr><td>Adaptive operator (join algorithm switch)</td><td>limited</td><td>✓ between stages</td></tr>
+            <tr><td>Mid-query re-optimization</td><td>✗ — no stage barrier</td><td>✓ at shuffle boundaries</td></tr>
+            <tr><td>Feedback loops</td><td>stats / next run</td><td>✓</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. TRINO ============ -->
+  <section id="trino">
+    <div class="section-head"><span class="num b">6</span><h2>Trino's answer: dynamic filtering</h2></div>
+    <p class="lead">Trino is a pipelined OLAP engine. Its main runtime optimization is <strong>dynamic filtering</strong>: during execution it collects candidate join-key values from the build side, then pushes them as a runtime predicate into the probe-side scan — and the coordinator prunes partitions and splits.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Trino dynamic filtering. Right: build side of the join is processed first and its join-key values are collected into a set (bounded by max distinct values and max size). Left: the probe side, a table scan, receives a runtime predicate IN (values) and skips rows and splits that cannot match; the coordinator also prunes partitions or splits. On by default; EXPLAIN shows dynamicFilterAssignments and dynamicFilters.">
+          <defs>
+            <marker id="arrtr" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+          </defs>
+
+          <!-- build side -->
+          <rect x="430" y="20" width="300" height="90" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="580" y="44" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#1c6f66">build side (right input) — runs first</text>
+          <text x="580" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">process the small side of the join</text>
+          <text x="580" y="84" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">collect its join-key values into a set</text>
+          <text x="580" y="100" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">bounded: max distinct values / size per driver</text>
+
+          <line x1="580" y1="110" x2="580" y2="140" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrtr)"/>
+
+          <rect x="430" y="144" width="300" height="64" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="580" y="166" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">runtime predicate: key IN (collected values)</text>
+          <text x="580" y="186" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">sent to the probe-side scan on the same worker,</text>
+          <text x="580" y="200" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">and to the coordinator to prune partitions / splits</text>
+
+          <line x1="430" y1="176" x2="360" y2="176" stroke="#d9503f" stroke-width="2.5" marker-end="url(#arrtr)"/>
+
+          <!-- probe side -->
+          <rect x="30" y="120" width="320" height="110" rx="12" fill="#fffdf8" stroke="#8a5a44" stroke-width="1.5"/>
+          <text x="190" y="144" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">probe side (left input) — a table scan</text>
+          <rect x="50" y="156" width="280" height="28" rx="7" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="190" y="175" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">Filter: join_key IN (runtime values)</text>
+          <text x="190" y="200" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">rows and splits that cannot match are skipped before reading</text>
+          <text x="190" y="218" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">→ less data read · less network · lighter load on the source</text>
+
+          <!-- footer notes -->
+          <rect x="30" y="250" width="700" height="66" rx="10" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.5"/>
+          <text x="380" y="270" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">on by default (<tspan font-weight="700">enable-dynamic-filtering</tspan>) · disabled per session with <tspan font-weight="700">enable_dynamic_filtering</tspan></text>
+          <text x="380" y="288" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">EXPLAIN shows <tspan font-weight="700">dynamicFilterAssignments</tspan> and <tspan font-weight="700">dynamicFilters</tspan>; stats: <tspan font-weight="700">dynamicFiltersStats</tspan>, <tspan font-weight="700">dynamicFilterSplitsProcessed</tspan></text>
+          <text x="380" y="306" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">over the threshold → falls back to coarser min-max filters · inner/right joins with comparison or IS NOT DISTINCT FROM, semi-joins with IN</text>
+        </svg>
+        <figcaption>Trino dynamic filtering: the build side runs first, its join-key values become a runtime predicate pushed into the probe-side scan and to the coordinator for partition/split pruning.</figcaption>
+      </figure>
+
+      <div class="callout teal">
+        <strong>Why this fits a pipeline.</strong> Dynamic filtering does not change the plan’s shape — it only <em>reduces the data read</em>. It rides the existing pipeline: the build side finishes, the collected values become a filter on the probe-side scan. No operator is replaced, nothing is re-planned.
+      </div>
+
+      <div class="callout mustard">
+        <strong>The trade-off is bounded.</strong> Trino bounds the collection (max distinct values per driver, max size per driver, a range row limit) and falls back to min-max filters when the bound is exceeded — the runtime work never runs away. Some types are not supported for min-max (DOUBLE, REAL, unorderable) and IS NOT DISTINCT FROM has limits on those types.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What is the difference between compile-time and runtime optimization? What triggers runtime optimization?</li>
+        <li>Why is cardinality estimation the weakest link of a compile-time CBO?</li>
+        <li>Name the six families of runtime optimization, and for each what is allowed to change.</li>
+        <li>Why does a pipelined engine like Trino prefer <em>data-reducing</em> runtime optimizations over mid-query re-optimization?</li>
+        <li>How does Trino’s dynamic filtering work — what is collected, where is it pushed, and what is bounded?</li>
+        <li>Where does Calcite’s CBO stop — which of the six families is not implemented in Calcite?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Runtime Optimization — compile-time vs runtime, the six families, pipelined OLAP and Trino · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Flesh #2 · Flesh #3 · Flesh #4 · Flesh #6 · Flesh #7 · Flesh #8 · Volcano vs Cascades · Runtime Optimization · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
