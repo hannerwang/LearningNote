@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Code Generation — from query plan to native code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: interpreting the expression tree — a generic interpreter walks the And/Gt/Eq nodes per batch with dispatch and intermediate columns. Right: code generation — the tree is translated once into one tight native loop, compiled, and called like a normal function.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: interpret -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">interpret the tree</text>
+
+      <rect x="34" y="52" width="120" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="94" y="73" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">AND</text>
+      <rect x="34" y="100" width="108" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+      <text x="88" y="119" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">GT(a, 18)</text>
+      <rect x="150" y="100" width="108" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+      <text x="204" y="119" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">EQ(b, 'x')</text>
+      <line x1="94" y1="86" x2="88" y2="100" stroke="#8a5a44" stroke-width="1.3"/>
+      <line x1="94" y1="86" x2="204" y2="100" stroke="#8a5a44" stroke-width="1.3"/>
+
+      <rect x="280" y="52" width="128" height="78" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+      <text x="344" y="74" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">per batch: 3 calls</text>
+      <text x="344" y="90" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">dispatch + type check</text>
+      <text x="344" y="104" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">intermediate columns</text>
+      <text x="344" y="120" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">constant is an argument</text>
+
+      <text x="217" y="158" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the node tree is walked as DATA, every batch</text>
+      <rect x="34" y="170" width="374" height="52" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+      <text x="221" y="191" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">generic functions · intermediate arrays · no fusion</text>
+      <text x="221" y="208" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">what vectorization left behind after amortizing per-row cost</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#d9503f" stroke-width="3"/>
+
+      <!-- right: codegen -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">generate code for the tree</text>
+
+      <rect x="484" y="52" width="168" height="78" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.6"/>
+      <text x="568" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">generate once</text>
+      <text x="568" y="88" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="7.5" fill="#4d6220">for (i…) out[i] =</text>
+      <text x="568" y="101" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="7.5" fill="#4d6220">  a[i] &gt; 18 &amp;&amp; b[i]=='x';</text>
+      <text x="568" y="120" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">types + constants baked in</text>
+
+      <line x1="652" y1="90" x2="678" y2="90" stroke="#4d6220" stroke-width="1.5"/>
+      <rect x="680" y="52" width="150" height="78" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.6"/>
+      <text x="755" y="74" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">LLVM / compiler</text>
+      <text x="755" y="90" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">→ native machine code</text>
+      <text x="755" y="104" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">register alloc · SIMD</text>
+      <text x="755" y="120" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">call it like any function</text>
+
+      <text x="656" y="158" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the plan is turned into a FUNCTION, once</text>
+      <rect x="484" y="170" width="346" height="52" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="657" y="191" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">one tight loop · no dispatch · no intermediates · fused</text>
+      <text x="657" y="208" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">the CPU runs a flat specialized loop at full speed</text>
+    </svg>
+    <div class="kicker">Execution engine · from plan-as-data to plan-as-code</div>
+    <h1>Code <span class="accent">Generation</span></h1>
+    <p class="sub">A query plan is <em>data</em>. Code generation turns that data into <strong>native code</strong> — compile the expression once into a tight loop, and run it at full speed.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> query plan = data → compile that data into a function → run the function.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a class="here" href="#top">Code Generation</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#problem">The problem: the plan is data, but it needs to run</a></li>
+      <li><a href="#interpret">What interpreting an expression looks like</a></li>
+      <li><a href="#generate">What codegen produces</a></li>
+      <li><a href="#granularity">Two granularities: expression vs whole-pipeline</a></li>
+      <li><a href="#template">A third mechanism: template specialization</a></li>
+      <li><a href="#wild">What’s actually in the wild</a></li>
+      <li><a href="#wins">Why it’s fast</a></li>
+      <li><a href="#tradeoffs">Why it’s not free</a></li>
+      <li><a href="#vectorized">How codegen and vectorization relate</a></li>
+      <li><a href="#doris">In Doris terms</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. PROBLEM ============ -->
+  <section id="problem">
+    <div class="section-head"><span class="num o">1</span><h2>The problem: the plan is data, but it needs to run</h2></div>
+    <p class="lead">Every query is different, but the engine is one fixed compiled C++ binary. How does a generic binary run <em>your</em> arbitrary tree of expressions?</p>
+    <div class="panel">
+      <p>A query plan is a tree of expressions and operators:</p>
+      <pre><code>Filter( (a &gt; 18) AND (b = 'x') )
+   over Scan(users)</code></pre>
+      <p>The engine has a function <code>Gt&lt;Int64&gt;()</code>, a function <code>And()</code>, a function <code>Eq&lt;String&gt;()</code>. What it does <strong>not</strong> have is a function for <em>this exact combination</em>.</p>
+      <p>So there are two ways to bridge "a tree of expression nodes" → "the CPU runs something":</p>
+
+      <div class="two-col">
+        <div class="col-card bad">
+          <h4>A · Interpret the tree</h4>
+          <p style="margin:0;font-size:.95rem">Keep walking the node tree at runtime — dispatch to the right generic function for each node, each batch.</p>
+        </div>
+        <div class="col-card good">
+          <h4>B · Generate code for the tree</h4>
+          <p style="margin:0;font-size:.95rem">Emit C++ or LLVM IR <em>for this specific expression</em>, compile it to native machine code, and call the result like an ordinary function.</p>
+        </div>
+      </div>
+
+      <div class="callout teal">
+        <strong>Code generation (codegen) is B.</strong> Instead of interpreting the plan as data on every batch, you translate the plan into native code once — and then the CPU runs that flat code at full speed.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. INTERPRET ============ -->
+  <section id="interpret">
+    <div class="section-head"><span class="num t">2</span><h2>What interpreting an expression looks like</h2></div>
+    <p class="lead">Here's the expression tree for <code class="inl">(a &gt; 18) AND (b = 'x')</code>:</p>
+    <div class="panel">
+      <pre><code>        AND
+        ├── GT(col(a), 18)
+        └── EQ(col(b), 'x')</code></pre>
+
+      <p>An interpreter evaluates it generically — for every batch it walks the tree and calls the generic function of each node:</p>
+      <pre><code>for (i = 0; i &lt; 4096; i++) {
+    // walk the tree: virtual call per node, per row (or per batch)
+    left  = gt_fn(a[i], 18);   // virtual dispatch + type check
+    right = eq_fn(b[i], 'x');  // virtual dispatch + type check
+    out[i] = and_fn(left, right);
+}</code></pre>
+
+      <p>Even after <a href="vectorized-execution.html">vectorization</a> (the previous page), what's left is:</p>
+      <div class="steps">
+        <div class="step why"><b>Dispatch.</b> Each node still goes through a generic function call — the engine doesn't know it's <code>GT</code> until runtime.</div>
+        <div class="step how"><b>Intermediate columns.</b> Each node reads its column and writes a result column — memory traffic between nodes.</div>
+        <div class="step how"><b>Constants as arguments.</b> <code>18</code> is a runtime parameter, not a compile-time immediate.</div>
+        <div class="step solved"><b>Type checks remain.</b> Checks the planner already resolved are still visible as branches.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. GENERATE ============ -->
+  <section id="generate">
+    <div class="section-head"><span class="num m">3</span><h2>What codegen produces</h2></div>
+    <p class="lead">With codegen, the engine inspects the tree once, sees the types (<code>a</code> is <code>Int64</code>, <code>b</code> is <code>String</code>, <code>18</code> is a constant), and emits <strong>exactly</strong> this:</p>
+    <div class="panel">
+      <pre><code>// generated for THIS expression only
+for (i = 0; i &lt; 4096; i++) {
+    out[i] = (a[i] &gt; 18) &amp;&amp; (b[i] == 'x');
+}</code></pre>
+
+      <div class="callout teal">
+        No dispatch. No intermediate arrays. Constants baked in. Types fixed. <strong>One pass over the data.</strong>
+      </div>
+
+      <p>This is the same "flat array loop" from vectorized execution — codegen takes the final step of eliminating the <em>generic</em> wrapper entirely and generating a <em>specialized</em> loop.</p>
+
+      <p>With LLVM it's emitted as IR and JIT-compiled:</p>
+      <pre><code>%1 = load i64, ptr %a_i
+%2 = icmp sgt i64 %1, 18
+br i1 %2, label %check_b, label %next</code></pre>
+      <p>LLVM handles register allocation, inlining, SIMD autovectorization — you write the specialization, LLVM writes the machine code.</p>
+    </div>
+  </section>
+
+  <!-- ============ 4. GRANULARITY ============ -->
+  <section id="granularity">
+    <div class="section-head"><span class="num t">4</span><h2>Two granularities — know both</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Left: expression-level codegen compiles each expression subtree — saves dispatch and intermediate columns inside an expression. Right: whole-pipeline codegen compiles a chain of operators into one loop — no materialization between operators.">
+          <defs>
+            <marker id="arrg" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- expression level -->
+          <rect x="10" y="10" width="360" height="280" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="190" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">expression-level codegen</text>
+          <rect x="30" y="52" width="140" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="100" y="73" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Scan → batch</text>
+          <line x1="170" y1="69" x2="196" y2="69" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrg)"/>
+          <rect x="198" y="52" width="150" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="273" y="73" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">Filter (generated expr)</text>
+          <line x1="190" y1="92" x2="190" y2="108" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrg)"/>
+          <rect x="106" y="110" width="160" height="38" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="186" y="127" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">one generated loop</text>
+          <text x="186" y="140" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">a[i] &gt; 18 &amp;&amp; b[i]=='x'</text>
+          <text x="186" y="172" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">compile each expression subtree</text>
+          <text x="186" y="196" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">saves: dispatch + intermediate</text>
+          <text x="186" y="214" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">columns inside an expression</text>
+          <text x="186" y="248" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">Postgres JIT · Impala expressions</text>
+
+          <!-- whole pipeline -->
+          <rect x="390" y="10" width="360" height="280" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="570" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">whole-pipeline codegen</text>
+          <rect x="410" y="52" width="150" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="485" y="73" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">filter + aggregate</text>
+          <line x1="560" y1="69" x2="586" y2="69" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrg)"/>
+          <rect x="588" y="52" width="146" height="34" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="661" y="73" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">ONE generated loop</text>
+          <line x1="570" y1="94" x2="570" y2="110" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrg)"/>
+          <rect x="420" y="112" width="300" height="44" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="570" y="130" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8" fill="#8a6a1a">sum = 0; for (i…) if (age[i]&gt;18) sum += age[i];</text>
+          <text x="570" y="146" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">no Filter block, no Aggregate block, no copy between them</text>
+          <text x="570" y="182" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">compile a chain of operators into one loop</text>
+          <text x="570" y="206" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">saves: materialization between</text>
+          <text x="570" y="224" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">operators — full fusion</text>
+          <text x="570" y="258" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">Spark whole-stage · HyPer · Impala</text>
+        </svg>
+        <figcaption>Expression-level codegen specializes one expression; whole-pipeline codegen fuses the entire operator chain into a single loop.</figcaption>
+      </figure>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Granularity</th><th>What gets compiled</th><th>What it saves</th><th>Who does it</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Expression-level</strong></td><td>Each expression subtree</td><td>dispatch + intermediate columns inside an expression</td><td>Postgres JIT, Impala expressions</td></tr>
+            <tr><td><strong>Whole-pipeline / whole-stage</strong></td><td>A chain of operators into one loop</td><td>everything above, plus <strong>no materialization between operators</strong></td><td>Spark whole-stage, HyPer, Impala</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <strong>Whole-stage codegen for</strong> <code>SELECT sum(age) FROM t WHERE age &gt; 18</code>:
+      </div>
+      <pre><code>int64_t sum = 0;
+for (int i = 0; i &lt; n; i++) {
+    if (age[i] &gt; 18) sum += age[i];
+}
+return sum;</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 5. TEMPLATE ============ -->
+  <section id="template">
+    <div class="section-head"><span class="num o">5</span><h2>A third mechanism: template specialization</h2></div>
+    <p class="lead">There's a middle ground that avoids a JIT compiler entirely. C++ templates generate specialized code <strong>at compile time</strong>.</p>
+    <div class="panel">
+      <p>If you know the type and nullability at <em>plan</em> time, you can <code>switch</code> over the few combinations and call a <strong>templated</strong> C++ function:</p>
+      <pre><code>switch (type) {
+  case INT64:  return filter_gt&lt;int64_t&gt;(col, 18);
+  case INT32:  return filter_gt&lt;int32_t&gt;(col, 18);
+}</code></pre>
+      <p><code>filter_gt&lt;int64_t&gt;</code> is already specialized machine code because the compiler generated it for <code>int64_t</code>.</p>
+      <div class="steps">
+        <div class="step solved"><b>You get:</b> specialization without the cost, dependency, or risk of LLVM.</div>
+        <div class="step why"><b>The price:</b> you can only specialize over what you <em>anticipated</em> — types, nullability — not arbitrary expressions or constants.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. WILD ============ -->
+  <section id="wild">
+    <div class="section-head"><span class="num p">6</span><h2>What’s actually in the wild</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Engine</th><th>Approach</th></tr></thead>
+          <tbody>
+            <tr><td><strong>PostgreSQL (v11+)</strong></td><td>LLVM JIT for expressions + tuple “deforming” — opt-in, for large/expensive queries</td></tr>
+            <tr><td><strong>Impala</strong></td><td>LLVM JIT for expressions and whole tuples — the pioneer</td></tr>
+            <tr><td><strong>Spark</strong></td><td>Whole-stage codegen → generated Java source, compiled at runtime</td></tr>
+            <tr><td><strong>HyPer / Umbra</strong></td><td>Whole-query data-centric compilation → C++</td></tr>
+            <tr><td><strong>ClickHouse</strong></td><td>Vectorized engine + heavy C++ template specialization; no LLVM JIT</td></tr>
+            <tr><td><strong>DuckDB</strong></td><td>Vectorized engine + template specialization; no JIT</td></tr>
+            <tr><td><strong>Doris</strong></td><td>Vectorized engine (<code>Block</code> / <code>ColumnVector</code>) + templated C++ kernels; <strong>no LLVM JIT</strong> in the BE today</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        Notice the pattern: <strong>the engines that went fully vectorized mostly did not need a JIT.</strong> Vectorization already amortizes per-row overhead over 4096 rows. Codegen's remaining win — fusing expressions/operators and eliminating intermediate arrays — often isn't worth the compile-latency and complexity once the loop is already a flat SIMD loop.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. WINS ============ -->
+  <section id="wins">
+    <div class="section-head"><span class="num o">7</span><h2>Why it’s fast</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Win</th><th>What it removes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>No interpretation cost</strong></td><td>one generated loop instead of a walk over a node tree</td></tr>
+            <tr><td><strong>No intermediate materialization</strong></td><td><code>(a[i] &gt; 18) &amp;&amp; (b[i] == 'x')</code> keeps the boolean in a register, not in a new column</td></tr>
+            <tr><td><strong>Constants and types baked in</strong></td><td><code>18</code> is an immediate operand; no type check</td></tr>
+            <tr><td><strong>Operator fusion</strong></td><td>whole-stage codegen eliminates block hand-offs between operators</td></tr>
+            <tr><td><strong>Everything the vectorized loop had</strong></td><td>contiguous arrays → prefetch, SIMD, branchless</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num t">8</span><h2>Why it’s not free</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Cost</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Compile latency</strong></td><td>LLVM JIT is ~milliseconds to tens of milliseconds per expression. A 5 ms query can't afford it. Mitigated by a <strong>code cache</strong> (compiled once per expression shape, reused across queries — how Postgres and Impala avoid recompiling) and by only compiling "expensive enough" queries.</td></tr>
+            <tr><td><strong>Complexity + debuggability</strong></td><td>A crash in generated code has no stack trace you recognize. Generated code is hard to step through.</td></tr>
+            <tr><td><strong>LLVM dependency</strong></td><td>Big library, build time, ABI coupling.</td></tr>
+            <tr><td><strong>Security (JIT hardening)</strong></td><td>You are producing executable pages at runtime: make them read-only after writing (W^X); generated constants are a <strong>JIT-spraying</strong> surface. One reason many engines avoid it.</td></tr>
+            <tr><td><strong>Diminishing returns after vectorization</strong></td><td>The remaining gap is smaller than it was against a row-at-a-time interpreter.</td></tr>
+            <tr><td><strong>Correctness risk</strong></td><td>Specialized code paths are code paths; they need their own testing.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. RELATION ============ -->
+  <section id="vectorized">
+    <div class="section-head"><span class="num p">9</span><h2>How codegen and vectorization relate</h2></div>
+    <div class="panel">
+      <div class="two-col">
+        <div class="col-card">
+          <h4>Vectorization</h4>
+          <p style="margin:0;font-size:.95rem">Attacks <strong>per-row overhead</strong>: batch of 4096, SIMD, branchless, cache-friendly. It does <em>not</em> fuse operators or eliminate generic dispatch inside expressions.</p>
+        </div>
+        <div class="col-card">
+          <h4>Codegen</h4>
+          <p style="margin:0;font-size:.95rem">Attacks <strong>genericity</strong>: no tree-walking, no intermediate columns, operator fusion, constants baked in. It does <em>not</em> by itself make loops SIMD-friendly.</p>
+        </div>
+      </div>
+      <div class="callout olive">
+        They're <strong>complementary, not competing</strong>. Combining both (Impala, Spark) is the ideal: generated code that runs on column batches. After the vectorized engine landed, several engines found the vectorized+template path enough and skipped the JIT.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">10</span><h2>In Doris terms</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Point</th><th>In Doris</th></tr></thead>
+          <tbody>
+            <tr><td>JIT / LLVM</td><td>None — <code>be/src</code> has no <code>codegen</code>/<code>llvm</code> machinery</td></tr>
+            <tr><td>Specialization</td><td><strong>C++ templates</strong> at build time — e.g. <code>filter_gt&lt;Int64&gt;</code>-style kernels picked by a <code>switch</code> on column type (<code>ColumnVector</code>, <code>VectorizedFnCall</code>)</td></tr>
+            <tr><td>Expression execution</td><td><code>VectorizedFnCall</code> — a column-in / column-out call, dispatched per <em>batch</em>, which is the cheap version of what codegen would remove for you</td></tr>
+            <tr><td>Fusion</td><td>Happens through the vectorized pipeline (<code>Block</code>s of <code>ColumnVector</code>s), not through generated code</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        So if someone says “Doris does code generation,” the accurate statement is: it <em>specializes</em> via templates and vectorized kernels, not via a JIT.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What problem does codegen solve that vectorization does not?</li>
+        <li>What does the generated loop look like for <code>WHERE a &gt; 18 AND b = 'x'</code>, and what did interpretation do instead?</li>
+        <li>What's the difference between expression-level and whole-stage/whole-pipeline codegen?</li>
+        <li>How does template specialization approximate codegen without a JIT? What can it not specialize over?</li>
+        <li>Why have most vectorized engines (ClickHouse, DuckDB, Doris) skipped LLVM JIT?</li>
+        <li>Name three costs that make codegen a bad fit for a 1 ms OLTP query.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Code Generation — from query plan to native code · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a> · <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+  </footer>
+
+</div>
+</body>
+</html>
