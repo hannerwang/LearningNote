@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline Execution — scheduling operators on a small thread pool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: thread-per-operator model — each operator owns a thread and blocking queues between operators; many threads sit idle while waiting. Right: pipeline engine — a small pool of worker threads picks runnable PipelineTasks; a task blocked on a dependency yields the thread and is rescheduled when the dependency is satisfied.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: thread per operator -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">thread per operator</text>
+
+      <rect x="28" y="52" width="78" height="30" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.3"/>
+      <text x="67" y="72" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">T1 Scan</text>
+      <rect x="122" y="52" width="78" height="30" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.3"/>
+      <text x="161" y="72" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">T2 Filter</text>
+      <rect x="216" y="52" width="78" height="30" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.3"/>
+      <text x="255" y="72" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">T3 Probe</text>
+      <rect x="310" y="52" width="86" height="30" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.3"/>
+      <text x="353" y="72" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">T4 Aggregate</text>
+
+      <rect x="106" y="88" width="16" height="18" rx="4" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+      <rect x="200" y="88" width="16" height="18" rx="4" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+      <rect x="294" y="88" width="16" height="18" rx="4" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+      <text x="360" y="102" text-anchor="middle" font-family="Nunito" font-size="7" fill="#8a6a1a">blocking queues</text>
+
+      <text x="217" y="136" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">operators × buckets × queries → explosion of threads</text>
+      <rect x="28" y="150" width="368" height="70" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+      <text x="212" y="171" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">idle threads park on empty queues</text>
+      <text x="212" y="189" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">a waiting operator HOLDS its thread → starvation / deadlock</text>
+      <text x="212" y="207" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">one queue buffering blocks between every pair of operators</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#d9503f" stroke-width="3"/>
+
+      <!-- right: pipeline -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">pipeline engine</text>
+
+      <rect x="484" y="52" width="150" height="54" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="559" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">worker pool</text>
+      <text x="559" y="87" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">≈ number of cores</text>
+      <text x="559" y="100" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">threads, fixed size</text>
+
+      <rect x="652" y="52" width="178" height="54" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+      <text x="741" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">runnable PipelineTasks</text>
+      <text x="741" y="87" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">source → operators → sink</text>
+      <text x="741" y="100" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">one per bucket / instance</text>
+
+      <text x="656" y="132" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">a task blocked on a dependency YIELDS — no thread held</text>
+
+      <rect x="484" y="146" width="346" height="76" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.4"/>
+      <text x="657" y="167" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">Dependency: finish · data · memory</text>
+      <text x="657" y="185" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">dependency satisfied → task becomes runnable again</text>
+      <text x="657" y="203" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">scheduler picks the next runnable task (time slice)</text>
+      <text x="657" y="216" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">no thread starvation → deadlock-free by construction</text>
+    </svg>
+    <div class="kicker">Execution engine · scheduling operators on a small thread pool</div>
+    <h1>Pipeline <span class="accent">Execution</span></h1>
+    <p class="sub">Vectorized execution chose the <em>shape</em> of data; codegen chose <em>how</em> an expression becomes code. Pipeline execution chooses <strong>who runs which operator, on which thread, when</strong>.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> replace <strong>one thread per operator</strong> with <strong>small resumable tasks</strong> scheduled cooperatively on a fixed pool of worker threads, where a blocked task yields its thread to the scheduler.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a class="here" href="#top">Pipeline Execution</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#question">The question pipeline execution answers</a></li>
+      <li><a href="#pipeline">What a pipeline is</a></li>
+      <li><a href="#cooperative">How a task runs — cooperative scheduling</a></li>
+      <li><a href="#walk">A concrete walk-through</a></li>
+      <li><a href="#name">Why it’s called “pipeline”</a></li>
+      <li><a href="#benefits">Benefits and costs</a></li>
+      <li><a href="#layers">Where it sits relative to the other two lessons</a></li>
+      <li><a href="#doris">In Doris terms</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. QUESTION ============ -->
+  <section id="question">
+    <div class="section-head"><span class="num o">1</span><h2>The question pipeline execution answers</h2></div>
+    <p class="lead">A query can use many cores, but some operators must wait for others. Who runs what, on which thread, and when?</p>
+    <div class="panel">
+      <p>Say the plan is:</p>
+      <pre><code>[Scan] → [Filter] → [HashJoinProbe] → [Aggregate] → [Output]</code></pre>
+      <p>and there's a hash join with a build side:</p>
+      <pre><code>[Scan B] → [HashJoinBuild]   ← must finish before probe can run</code></pre>
+
+      <p>The old design answered this with a <strong>thread per operator</strong> and a blocking queue between them:</p>
+      <pre><code>Thread 1: Scan → [blocking queue] → thread 2: Filter → [blocking queue] → thread 3: Probe → ...</code></pre>
+
+      <div class="two-col">
+        <div class="col-card bad">
+          <h4>Thread-per-operator problems</h4>
+          <ul style="margin:0;padding-left:1.1em;font-size:.95rem">
+            <li><strong>Thread count explodes</strong> — operators × parallel instances × concurrent queries</li>
+            <li><strong>Blocking threads</strong> — a thread sleeps on an empty queue or a not-yet-finished build</li>
+            <li><strong>Deadlock / starvation risk</strong> — every waiting operator holds a thread</li>
+            <li><strong>Heavy buffering</strong> — a queue of blocks between every pair of operators</li>
+            <li><strong>Coarse scheduling</strong> — the OS decides, not the engine</li>
+          </ul>
+        </div>
+        <div class="col-card good">
+          <h4>Pipeline execution fixes this</h4>
+          <p style="margin:0;font-size:.95rem">Operators become <strong>tasks</strong> scheduled <em>cooperatively</em> on a small pool of worker threads. A task that has to wait <strong>yields its thread</strong> back to the scheduler and is resumed when what it waits on is ready.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. WHAT A PIPELINE IS ============ -->
+  <section id="pipeline">
+    <div class="section-head"><span class="num t">2</span><h2>What a pipeline is</h2></div>
+    <p class="lead">A <strong>pipeline</strong> is a linear chain of operators that can run back-to-back without stopping.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 780 300" role="img" aria-label="A plan with a hash join build: the build pipeline runs first, its completion satisfies a dependency, then the probe pipeline's tasks become runnable. A blocking operator splits the plan into separate pipelines.">
+          <defs>
+            <marker id="arrp" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- pipeline A -->
+          <rect x="14" y="14" width="752" height="96" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="36" y="38" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">Pipeline A — build side</text>
+          <rect x="36" y="50" width="120" height="38" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="96" y="73" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Scan B (source)</text>
+          <line x1="156" y1="69" x2="190" y2="69" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrp)"/>
+          <rect x="192" y="50" width="170" height="38" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="277" y="68" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">HashJoinBuildSink</text>
+          <text x="277" y="81" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">blocking — builds the hash table</text>
+
+          <text x="470" y="62" font-family="Nunito" font-size="9" fill="#6b5b52">16 parallel instances → 16 PipelineTasks.</text>
+          <text x="470" y="78" font-family="Nunito" font-size="9" fill="#6b5b52">When all finish → the build dependency is satisfied.</text>
+          <text x="470" y="96" font-family="Nunito" font-size="8.5" fill="#9a2f22">this is what SPLITS the plan into two pipelines</text>
+
+          <!-- dependency arrow -->
+          <line x1="277" y1="110" x2="277" y2="146" stroke="#d9503f" stroke-width="2.4" marker-end="url(#arrp)"/>
+          <rect x="300" y="118" width="210" height="26" rx="7" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.3"/>
+          <text x="405" y="135" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">Dependency: join build finished</text>
+
+          <!-- pipeline B -->
+          <rect x="14" y="150" width="752" height="136" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="36" y="174" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">Pipeline B — probe side</text>
+          <rect x="36" y="188" width="120" height="38" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="96" y="211" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Scan A (source)</text>
+          <line x1="156" y1="207" x2="186" y2="207" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrp)"/>
+          <rect x="188" y="188" width="130" height="38" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="253" y="211" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">HashJoinProbe</text>
+          <line x1="318" y1="207" x2="348" y2="207" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrp)"/>
+          <rect x="350" y="188" width="150" height="38" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="425" y="211" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Aggregate</text>
+          <line x1="500" y1="207" x2="530" y2="207" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrp)"/>
+          <rect x="532" y="188" width="120" height="38" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="592" y="211" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Output (sink)</text>
+
+          <text x="390" y="252" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">before the dependency: these 16 tasks are BLOCKED — but they hold no thread</text>
+          <text x="390" y="270" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">a batch flows source → probe → aggregate → sink in ONE time slice — no queue between operators</text>
+        </svg>
+        <figcaption>A blocking operator (join build) splits the plan into pipelines. Completion satisfies a dependency that makes the next pipeline’s tasks runnable.</figcaption>
+      </figure>
+
+      <pre><code>  Source ──▶ Operator ──▶ Operator ──▶ Sink
+  (Scan)     (Filter)    (Project)    (Exchange / Output)</code></pre>
+      <div class="steps">
+        <div class="step why"><b>Source</b> produces data — table scan, exchange receiver, values.</div>
+        <div class="step how"><b>Sink</b> consumes data — exchange sender, join build, sort, result writer.</div>
+        <div class="step solved"><b>Middle operators</b> transform data — filter, project, aggregate.</div>
+      </div>
+      <div class="callout">
+        A <strong>blocking operator</strong> (hash join build, sort) breaks the chain — the downstream part cannot start until the upstream part has finished. So the engine cuts the plan at blocking boundaries:
+      </div>
+      <pre><code>Pipeline A:  Scan B ─▶ HashJoinBuildSink          ──┐  (build)
+                                                    │  dependency
+Pipeline B:  Scan A ─▶ HashJoinProbe ─▶ Aggregate ─▶ Output   (probe)</code></pre>
+      <p>Each pipeline is instantiated N times (one per bucket / parallel instance): a <strong>PipelineTask</strong>. A task owns the local state of the pipeline instance and holds <strong>dependencies</strong> from the pipeline that must finish first.</p>
+    </div>
+  </section>
+
+  <!-- ============ 3. COOPERATIVE ============ -->
+  <section id="cooperative">
+    <div class="section-head"><span class="num m">3</span><h2>How a task runs — cooperative scheduling</h2></div>
+    <p class="lead">A <code class="inl">PipelineTask</code> doesn't sit on a thread. It's a resumable state machine that the scheduler runs in time slices.</p>
+    <div class="panel">
+      <pre><code>task.run():
+    while (time left in this slice):
+        if (task is blocked on a dependency):     # join build not done, buffer empty, memory limit
+            mark blocked; yield to scheduler
+            return
+        pull one Block from upstream
+        run operators: filter → project → sink
+        if (no more input):
+            finish; mark downstream dependency satisfied
+            return</code></pre>
+
+      <div class="steps">
+        <div class="step why"><b>Worker threads are fixed.</b> A small pool (≈ configured cores, not operators). Many tasks share them.</div>
+        <div class="step how"><b>Blocking is cooperative.</b> The task itself reports “I'm blocked” and <strong>returns the thread</strong> to the scheduler — it isn't parked by the OS. A blocked task costs nothing: no thread held.</div>
+        <div class="step solved"><b>No starvation deadlock.</b> Because waiting tasks don't hold threads, the producer of what they wait on can always get a thread to run.</div>
+      </div>
+
+      <div class="callout teal">
+        Fine-grained: the scheduler can prioritize, time-slice fairly, and re-dispatch tasks when they become runnable. Think <strong>green threads / coroutines built into the execution model</strong>, with dependencies as the yield / wake conditions.
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Dependency</th><th>Waits for</th></tr></thead>
+          <tbody>
+            <tr><td><strong>finish dependency</strong></td><td>“pipeline X finished” (e.g. join build done)</td></tr>
+            <tr><td><strong>data dependency</strong></td><td>“there's a batch available in the exchange buffer”</td></tr>
+            <tr><td><strong>memory dependency</strong></td><td>“the memory limiter allows more”</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. WALK ============ -->
+  <section id="walk">
+    <div class="section-head"><span class="num t">4</span><h2>A concrete walk-through</h2></div>
+    <p class="lead">Query: <code class="inl">SELECT ... FROM A JOIN B ON A.id = B.id GROUP BY ...</code></p>
+    <div class="panel">
+      <pre><code>Pipeline 1: Scan B ─▶ HashJoinBuildSink              (build side, finishes → sets dependency)
+Pipeline 2: Scan A ─▶ HashJoinProbe ─▶ HashAggregateSink ─▶ Output</code></pre>
+
+      <div class="steps">
+        <div class="step why"><b>Step 1 — build.</b> Pipeline 1 has no dependency, so it runs first. Say 16 parallel instances → 16 <code>PipelineTask</code>s. Each builds its hash table; when all 16 finish, the build dependency is satisfied.</div>
+        <div class="step how"><b>Step 2 — wake.</b> Pipeline 2's 16 tasks were blocked on that dependency. They are <strong>not</strong> threads sitting idle — just entries in the task table, blocked. When the dependency flips, the scheduler marks them runnable and worker threads pick them up.</div>
+        <div class="step solved"><b>Step 3 — one slice.</b> <code>Scan A → Probe → Aggregate</code> runs source → operators → sink in one time slice, so a batch flows through 3 operators before hitting the sink — no intermediate queue, no extra thread.</div>
+      </div>
+
+      <div class="two-col">
+        <div class="col-card bad">
+          <h4>Thread-per-operator</h4>
+          <p style="margin:0;font-size:.95rem">16 build + 16 scan + 16 probe + 16 aggregate threads, plus 48 blocking queues.</p>
+        </div>
+        <div class="col-card good">
+          <h4>Pipeline engine</h4>
+          <p style="margin:0;font-size:.95rem"><strong>~cores threads</strong>, 32 tasks.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. NAME ============ -->
+  <section id="name">
+    <div class="section-head"><span class="num p">5</span><h2>Why it’s called “pipeline”</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b>Meaning 1 — the assembly line.</b> Data flows through a pipeline of operators: source → filter → project → sink. With no blocking-queue hand-off, the chain runs as one continuous flow.</div>
+        <div class="step how"><b>Meaning 2 — like a CPU pipeline.</b> Different stages overlap in time; the SQL equivalent of an instruction pipeline, except the parallelism is across threads and partitions.</div>
+      </div>
+      <div class="callout olive">
+        This is distinct from the older Doris “Volcano” / blocking-queue engine: same vectorized operators underneath, a different scheduler. Doris's <strong>Pipeline Engine</strong> replaced the per-operator-thread model.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. BENEFITS ============ -->
+  <section id="benefits">
+    <div class="section-head"><span class="num o">6</span><h2>Benefits and costs</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Benefits</th><th>Costs</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Bounded threads</strong> — pools sized by cores, not by operators</td><td><strong>Complexity</strong> — every operator must be non-blocking / resumable; it needs a <code>State</code> machine</td></tr>
+            <tr><td><strong>No idle threads</strong> — a blocked task holds no thread</td><td><strong>Cooperative yield overhead</strong> — time-slicing and dependency bookkeeping per slice</td></tr>
+            <tr><td><strong>Deadlock-free / no starvation</strong> by construction</td><td><strong>Harder to debug</strong> — a “stack trace” is a task state, not a thread stack</td></tr>
+            <tr><td><strong>Fine-grained scheduling</strong> — priority, fairness, skew handling</td><td><strong>Needs dependency management</strong> in every operator pair</td></tr>
+            <tr><td><strong>Less memory</strong> — fewer queues buffering blocks between operators</td><td><strong>Tuning</strong> — time slice, task queue size, parallel instance count</td></tr>
+            <tr><td><strong>Better CPU utilization</strong> — threads always busy with runnable work</td><td><strong>Not free for tiny queries</strong> — task setup/teardown has cost</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num m">7</span><h2>Where it sits relative to the other two lessons</h2></div>
+    <p class="lead">Three orthogonal knobs, and a modern engine picks each independently.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Question it answers</th><th>Doris choice</th></tr></thead>
+          <tbody>
+            <tr><td><a href="vectorized-execution.html"><strong>Vectorized execution</strong></a></td><td>What shape is data between operators?</td><td><code>Block</code> of <code>ColumnVector</code>s (batch of 4096)</td></tr>
+            <tr><td><a href="code-generation.html"><strong>Code generation</strong></a></td><td>How does an expression become code?</td><td>C++ templates + <code>VectorizedFnCall</code> (no JIT)</td></tr>
+            <tr class="hot"><td><strong>Pipeline execution</strong></td><td>How are operators scheduled on threads?</td><td>Pipeline engine: <code>PipelineTask</code> + <code>Dependency</code> + <code>TaskScheduler</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        Pipeline execution is <strong>not</strong> an alternative to vectorization — it is what carries the vectorized <code>Block</code>s through the operator chain without blocking queues and thread-per-operator. That's why in Doris the vectorized operators (<code>ScanOperator</code>, <code>FilterOperator</code>, <code>HashJoinProbeOperator</code>, …) are all registered into a <code>Pipeline</code> and run by <code>PipelineTask</code>s.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">8</span><h2>In Doris terms</h2></div>
+    <div class="panel">
+      <p>All under <code class="inl">be/src/exec/pipeline/</code>:</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Concept</th><th>File / class</th></tr></thead>
+          <tbody>
+            <tr><td>A pipeline</td><td><code>pipeline.h</code> — <code>Pipeline</code> (source + operators + sink)</td></tr>
+            <tr><td>A runnable instance of a pipeline</td><td><code>pipeline_task.h</code> — <code>PipelineTask</code>, with a <code>State</code> enum (running / blocked / finished)</td></tr>
+            <tr><td>The thing a task waits on</td><td><code>dependency.h</code> — <code>Dependency</code>, <code>CountedFinishDependency</code></td></tr>
+            <tr><td>Runnable task scheduling</td><td><code>task_queue.h</code>, <code>task_scheduler.h</code> — <code>TaskScheduler</code>, <code>HybridTaskScheduler</code></td></tr>
+            <tr><td>Query/fragment context holding the pipelines</td><td><code>pipeline_fragment_context.h</code> — <code>PipelineFragmentContext</code></td></tr>
+            <tr><td>Shared state across tasks in a fragment</td><td><code>shared_state.h</code> — <code>SharedState</code> (e.g. join build state)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        The mapping: <code>PipelineFragmentContext</code> builds <code>Pipeline</code>s from the plan, splits them at blocking operators, instantiates <code>PipelineTask</code>s, wires <code>Dependency</code>s, and <code>TaskScheduler</code> dispatches runnable tasks to worker threads. A task that blocks on a dependency yields, and the scheduler brings it back when the dependency is satisfied.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What problem does pipeline execution solve that vectorization and codegen don't?</li>
+        <li>Why does the thread-per-operator model blow up in threads and risk deadlock?</li>
+        <li>What is a pipeline, and what splits a plan into multiple pipelines?</li>
+        <li>What is a <code>PipelineTask</code>, a <code>Dependency</code>, and how does “cooperative blocking” work?</li>
+        <li>Why is “blocking a task” cheaper than “blocking a thread”?</li>
+        <li>How many threads does a pipeline engine use for a query with 16 buckets and 10 operators?</li>
+        <li>How do vectorized execution, codegen, and pipeline execution relate — which are orthogonal?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Pipeline Execution — scheduling operators on a small thread pool · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a> · <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+  </footer>
+
+</div>
+</body>
+</html>
