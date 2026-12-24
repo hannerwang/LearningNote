@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vectorized Execution — one row at a time vs a batch at a time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: row-at-a-time execution — a worker carries one screw across the factory floor each time, hand-off overhead per row. Right: vectorized execution — a cart of 1000 screws crosses once, and the CPU turns 8 identical screws in parallel with SIMD.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: row at a time -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">one row at a time</text>
+
+      <rect x="34" y="56" width="110" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="89" y="77" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Scan</text>
+      <text x="89" y="92" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">next() → 1 row</text>
+      <line x1="144" y1="83" x2="176" y2="83" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="178" y="56" width="110" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="233" y="77" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Filter</text>
+      <text x="233" y="92" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">age &gt; 18</text>
+      <line x1="288" y1="83" x2="320" y2="83" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="322" y="56" width="80" height="54" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="362" y="77" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">Project</text>
+      <text x="362" y="92" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">1 row</text>
+
+      <text x="217" y="138" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">row 1 → row 2 → row 3 → … → row 100,000,000</text>
+      <rect x="34" y="150" width="366" height="66" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="217" y="172" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">per row: virtual call · load struct · branch · copy</text>
+      <text x="217" y="190" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">the useful comparison is ~20% of the work</text>
+      <text x="217" y="207" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">overhead paid 100,000,000 times</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#d9503f" stroke-width="3"/>
+
+      <!-- right: vectorized -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">a batch at a time</text>
+
+      <rect x="484" y="56" width="104" height="54" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+      <text x="536" y="76" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Scan</text>
+      <text x="536" y="91" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">next() → Block</text>
+      <text x="536" y="103" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">4096 rows, columnar</text>
+      <line x1="588" y1="83" x2="612" y2="83" stroke="#4d6220" stroke-width="1.5"/>
+      <rect x="614" y="56" width="104" height="54" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+      <text x="666" y="76" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Filter</text>
+      <text x="666" y="91" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">whole column at once</text>
+      <text x="666" y="103" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">SIMD, branchless</text>
+      <line x1="718" y1="83" x2="742" y2="83" stroke="#4d6220" stroke-width="1.5"/>
+      <rect x="744" y="56" width="94" height="54" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2"/>
+      <text x="791" y="76" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Project</text>
+      <text x="791" y="91" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">Block</text>
+      <text x="791" y="103" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">selected rows</text>
+
+      <!-- the batch array -->
+      <rect x="484" y="128" width="354" height="40" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="661" y="145" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#8a6a1a">ages = [ 25, 15, 42, 9, 31, 18, 77, 2, … ]</text>
+      <text x="661" y="160" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">one flat typed array — the loop the CPU loves</text>
+
+      <rect x="484" y="178" width="354" height="46" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="661" y="198" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">one hand-off per 4096 rows · AVX2 compares 8–16 at once</text>
+      <text x="661" y="214" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">contiguous data → prefetch · no per-row branch → no mispredict</text>
+    </svg>
+    <div class="kicker">Execution engine · from row-at-a-time to column batches</div>
+    <h1>Vectorized <span class="accent">Execution</span></h1>
+    <p class="sub">How a database engine runs a query—and why handing data between operators in <strong>batches of a column</strong> instead of <strong>one row at a time</strong> is 5–20× faster.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> process a <strong>column of values per call</strong> instead of a single value, so loop, dispatch, and SIMD costs are amortized across the whole batch.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a class="here" href="#top">Vectorized Execution</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#query">What a query really does: an assembly line</a></li>
+      <li><a href="#naive">The naive answer: one row at a time</a></li>
+      <li><a href="#why-slow">Why one-row-at-a-time is slow</a></li>
+      <li><a href="#batch">The vectorized answer: one batch at a time</a></li>
+      <li><a href="#cpu">What the CPU does with the batch</a></li>
+      <li><a href="#numbers">The numbers, concretely</a></li>
+      <li><a href="#columnar">Where “column” comes in</a></li>
+      <li><a href="#walk">A walk-through on a 5-row table</a></li>
+      <li><a href="#doris">In Doris — Block, ColumnVector, selection vector</a></li>
+      <li><a href="#tradeoffs">Trade-offs — when it is not free</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHAT A QUERY DOES ============ -->
+  <section id="query">
+    <div class="section-head"><span class="num o">1</span><h2>What a query really does: an assembly line</h2></div>
+    <p class="lead">You write <code class="inl">SELECT name FROM users WHERE age &gt; 18</code>. The engine reads it as a chain of <strong>operators</strong>, each doing exactly one thing, wired together like a factory line.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 150" role="img" aria-label="A query is a pipeline of operators: Scan users feeds Filter age > 18, which feeds Project name, which returns to the client.">
+          <defs>
+            <marker id="arrq" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+          <rect x="10" y="20" width="160" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="90" y="48" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Scan users</text>
+          <text x="90" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">read the table</text>
+
+          <line x1="170" y1="55" x2="210" y2="55" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrq)"/>
+
+          <rect x="212" y="20" width="160" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="292" y="48" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Filter</text>
+          <text x="292" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">keep age &gt; 18</text>
+
+          <line x1="372" y1="55" x2="412" y2="55" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrq)"/>
+
+          <rect x="414" y="20" width="160" height="70" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+          <text x="494" y="48" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#1c6f66">Project</text>
+          <text x="494" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">pick name</text>
+
+          <line x1="574" y1="55" x2="614" y2="55" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrq)"/>
+
+          <rect x="616" y="20" width="130" height="70" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="2"/>
+          <text x="681" y="48" text-anchor="middle" font-family="Nunito" font-size="11" font-weight="700" fill="#8a6a1a">Client</text>
+          <text x="681" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">rows out</text>
+
+          <text x="380" y="120" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#8a5a44">The only question that matters here: what SHAPE is the data when it crosses from one operator to the next?</text>
+          <text x="380" y="138" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">Two answers — one row, or one batch. That is the whole topic.</text>
+        </svg>
+        <figcaption>A query is a pipeline of operators. The execution model decides how data moves between them.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 2. THE NAIVE ANSWER ============ -->
+  <section id="naive">
+    <div class="section-head"><span class="num t">2</span><h2>The naive answer: one row at a time</h2></div>
+    <p class="lead">This is the classic design, called the <strong>Volcano / Iterator model</strong>. Every operator has a <code class="inl">next()</code> function that returns <strong>exactly one row</strong>.</p>
+    <div class="panel">
+      <p>Imagine the table:</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>id</th><th>name</th><th>age</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>alice</td><td>25</td></tr>
+            <tr><td>2</td><td>bob</td><td>15</td></tr>
+            <tr><td>3</td><td>carol</td><td>42</td></tr>
+            <tr><td>4</td><td>dave</td><td>9</td></tr>
+            <tr><td>5</td><td>erin</td><td>31</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <pre><code>Scan.next()    → row[0] = (1, alice, 25)
+Filter.next()  → ask Scan for a row → age 25 > 18 → pass → returns (1, alice, 25)
+Project.next() → ask Filter for a row → returns "alice"
+
+Scan.next()    → row[1] = (2, bob, 15)
+Filter.next()  → ask Scan again → age 15 > 18 → FAIL → asks Scan again
+Scan.next()    → row[2] = (3, carol, 42)
+Filter.next()  → age 42 > 18 → pass → returns (3, carol, 42)
+Project.next() → returns "carol"
+
+… and so on, one row at a time, for every row in the table.</code></pre>
+
+      <div class="steps">
+        <div class="step why"><b>WHY it feels natural.</b> It is dead simple: each operator is a tiny loop, the interfaces are trivial to write, and it streams — you get your first answer as soon as the first matching row is found.</div>
+        <div class="step how"><b>HOW it runs.</b> Every single row pays for: a virtual function call between operators, a struct load from memory, a branch on the predicate, and a copy into the next operator's buffer.</div>
+        <div class="step solved"><b>WHAT is wasted.</b> The actual comparison <code>25 &gt; 18</code> is ~1 nanosecond. The bookkeeping around it is several times that — and it is paid once per row.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. WHY SLOW ============ -->
+  <section id="why-slow">
+    <div class="section-head"><span class="num m">3</span><h2>Why one-row-at-a-time is slow</h2></div>
+    <p class="lead">The comparison is cheap. The <em>overhead around the comparison</em> is what kills throughput.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 260" role="img" aria-label="A factory worker carrying one screw across the floor each time, versus a cart carrying 1000 screws. The walking dwarfs the screw-turning.">
+          <defs>
+            <marker id="arrw" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+          <!-- one screw -->
+          <rect x="10" y="10" width="360" height="240" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="190" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">one screw at a time</text>
+          <rect x="30" y="54" width="120" height="40" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="90" y="79" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">worker</text>
+          <line x1="150" y1="74" x2="250" y2="74" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrw)"/>
+          <rect x="252" y="54" width="100" height="40" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="302" y="79" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">worker</text>
+          <text x="190" y="130" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">walk → hand over → walk back → repeat 100,000,000×</text>
+          <text x="190" y="154" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">walking (overhead) ≫ turning the screw (useful work)</text>
+          <text x="190" y="196" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">virtual call · cache miss · unpredictable branch · copy struct</text>
+          <text x="190" y="224" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">each row = one full hand-off</text>
+
+          <!-- cart -->
+          <rect x="390" y="10" width="360" height="240" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="570" y="34" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">a cart of 1000 screws</text>
+          <rect x="410" y="54" width="120" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="470" y="79" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">worker</text>
+          <line x1="530" y1="74" x2="640" y2="74" stroke="#8a5a44" stroke-width="2" marker-end="url(#arrw)"/>
+          <rect x="642" y="54" width="94" height="40" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="689" y="79" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">worker</text>
+          <text x="570" y="130" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">push the cart across once per 1000 screws</text>
+          <text x="570" y="154" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">the walking becomes negligible</text>
+          <text x="570" y="196" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">and the machine turns 8 screws at once (SIMD)</text>
+          <text x="570" y="224" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">each batch = one hand-off</text>
+        </svg>
+        <figcaption>Vectorized execution is the cart. The overhead doesn't shrink per screw — it's amortized over the whole batch.</figcaption>
+      </figure>
+
+      <div class="two-col">
+        <div class="col-card bad">
+          <h4>What each row pays for</h4>
+          <ul style="margin:0;padding-left:1.1em;font-size:.95rem">
+            <li><strong>Virtual function call</strong> — the engine doesn't know at compile time which operator/predicate it is</li>
+            <li><strong>Struct load</strong> from memory — likely a cache miss</li>
+            <li><strong>Branch</strong> on <code class="inl">age &gt; 18</code> — random pass/fail defeats branch prediction (~15–20 cycles)</li>
+            <li><strong>Copy</strong> the row into the next operator's buffer</li>
+          </ul>
+        </div>
+        <div class="col-card good">
+          <h4>What a real query looks like</h4>
+          <p style="margin:0;font-size:.95rem">A Doris table with <strong>100 million rows</strong> means that little loop runs <strong>100 million times</strong>. The useful comparison is a small slice of each iteration. The rest is bookkeeping.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. VECTORIZED ============ -->
+  <section id="batch">
+    <div class="section-head"><span class="num t">4</span><h2>The vectorized answer: one batch at a time</h2></div>
+    <p class="lead">Instead of <code class="inl">next()</code> returning one row, it returns a <strong>batch</strong> — say 1000 or 4096 rows at once. Each operator processes the whole batch in one go.</p>
+    <div class="panel">
+      <p>Same data, pretending the batch size is 4 so we can see it. <strong>Batch 1</strong> (the first four rows):</p>
+      <pre><code>age:   [25, 15, 42, 9]
+names: [alice, bob, carol, dave]</code></pre>
+      <p>Now watch what the filter does <em>once</em>:</p>
+      <pre><code>Filter.next()
+  → asks Scan for a batch
+  → gets the 4 ages as one array:  [25, 15, 42, 9]
+  → compares the ENTIRE array against 18 in one tight loop
+  → [true, false, true, false]
+  → keeps the passing rows: [alice, carol], ages [25, 42]
+  → hands that batch to Project</code></pre>
+      <div class="callout teal">
+        The number of hand-offs between operators just dropped from 4 to 1. In a real engine with batch size 4096 it drops from <strong>4096 to 1</strong> — a 4096× reduction in bookkeeping.
+      </div>
+
+      <h3>The inner loop is now a plain array loop</h3>
+      <pre><code>for (int i = 0; i &lt; 4096; i++) {
+    result[i] = ages[i] &gt; 18;
+}</code></pre>
+      <p>There is nothing clever in that loop — which is exactly the point. It is the loop <strong>the CPU loves</strong> (see next section).</p>
+    </div>
+  </section>
+
+  <!-- ============ 5. CPU ============ -->
+  <section id="cpu">
+    <div class="section-head"><span class="num o">5</span><h2>What the CPU does with the batch</h2></div>
+    <p class="lead">The batch is a flat typed array. That single fact unlocks four hardware optimizations at once.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 290" role="img" aria-label="Four CPU wins from a contiguous array: sequential memory with prefetching, SIMD comparing 8 values per instruction, branchless masking with a selection vector, and one function call per 4096 rows.">
+          <defs>
+            <marker id="arrc" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- 1 contiguous -->
+          <rect x="10" y="10" width="180" height="270" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="100" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">① contiguous memory</text>
+          <rect x="26" y="56" width="148" height="30" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="100" y="75" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8" fill="#1c6f66">ages[0..4095]</text>
+          <text x="100" y="118" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">one flat array —</text>
+          <text x="100" y="136" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">sequential reads</text>
+          <text x="100" y="166" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">hardware prefetcher</text>
+          <text x="100" y="186" text-anchor="middle" font-family="Nunito" font-size="9" fill="#1c6f66">fetches ahead</text>
+          <text x="100" y="220" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">no cache miss per</text>
+          <text x="100" y="238" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">“next” element</text>
+          <text x="100" y="266" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">row-at-a-time chases pointers</text>
+
+          <!-- 2 simd -->
+          <rect x="198" y="10" width="180" height="270" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="288" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">② SIMD</text>
+          <rect x="214" y="56" width="148" height="30" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="288" y="75" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="7.5" fill="#8a6a1a">[25,15,42,9,31,18,77,2]</text>
+          <text x="288" y="112" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">compare 8–16 ints</text>
+          <text x="288" y="130" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">in ONE instruction</text>
+          <text x="288" y="164" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">AVX2 / NEON</text>
+          <text x="288" y="184" text-anchor="middle" font-family="Nunito" font-size="9" fill="#8a6a1a">auto-vectorized loop</text>
+          <text x="288" y="220" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">4096 compares</text>
+          <text x="288" y="238" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">≈ 256 instructions</text>
+          <text x="288" y="266" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">vs 4096 scalar instructions</text>
+
+          <!-- 3 branchless -->
+          <rect x="386" y="10" width="180" height="270" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="476" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">③ branchless</text>
+          <rect x="402" y="56" width="148" height="30" rx="6" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.2"/>
+          <text x="476" y="75" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="7.5" fill="#4d6220">mask = [1,0,1,0,1,0,1,0]</text>
+          <text x="476" y="112" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">compute a boolean</text>
+          <text x="476" y="130" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">array first, then</text>
+          <text x="476" y="148" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">gather survivors</text>
+          <text x="476" y="180" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">selection vector</text>
+          <text x="476" y="198" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">= indices that passed</text>
+          <text x="476" y="230" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">no unpredictable</text>
+          <text x="476" y="248" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">per-row branch</text>
+          <text x="476" y="266" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">mispredicts ≈ vanish</text>
+
+          <!-- 4 one call -->
+          <rect x="574" y="10" width="176" height="270" rx="14" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+          <text x="662" y="34" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">④ one call</text>
+          <rect x="590" y="56" width="144" height="30" rx="6" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.2"/>
+          <text x="662" y="75" text-anchor="middle" font-family="Nunito" font-size="8" fill="#7b4b8a">next() → Block(4096)</text>
+          <text x="662" y="118" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">one virtual dispatch</text>
+          <text x="662" y="136" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">per 4096 rows</text>
+          <text x="662" y="172" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#7b4b8a">dispatch overhead</text>
+          <text x="662" y="190" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#7b4b8a">is now noise</text>
+          <text x="662" y="230" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the expensive part in</text>
+          <text x="662" y="248" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">Volcano is now tiny</text>
+          <text x="662" y="266" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">amortized 4096×</text>
+        </svg>
+        <figcaption>Why the array loop is fast: the CPU was built for exactly this shape of work.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 6. NUMBERS ============ -->
+  <section id="numbers">
+    <div class="section-head"><span class="num m">6</span><h2>The numbers, concretely</h2></div>
+    <p class="lead">Say the useful work is 1 unit and the overhead is 4 units per row.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>Per-row cost</th><th>For 100M rows</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Row-at-a-time</strong></td><td>1 + 4 = <strong>5</strong></td><td>~500M units</td></tr>
+            <tr class="hot"><td><strong>Vectorized</strong> (batch 4096, overhead amortized, SIMD ~4×)</td><td>~1/4 + tiny</td><td>~30–50M units</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        That is why vectorized engines routinely hit <strong>5–20×</strong> over row-at-a-time on analytic queries. Not magic — the engine stopped making the CPU re-do the same useful work inside 80% of overhead.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. COLUMNAR ============ -->
+  <section id="columnar">
+    <div class="section-head"><span class="num p">7</span><h2>Where “column” comes in</h2></div>
+    <p class="lead">A batch is <em>not</em> a list of full rows. It is a <strong>columnar</strong> batch — one array per column.</p>
+    <div class="panel">
+      <pre><code>row-oriented batch:    [(1,alice,25), (2,bob,15), ...]          ← what a row engine passes around
+columnar batch:        ids:[1,2,...]  names:[alice,bob,...]  ages:[25,15,...]</code></pre>
+      <div class="steps">
+        <div class="step why"><b>WHY columnar.</b> You are filtering on <code>age</code> — so only the <code>ages</code> array is touched. The <code>names</code> and <code>ids</code> columns never enter the cache during the filter. No wasted memory traffic.</div>
+        <div class="step how"><b>HOW it helps.</b> Each column is a flat typed array (<code>int64_t[]</code>, <code>std::string[]</code>) — the precondition for SIMD and prefetching from the previous section.</div>
+        <div class="step solved"><b>WHAT it becomes.</b> In Doris that batch is a <code>Block</code>: a set of <code>ColumnVector</code>s (one per column) plus a row count.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. WALK-THROUGH ============ -->
+  <section id="walk">
+    <div class="section-head"><span class="num t">8</span><h2>A walk-through on a 5-row table</h2></div>
+    <p class="lead">Let's do <code class="inl">SELECT sum(age) FROM users WHERE age &gt; 18</code> on the same 5-row table, both ways, to see the shape of the work.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>id</th><th>name</th><th>age</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>alice</td><td>25</td></tr>
+            <tr><td>2</td><td>bob</td><td>15</td></tr>
+            <tr><td>3</td><td>carol</td><td>42</td></tr>
+            <tr><td>4</td><td>dave</td><td>9</td></tr>
+            <tr><td>5</td><td>erin</td><td>31</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Row-at-a-time</h3>
+      <pre><code>total = 0
+for each row r:                 # 5 iterations; each: virtual call, load row, branch
+    if r.age &gt; 18:              # unpredictable branch
+        total += r.age          #</code></pre>
+
+      <h3>Vectorized</h3>
+      <pre><code>Scan   → ages = [25, 15, 42, 9, 31]
+Filter → mask = [1, 0, 1, 0, 1]       # branchless, over the array
+       → filtered = [25, 42, 31]
+Aggregate → sum(filtered)             # 3 contiguous adds</code></pre>
+      <p>The aggregate doesn't receive “a stream of rows” — it receives <strong>one array</strong> and sums it with a simple loop (which the compiler can also unroll / SIMD). The whole pipeline does one scan + one compare-loop + one sum-loop over arrays.</p>
+    </div>
+  </section>
+
+  <!-- ============ 9. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">9</span><h2>In Doris — Block, ColumnVector, selection vector</h2></div>
+    <p class="lead">Doris is a vectorized engine. Here is how the concepts map to its code.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Concept</th><th>Doris construct</th></tr></thead>
+          <tbody>
+            <tr><td>Batch of rows</td><td><code>Block</code> — a set of columns plus row count (default 4096 rows)</td></tr>
+            <tr><td>One column of the batch</td><td><code>ColumnVector</code> (flat typed array)</td></tr>
+            <tr><td>Operator interface</td><td><code>ExecNode::get_next(RuntimeState*, Block*, bool*)</code></td></tr>
+            <tr><td>Expression over a column</td><td><code>VectorizedFnCall</code> — the expression compiles into a function that operates over whole columns</td></tr>
+            <tr><td>Which rows survived a filter</td><td>Selection vector / mask — rows that passed are gathered, not re-checked per row</td></tr>
+            <tr><td>Pipelined operators</td><td><code>Pipeline</code> executor: source → operators → sink, all moving <code>Block</code>s</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        Columnar formats (Parquet / ORC) are read directly into these blocks, so the scan → filter → aggregate path never leaves columnar form until the final result is materialized.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num p">10</span><h2>Trade-offs — when it is not free</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Situation</th><th>Why vectorization helps less</th></tr></thead>
+          <tbody>
+            <tr><td><strong>LIMIT 1 / point lookups</strong></td><td>You only need one row, but you just produced 4096. Vectorization is for “scan lots of data”, not “get one row fast”.</td></tr>
+            <tr><td><strong>Row-dependent control flow</strong></td><td>Some joins, subqueries, stateful UDFs need selection vectors / masks to stay vectorized — more code.</td></tr>
+            <tr><td><strong>Tiny data</strong></td><td>You built the machinery and never got to amortize it.</td></tr>
+            <tr><td><strong>Memory per batch</strong></td><td>A 4096-row batch across many columns costs memory (tunable block size).</td></tr>
+            <tr><td><strong>Streaming first-answer latency</strong></td><td>Row-at-a-time streams the first row immediately; a batch must fill before it moves on.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        For modern analytics — scan → filter → aggregate → join over millions of rows — vectorization is the default. That is why Doris, ClickHouse, DuckDB and Databricks all do it.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What are the two execution models, and what is the one thing that differs between them?</li>
+        <li>In row-at-a-time execution, which four costs does every single row pay?</li>
+        <li>Why does batch size 4096 mean 4096× less bookkeeping?</li>
+        <li>What is SIMD, and why does a contiguous typed array let the CPU use it?</li>
+        <li>What is a selection vector / mask, and why does it remove unpredictable branches?</li>
+        <li>What is a columnar batch vs a row-oriented batch — and why does only touching <code>age</code> matter?</li>
+        <li>In Doris, what type carries a batch between operators, and what does <code>get_next()</code> return?</li>
+        <li>Name two workloads where vectorization is a poor fit and explain why.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Vectorized Execution — one row at a time vs a batch at a time · Execution Engine learning note<br>
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a> · <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a> · <a href="../calcite/correctness/sql-semantic-correctness.html">SQL correctness</a>
+  </footer>
+
+</div>
+</body>
+</html>
