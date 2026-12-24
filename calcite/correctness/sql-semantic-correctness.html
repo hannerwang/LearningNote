@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Semantic Correctness — the optimized plan answers the same question</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:820px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:700px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:720px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  /* why / how / solved */
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  /* checkpoint questions */
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Left: the original query plan — Filter over Filter over date_dim. An arrow labelled rewrite rule leads to the right: one merged Filter over date_dim. A stamp says same answer: same rows as a multiset, same schema, for every database.">
+      <rect x="0" y="0" width="820" height="230" rx="20" fill="#fffdf8"/>
+
+      <!-- original -->
+      <rect x="10" y="12" width="300" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="160" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">the query — what it means</text>
+      <rect x="60" y="52" width="200" height="30" rx="8" fill="#fffdf8" stroke="#8a5a44" stroke-width="2"/>
+      <text x="160" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a5a44">Filter(d_moy = 12)</text>
+      <line x1="160" y1="82" x2="160" y2="98" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="60" y="98" width="200" height="30" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="2"/>
+      <text x="160" y="118" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">Filter(d_moy = 12)</text>
+      <line x1="160" y1="128" x2="160" y2="144" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="60" y="144" width="200" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="160" y="164" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">date_dim (D)</text>
+      <text x="160" y="196" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the original plan</text>
+
+      <defs>
+        <marker id="arrc1" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d9503f"/></marker>
+      </defs>
+      <line x1="314" y1="115" x2="386" y2="115" stroke="#d9503f" stroke-width="3" marker-end="url(#arrc1)"/>
+      <text x="350" y="100" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#d9503f">rewrite rule</text>
+      <text x="350" y="134" text-anchor="middle" font-family="Nunito" font-size="8" fill="#d9503f">must preserve meaning</text>
+
+      <!-- optimized -->
+      <rect x="390" y="12" width="300" height="206" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="540" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">the optimized plan</text>
+      <rect x="440" y="70" width="200" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="2.5"/>
+      <text x="540" y="90" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">Filter(d_moy = 12)</text>
+      <line x1="540" y1="100" x2="540" y2="116" stroke="#8a5a44" stroke-width="1.5"/>
+      <rect x="440" y="116" width="200" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="2"/>
+      <text x="540" y="136" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">date_dim (D)</text>
+      <text x="540" y="176" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the rewritten plan</text>
+      <text x="540" y="196" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">same answer ✓</text>
+
+      <!-- stamp -->
+      <rect x="700" y="60" width="110" height="110" rx="14" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="3"/>
+      <text x="755" y="86" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#4d6220">≡</text>
+      <text x="755" y="108" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">same rows</text>
+      <text x="755" y="124" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">(as a multiset)</text>
+      <text x="755" y="140" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#4d6220">same schema</text>
+      <text x="755" y="156" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">for every database</text>
+    </svg>
+    <div class="kicker">Query optimization · the bedrock under the CBO</div>
+    <h1>SQL Semantic Correctness</h1>
+    <p class="sub">The cost model chooses <strong>which correct plan is fastest</strong>. Semantic correctness is the other half: every rule must <strong>never change what the query means</strong>.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> a rewrite is semantically correct if the optimized plan returns the <strong>same rows (as a multiset) with the same schema</strong> as the original query — for every valid database state.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../cbo/cbo-topdown-vs-iterative.html">Two Cooks, One Loop</a>
+    <a href="../cbo/cbo-step0-foundations.html">Foundations · Step 0</a>
+    <a href="../cbo/cbo-one-query-eight-concepts.html">One Query, Eight Concepts</a>
+    <a href="../cbo/cbo-bottom-up-vs-top-down.html">Bottom-up vs Top-down</a>
+    <a href="../cbo/cbo-skeleton.html">Skeleton CBO</a>
+    <a href="../cbo/cbo-flesh1-traits.html">Flesh #1 · Traits</a>
+    <a href="../cbo/cbo-flesh2-set-merge.html">Flesh #2 · Set merge</a>
+    <a href="../cbo/cbo-flesh3-rule-matching.html">Flesh #3 · Rule matching</a>
+    <a href="../cbo/cbo-flesh4-rule-queue.html">Flesh #4 · Rule queue</a>
+    <a href="../cbo/cbo-flesh6-incremental-cost.html">Flesh #6 · Cost ripple</a>
+    <a href="../cbo/cbo-flesh7-topdown-branch-bound.html">Flesh #7 · Top-down</a>
+    <a href="../cbo/cbo-flesh8-pruning.html">Flesh #8 · Pruning</a>
+    <a href="../cbo/cbo-volcano-vs-cascades.html">Volcano vs Cascades</a>
+    <a href="../runtime-optimization/runtime-optimization.html">Runtime optimization</a>
+    <a class="here" href="#top">SQL correctness</a>
+    <a href="query-equivalence-tools.html">Equivalence tools →</a>
+    <a href="../cbo/cbo-step1-the-memo.html">Step 1 · The Memo →</a>
+    <a href="../cbo/cbo-step2-rules.html">Step 2 · Rules &amp; Matching →</a>
+    <a href="../cbo/cbo-step3-cost.html">Step 3 · Cost Model →</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#what">What semantic correctness is</a></li>
+      <li><a href="#same">What “same answer” means in SQL</a></li>
+      <li><a href="#why">Why a CBO depends on it</a></li>
+      <li><a href="#calcite">Where it lives in Calcite</a></li>
+      <li><a href="#validate">How it is validated</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHAT ============ -->
+  <section id="what">
+    <div class="section-head"><span class="num o">1</span><h2>What semantic correctness is</h2></div>
+    <p class="lead">A query optimizer has two jobs that must never be confused: <strong>preserve meaning</strong> and <strong>improve speed</strong>. Semantic correctness is the first one — the property of the rewrite rules and the memo, not of the cost model.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>WHY it is the bedrock.</b> A rule can rewrite <em>any</em> subexpression, at any depth, many times. The memo groups plans that “answer the same question” by construction — a rule's output is declared equivalent to its match (Flesh #2/#3). If one rule is unsound, the optimizer returns a <em>wrong</em> answer, <em>fast</em>.</div>
+        <div class="step how"><b>HOW the two halves split.</b> <strong>Correctness</strong> comes from rule soundness (each rule is a proven equivalence, guarded by <code>matches</code>) plus the type checks the planner can do. <strong>Performance</strong> comes from the cost model, the memo, the search (Flesh #1–#8). The cost model cannot tell right from wrong — it only compares costs of plans already assumed equivalent.</div>
+        <div class="step solved"><b>SOLVED.</b> A plan is semantically correct if it returns the same result as the original query for <em>every</em> valid database: same rows as a multiset, same schema.</div>
+      </div>
+
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Two layers: correctness layer — rewrite rules, equivalence by construction, type checks; performance layer — cost model, memo, search, pruning. The performance layer only compares plans that the correctness layer has already declared equivalent.">
+          <rect x="10" y="10" width="740" height="120" rx="14" fill="#fffdf8" stroke="#7a9a3a" stroke-width="2"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#4d6220">correctness layer — the rules must preserve meaning</text>
+          <rect x="30" y="50" width="220" height="62" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="140" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">every rule is an equivalence</text>
+          <text x="140" y="88" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">JoinCommute · FilterMerge · …</text>
+          <text x="140" y="104" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">guarded by matches(call)</text>
+          <rect x="270" y="50" width="220" height="62" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="380" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">equivalence by construction</text>
+          <text x="380" y="88" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">output ≡ match → same group</text>
+          <text x="380" y="104" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">the memo trusts the rule</text>
+          <rect x="510" y="50" width="220" height="62" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="620" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#4d6220">type checks</text>
+          <text x="620" y="88" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">row type must be equal</text>
+          <text x="620" y="104" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">when adding to a class</text>
+
+          <rect x="10" y="150" width="740" height="120" rx="14" fill="#fffdf8" stroke="#e6a817" stroke-width="2"/>
+          <text x="380" y="174" text-anchor="middle" font-family="Fredoka" font-size="12.5" font-weight="700" fill="#8a6a1a">performance layer — among plans already declared equivalent</text>
+          <rect x="30" y="190" width="220" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="140" y="210" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">cost model</text>
+          <text x="140" y="228" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">self + Σ inputs</text>
+          <text x="140" y="244" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">rows · cpu · io</text>
+          <rect x="270" y="190" width="220" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="380" y="210" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">memo · search</text>
+          <text x="380" y="228" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">rules · queue · stack</text>
+          <text x="380" y="244" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">pruning · ripple</text>
+          <rect x="510" y="190" width="220" height="62" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+          <text x="620" y="210" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">the winner</text>
+          <text x="620" y="228" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">cheapest plan</text>
+          <text x="620" y="244" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">= correct by the layer above</text>
+        </svg>
+        <figcaption>The two layers: correctness (rules preserve meaning) sits under performance (cost + search). The cost model never checks meaning — it only compares plans already assumed equivalent.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 2. SAME ANSWER ============ -->
+  <section id="same">
+    <div class="section-head"><span class="num t">2</span><h2>What “same answer” means in SQL</h2></div>
+    <p class="lead">SQL is not plain relational algebra. “Same answer” is subtle — these are the traps that make a rewrite unsound.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Aspect</th><th>What “same answer” requires</th></tr></thead>
+          <tbody>
+            <tr class="hot"><td><strong>Bag (multiset) semantics</strong></td><td>duplicates count — <code>UNION ALL</code> ≠ <code>UNION</code>; <code>COUNT(*)</code> ≠ <code>COUNT(DISTINCT …)</code>; a rewrite must preserve multiplicity, not just the set of rows</td></tr>
+            <tr><td><strong>NULLs / three-valued logic</strong></td><td><code>WHERE NOT (x = 1)</code> drops NULLs; <code>NOT IN</code> with NULLs is UNKNOWN — <code>NOT IN → NOT EXISTS</code> is not free</td></tr>
+            <tr><td><strong>Outer joins</strong></td><td>an outer join cannot be commuted like an inner one; pushing a predicate to the null-supplying side changes results</td></tr>
+            <tr><td><strong>Aggregates</strong></td><td><code>SUM</code> over no rows is NULL, <code>COUNT</code> is 0; empty input with vs without <code>GROUP BY</code> differs</td></tr>
+            <tr><td><strong>Order &amp; LIMIT</strong></td><td>a <code>Sort</code> can be removed only when proven unnecessary; <code>LIMIT</code> without <code>ORDER BY</code> returns an arbitrary subset</td></tr>
+            <tr><td><strong>Types</strong></td><td>implicit casts, integer division, decimal scale, collation</td></tr>
+            <tr><td><strong>Non-deterministic functions</strong></td><td><code>RAND()</code>, <code>CURRENT_TIMESTAMP</code>, sequences — rewriting can change which call happens when</td></tr>
+            <tr><td><strong>Window functions / subqueries</strong></td><td>decorrelation must preserve results (including NULLs and empty groups)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <strong>An example that looks harmless and is not.</strong> <code>SELECT * FROM t WHERE x NOT IN (SELECT y FROM s)</code> — if <code>s.y</code> contains a NULL, the answer is <em>no rows</em> (UNKNOWN); the “equivalent” <code>NOT EXISTS</code> form returns rows. The rewrite is only sound after proving <code>s.y</code> is NOT NULL.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. WHY CBO DEPENDS ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num m">3</span><h2>Why a CBO depends on it</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>The memo assumes equivalence.</b> Flesh #2's set merge, Flesh #3's “a rule's output is equivalent to its match”, Flesh #8's substitution and pruning — all of them take equivalence on faith. If the rule was wrong, the memo silently holds a wrong plan under a correct plan's identity.</div>
+        <div class="step how"><b>The cost model cannot catch it.</b> Cost compares numbers; it has no notion of “same rows”. A semantically wrong plan can be the cheapest one — and pruning (Flesh #7/#8) may drop the right plan because its floor looked worse.</div>
+        <div class="step solved"><b>So correctness is a property of the rules, not of the search.</b> The search only explores the space the rules define; the rules define what “equivalent” means. Garbage in the rules → wrong results out, fast.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. WHERE IT LIVES IN CALCITE ============ -->
+  <section id="calcite">
+    <div class="section-head"><span class="num p">4</span><h2>Where it lives in Calcite</h2></div>
+    <p class="lead">Calcite does not prove rules correct — it enforces the invariants it <em>can</em> check and relies on carefully written, tested rules for the rest.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Guard</th><th>What it checks</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Row-type equality</strong></td><td>same field count, same field types (names may differ, <code>ANY</code> is a wildcard)</td><td><code>RelOptUtil.areRowTypesEqual:375</code></td></tr>
+            <tr class="hot"><td><strong>Type equivalence on add</strong></td><td>a rel of a different row type cannot enter an equivalence class — assertion error</td><td><code>RelOptUtil.verifyTypeEquivalence:415</code>, called from <code>RelSet.add</code> (<code>RelSet.java:338</code>)</td></tr>
+            <tr><td><strong>Planner invariants</strong></td><td>debug check: sets not merged, <code>best</code> belongs to its subset, <code>bestCost</code> matches recomputation</td><td><code>VolcanoPlanner.isValid:628</code></td></tr>
+            <tr><td><strong>Rule guard</strong></td><td>the rule's own <code>matches(call)</code> after operands match — the place to reject unsound cases</td><td><code>RelOptRule.matches:530</code></td></tr>
+            <tr><td><strong>Example guard</strong></td><td><code>JoinCommuteRule</code> rejects SEMI/ANTI joins (<code>!join.getJoinType().projectsRight()</code>); outer joins only with <code>swapOuter</code></td><td><code>JoinCommuteRule.matches:146</code></td></tr>
+            <tr><td><strong>Substitution rules</strong></td><td><code>ProjectRemoveRule</code>, <code>FilterMergeRule</code> assume the new plan is the same answer in a cleaner form</td><td><code>rel/rules/</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout mustard">
+        <strong>The type check is necessary, not sufficient.</strong> <code>verifyTypeEquivalence</code> only compares <em>schemas</em>. Two plans with the same row type can still return different rows — only the rule's equivalence argument covers that.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. VALIDATE ============ -->
+  <section id="validate">
+    <div class="section-head"><span class="num b">5</span><h2>How it is validated</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>By construction.</b> Each rule is written with an equivalence argument, plus <code>matches</code> guards that rule out unsafe cases (outer joins, NULL-sensitive predicates, LIMIT …).</div>
+        <div class="step how"><b>By testing.</b> Rule-by-rule plan tests (<code>RelOptRulesTest</code>); SQL test suites comparing results; <strong>differential testing</strong> — run the original and the optimized query on sample data and compare; fuzzing / random query generation.</div>
+        <div class="step solved"><b>By formal verifiers.</b> Tools that prove query equivalence automatically or semi-automatically — see <a href="query-equivalence-tools.html">Query equivalence tools →</a>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What does “semantically correct” mean for an optimizer rewrite? Say it in one sentence.</li>
+        <li>Why can the cost model never detect an unsound rule?</li>
+        <li>Give three SQL-specific traps that make a rewrite unsound (bag semantics, NULL, outer join …).</li>
+        <li>What does <code>verifyTypeEquivalence</code> check — and why is it necessary but not sufficient?</li>
+        <li>Where does a rule reject an unsafe case? Name the method and give an example from <code>JoinCommuteRule</code>.</li>
+        <li>How is semantic correctness validated in practice — by construction, by testing, by formal tools?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    SQL Semantic Correctness — the optimized plan answers the same question · Apache Calcite CBO learning plan<br>
+    The Dinner Optimizer · Two Cooks, One Loop · Foundations · One Query, Eight Concepts · Bottom-up vs Top-down · Skeleton CBO · Flesh #1 · Flesh #2 · Flesh #3 · Flesh #4 · Flesh #6 · Flesh #7 · Flesh #8 · Volcano vs Cascades · Runtime Optimization · SQL Correctness · Equivalence Tools · Step 1 · Step 2 · Step 3
+  </footer>
+
+</div>
+</body>
+</html>
