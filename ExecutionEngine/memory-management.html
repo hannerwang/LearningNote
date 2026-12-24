@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Management — who owns each byte, who may use it, what happens when it’s full</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: a tracker tree — process limit at the root, query limit below, and per-operator trackers for hash join build, sort and aggregate; each allocation is charged up the tree. Right: when the budget is full — caches are evicted, partitions are spilled to disk, and only as a last resort is the query failed cleanly.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: tracker tree -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">every byte has an owner</text>
+
+      <rect x="150" y="48" width="134" height="30" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.4"/>
+      <text x="217" y="67" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">process · mem limit</text>
+      <line x1="217" y1="78" x2="217" y2="92" stroke="#8a5a44" stroke-width="1.3"/>
+      <rect x="140" y="94" width="154" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="217" y="113" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">query · mem_limit</text>
+      <line x1="217" y1="124" x2="90" y2="144" stroke="#8a5a44" stroke-width="1.2"/>
+      <line x1="217" y1="124" x2="217" y2="144" stroke="#8a5a44" stroke-width="1.2"/>
+      <line x1="217" y1="124" x2="344" y2="144" stroke="#8a5a44" stroke-width="1.2"/>
+      <rect x="30" y="146" width="112" height="34" rx="7" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.2"/>
+      <text x="86" y="161" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">HashJoin build</text>
+      <text x="86" y="173" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">3.2 GB</text>
+      <rect x="160" y="146" width="112" height="34" rx="7" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.2"/>
+      <text x="216" y="161" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">Sort buffers</text>
+      <text x="216" y="173" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">0.6 GB</text>
+      <rect x="290" y="146" width="112" height="34" rx="7" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.2"/>
+      <text x="346" y="161" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">Aggregate</text>
+      <text x="346" y="173" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">0.3 GB</text>
+
+      <text x="217" y="200" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">alloc → hook → thread-local tracker → charge every ancestor</text>
+      <text x="217" y="218" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">one allocation is checked against EVERY limit above it</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#d9503f" stroke-width="3"/>
+
+      <!-- right: reclaim -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">when the budget is full</text>
+
+      <rect x="484" y="50" width="346" height="34" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.3"/>
+      <text x="657" y="71" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">① release caches — optional memory goes first</text>
+      <rect x="484" y="92" width="346" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+      <text x="657" y="113" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">② spill a partition to disk — keep the query alive</text>
+      <rect x="484" y="134" width="346" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+      <text x="657" y="155" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">③ GC / purge allocator dirty pages</text>
+      <rect x="484" y="176" width="346" height="34" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+      <text x="657" y="197" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">④ fail the query cleanly — never OOM-kill the process</text>
+
+      <text x="657" y="228" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">soft limit → spill / reclaim · hard limit → cancel with MEM_LIMIT_EXCEEDED</text>
+    </svg>
+    <div class="kicker">Execution engine · scarcity — account, enforce, reclaim</div>
+    <h1>Memory <span class="accent">Management</span></h1>
+    <p class="sub">Vectorization, codegen and pipeline scheduling make a query <em>fast</em>. Memory management makes sure one query can never take the whole node down — <strong>account every byte, enforce a budget, reclaim when full</strong>.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> every byte has an owner and a budget; <strong>check before you allocate</strong>; if over, <strong>reclaim or spill</strong>; never let one query starve the rest.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a class="here" href="#top">Memory Management</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#scarce">Why memory is the scarce resource</a></li>
+      <li><a href="#three-jobs">The three jobs: account, enforce, reclaim</a></li>
+      <li><a href="#accounting">Accounting — “every byte has an owner”</a></li>
+      <li><a href="#limits">Limits — the budget hierarchy</a></li>
+      <li><a href="#reservation">Reservation — check before you allocate</a></li>
+      <li><a href="#reclaim">Reclamation — when you’re over budget</a></li>
+      <li><a href="#lifecycle">The lifecycle of one query</a></li>
+      <li><a href="#doris">Doris specifics</a></li>
+      <li><a href="#failures">Failure modes worth knowing</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. SCARCE ============ -->
+  <section id="scarce">
+    <div class="section-head"><span class="num o">1</span><h2>Why memory is the scarce resource</h2></div>
+    <p class="lead">An execution engine allocates huge amounts of memory while a query runs. Unlike CPU, memory can’t be time-sliced — if you over-allocate, the process gets OOM-killed.</p>
+    <div class="panel">
+      <div class="two-col">
+        <div class="col-card">
+          <h4>What eats memory</h4>
+          <ul style="margin:0;padding-left:1.1em;font-size:.95rem">
+            <li><strong>Hash join</strong> — hash table of the whole build side</li>
+            <li><strong>Sort</strong> — buffers all rows before emitting / merging</li>
+            <li><strong>Hash aggregate</strong> — one entry per group</li>
+            <li><strong>Exchange</strong> — batches buffered between fragments</li>
+            <li><strong>Caches</strong> — data cache, page cache</li>
+            <li><strong>Blocks</strong> — every vectorized column array</li>
+          </ul>
+        </div>
+        <div class="col-card bad">
+          <h4>Why it’s dangerous</h4>
+          <p style="margin:0;font-size:.95rem">In a database, a <strong>single bad query</strong> can take down <strong>all queries</strong> on that node. There’s no “time-slice” for memory — either you fit or you’re killed.</p>
+        </div>
+      </div>
+      <div class="callout">
+        <strong>Analogy:</strong> a restaurant kitchen with a fixed fridge. Every order claims shelf space before cooking. If the fridge is full, you evict something, put the dish in cold storage (spill), or refuse the order — you never let one order stuff the fridge so the rest can’t cook.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. THREE JOBS ============ -->
+  <section id="three-jobs">
+    <div class="section-head"><span class="num t">2</span><h2>The three jobs: account, enforce, reclaim</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>ACCOUNT.</b> Know how much each query, each operator, each workload group, and the process is using — at any moment.</div>
+        <div class="step how"><b>ENFORCE.</b> Compare against a budget hierarchy and refuse / reserve before allocating.</div>
+        <div class="step solved"><b>RECLAIM.</b> When over budget: evict caches → spill to disk → GC / purge → fail cleanly.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. ACCOUNTING ============ -->
+  <section id="accounting">
+    <div class="section-head"><span class="num m">3</span><h2>Accounting — “every byte has an owner”</h2></div>
+    <p class="lead">The engine needs to attribute <strong>any allocation</strong> to the right owner. Allocations happen inside operator code that doesn’t know about its own query — unless the thread carries that context.</p>
+    <div class="panel">
+      <pre><code>process
+  └── query                    (limit: mem_limit)
+        ├── ExecNode: HashJoin (build)
+        │     └── expression / allocator
+        ├── ExecNode: Sort
+        └── ExecNode: Aggregate</code></pre>
+
+      <div class="steps">
+        <div class="step why"><b>The tracker tree.</b> A hierarchy of trackers — each node counts the bytes of its subtree.</div>
+        <div class="step how"><b>Thread-local “active tracker”.</b> A thread <em>attaches</em> to a query's tracker when it starts working for that query, and can <em>push</em> a finer-grained tracker on a stack (operator / expression).</div>
+        <div class="step solved"><b>Memory hooks at the allocator.</b> When malloc/new runs, a hook checks the thread-local tracker and calls <code>consume(bytes)</code>; when freed, <code>release(bytes)</code>.</div>
+      </div>
+
+      <div class="callout teal">
+        In Doris: <code>ThreadMemTrackerMgr::consume(size)</code> charges the current thread’s tracker. The thread attaches via <code>attach_limiter_tracker(...)</code>; <code>push_consumer_tracker(MemTracker*)</code> narrows attribution to an operator/expression while that code runs. Allocations that bypass the hook must be tracked manually with <code>consume()</code>/<code>release()</code>.
+      </div>
+
+      <div class="callout mustard">
+        <strong>Performance subtlety.</strong> The header says <code>consume</code> “must be fast enough — may be called very frequently”. So it batches: it accumulates small allocations and only flushes every ~1 MB to the shared counters (<code>flush_untracked_mem()</code>).
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. LIMITS ============ -->
+  <section id="limits">
+    <div class="section-head"><span class="num p">4</span><h2>Limits — the budget hierarchy</h2></div>
+    <p class="lead">The tracker tree doubles as the budget tree. Every limit point has a <code>byte_limit</code>.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Level</th><th>Budget example</th><th>Who enforces</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Query</strong></td><td><code>mem_limit</code> (Doris default <code>"90%"</code> of process)</td><td><code>MemTrackerLimiter(QUERY)</code></td></tr>
+            <tr><td><strong>Workload group</strong></td><td>resource group's memory limit</td><td><code>MemTrackerLimiter</code> + workload group quota</td></tr>
+            <tr><td><strong>Process</strong></td><td><code>max_memory</code> / <code>mem_limit</code> config</td><td><code>GlobalMemoryArbitrator</code></td></tr>
+            <tr><td><strong>OS</strong></td><td>cgroup / system RAM</td><td>kernel (OOM killer) — never rely on it</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        In Doris, <code>MemTrackerLimiter</code> is the class that <strong>limits</strong> (as opposed to purely <em>counting</em>). Its <code>Type</code> is <code>GLOBAL</code>, <code>QUERY</code>, <code>LOAD</code>, <code>COMPACTION</code>, <code>SCHEMA_CHANGE</code>, <code>METADATA</code>, <code>CACHE</code>, <code>OTHER</code> — each kind of task gets its own limit and quota. <code>check_limit(bytes)</code> answers “would this push me over?”; <code>set_limit()</code> changes the budget; exceeding it produces <code>tracker_limit_exceeded_str()</code> for the error message.
+      </div>
+      <p>A byte isn’t just counted — it’s counted <strong>against every ancestor’s limit</strong>: query limit, workload-group limit, process limit.</p>
+    </div>
+  </section>
+
+  <!-- ============ 5. RESERVATION ============ -->
+  <section id="reservation">
+    <div class="section-head"><span class="num t">5</span><h2>Reservation — check before you allocate</h2></div>
+    <p class="lead">There’s a classic concurrency bug in “check then act”.</p>
+    <div class="panel">
+      <pre><code>if (query.used + 100MB &lt; limit) {   // passes for 10 threads at once
+    allocate(100MB);                 // 10 × 100MB = 1GB → blown limit
+}</code></pre>
+      <p>Ten parallel tasks all see “OK”, then all allocate. This is a <strong>race</strong> — the check and the allocation aren’t atomic.</p>
+
+      <div class="steps">
+        <div class="step why"><b>The fix — reservation.</b> <code>try_reserve(100MB)</code> atomically reserves the bytes (or fails). The caller only allocates after it has the reservation.</div>
+        <div class="step how"><b>The token.</b> The reservation returns a <strong>token</strong> — an RAII object whose destructor releases the reservation if not used.</div>
+        <div class="step solved"><b>In Doris.</b> <code>ThreadMemTrackerMgr::try_reserve</code> with a <code>TryReserveChecker</code> that says <em>which</em> limits to check: <code>CHECK_TASK</code>, <code>CHECK_WORKLOAD_GROUP</code>, <code>CHECK_PROCESS</code>, and combinations. <code>ReservedMemoryToken</code> is the RAII token.</div>
+      </div>
+
+      <div class="callout teal">
+        When an operator is about to allocate a big structure (hash table, sort buffer), it <strong>reserves first</strong>, so an over-budget query fails <em>before</em> allocating — not after — and concurrent tasks can’t overshoot together.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. RECLAIM ============ -->
+  <section id="reclaim">
+    <div class="section-head"><span class="num m">6</span><h2>Reclamation — when you’re over budget</h2></div>
+    <p class="lead">Four flavors, from gentlest to harshest.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>a) Release caches.</b> Internal caches (page/data cache, row cache) are the first to shrink — they’re optional. Doris has <code>memory_reclamation</code> and cache capacity levels that drop when memory is tight. <code>CACHE</code> is a separate tracker, so “evict cache until under limit” is measurable.</div>
+        <div class="step how"><b>b) Spill to disk.</b> The heavy concept — the difference between “fails on big data” and “works on big data”.</div>
+      </div>
+
+      <h3>Spilling in detail</h3>
+      <ul>
+        <li><strong>Hash join build</strong> — partitioned (hash of key → partition 0..N). If a partition’s hash table would exceed the budget, flush it to a spill file on disk and free the memory. Later, read each partition back, build, probe.</li>
+        <li><strong>Sort</strong> — spill buffered rows to sorted runs, then merge them.</li>
+        <li><strong>Aggregate</strong> — spill partial aggregates per group bucket.</li>
+      </ul>
+      <div class="callout mustard">
+        Doris has a full spill framework in <code>be/src/exec/spill/</code>: <code>spill_file_manager</code>, <code>spill_file_writer/reader</code>, <code>spill_repartitioner</code>, <code>local_spill_data_dir</code> / <code>remote_spill_data_dir</code>. Spilled files go to local disk or (cloud mode) to the object store, bounded by <code>spill_storage_limit</code> (“20%” default) and <code>spill_storage_type</code>.
+      </div>
+
+      <div class="steps">
+        <div class="step why"><b>c) GC / allocator purge.</b> The allocator (jemalloc in Doris) can return dirty pages to the OS. This matters because “RSS” ≠ “bytes we accounted”: jemalloc keeps freed pages cached. Doris’s <code>GlobalMemoryArbitrator</code> explicitly computes process memory as <code>vm_rss + growth since last refresh + reserved</code>, so decisions are based on <strong>real</strong> memory, not just accounted bytes.</div>
+        <div class="step why"><b>d) Cancel the query.</b> Last resort: when nothing reclaimable remains and the limit is truly exceeded, the query fails with <code>MEM_LIMIT_EXCEEDED</code> (details from the tracker). A controlled failure is much better than OOM-killing the process and taking other queries with it.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. LIFECYCLE ============ -->
+  <section id="lifecycle">
+    <div class="section-head"><span class="num t">7</span><h2>The lifecycle of one query</h2></div>
+    <div class="panel">
+      <pre><code>query starts
+  └── create MemTrackerLimiter(QUERY, label="query_id", limit=mem_limit)
+        └── each worker thread: attach to it (SCOPED_ATTACH_TASK)
+              ├── operator pushes its own MemTracker (consumer tracker stack)
+              ├── allocates → hook → thread-local consume() → tracker tree ancestors
+              ├── before big alloc → try_reserve(bytes, checker) → token
+              ├── over budget → spill / GC / reclaim, or fail cleanly
+              └── thread pops tracker &amp; detaches
+  └── query ends → tracker destroyed
+        └── leaked bytes detected: "memory orphan check"</code></pre>
+
+      <div class="callout teal">
+        That last line is a real safety net: Doris’s <code>ThreadMemTrackerMgr</code> warns when a thread’s context has no valid tracker attached — “a valid MemoryTracker should be passed in” — precisely to catch untracked allocations.
+      </div>
+
+      <p>Separately, <code>MemTracker</code> (the counting node) can sit on a <strong>hierarchy</strong>, so a profile can say “HashJoin build used 3.2 GB of the query’s 4.1 GB” — that’s <code>memory_profile</code>.</p>
+    </div>
+  </section>
+
+  <!-- ============ 8. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">8</span><h2>Doris specifics</h2></div>
+    <p class="lead">Everything lives in <code class="inl">be/src/runtime/memory/</code>.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Concept</th><th>Doris class / file</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Count</strong> memory hierarchically during execution</td><td><code>mem_tracker.h</code> — <code>MemTracker</code> (<code>consume</code>/<code>release</code>)</td></tr>
+            <tr><td><strong>Limit</strong> memory per type of task</td><td><code>mem_tracker_limiter.h</code> — <code>MemTrackerLimiter</code> with <code>Type { GLOBAL, QUERY, LOAD, COMPACTION, SCHEMA_CHANGE, METADATA, CACHE, OTHER }</code>, <code>byte_limit</code>, <code>check_limit()</code>, <code>tracker_limit_exceeded_str()</code></td></tr>
+            <tr><td><strong>Per-thread attribution</strong></td><td><code>thread_mem_tracker_mgr.h</code> — <code>ThreadMemTrackerMgr</code>, <code>attach_limiter_tracker()</code>, <code>push_consumer_tracker()</code>, <code>consume()</code>, <code>flush_untracked_mem()</code>, <code>TryReserveChecker</code>, <code>ReservedMemoryToken</code></td></tr>
+            <tr><td><strong>Allocation hook</strong></td><td><code>jemalloc_hook.cpp</code> — routes allocations through the thread tracker</td></tr>
+            <tr><td><strong>Process-level accounting + arbitration</strong></td><td><code>global_memory_arbitrator.h</code> — <code>process_memory_usage()</code> = <code>vm_rss + growth + reserved</code>, <code>sys_mem_available()</code></td></tr>
+            <tr><td><strong>Cache eviction / reclamation</strong></td><td><code>memory_reclamation.cpp</code>, <code>cache_manager.h</code></td></tr>
+            <tr><td><strong>Spill to disk</strong></td><td><code>be/src/exec/spill/</code> — <code>spill_file_manager</code>, <code>spill_file_writer/reader</code>, <code>spill_repartitioner</code>, local/remote spill dirs</td></tr>
+            <tr><td><strong>Observability</strong></td><td><code>memory_profile.h</code>, <code>heap_profiler.h</code></td></tr>
+            <tr><td><strong>Budgets</strong></td><td>BE <code>mem_limit</code> (default <code>"90%"</code>), <code>spill_storage_limit</code> (<code>"20%"</code>), <code>local_exchange_buffer_mem_limit</code>, per-workload-group quotas</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        The architecture in a sentence: <strong>hooks at the allocator feed a per-thread tracker → a <code>MemTrackerLimiter</code> per task type → checked against query / workload-group / process limits → reservation before big allocations → spill / GC / fail when over.</strong>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. FAILURES ============ -->
+  <section id="failures">
+    <div class="section-head"><span class="num p">9</span><h2>Failure modes worth knowing</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Failure mode</th><th>What happens / how it’s handled</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Accounting gap / leak</strong></td><td>Memory allocated without the hook (raw <code>mmap</code>, external library) is never attributed → tracker under-reports and the process OOMs while “everything looks fine”. The orphan check tries to catch this.</td></tr>
+            <tr><td><strong>Reentrancy</strong></td><td>The header warns: doing <code>LOG</code>/<code>stringstream</code> inside the memory hook can recurse into the hook → infinite recursion. A real pitfall in hook-based accounting.</td></tr>
+            <tr><td><strong>RSS ≠ accounted bytes</strong></td><td>Allocator caches freed pages (dirty pages) and fragmentation bloats RSS even when the tracked number is small. Why <code>GlobalMemoryArbitrator</code> adds <code>vm_rss</code>, not just tracked bytes.</td></tr>
+            <tr><td><strong>TOCTOU overshoot</strong></td><td>Fixed by reservation (section 5).</td></tr>
+            <tr><td><strong>Soft vs hard limit</strong></td><td>A <em>soft</em> limit triggers spill/GC; a <em>hard</em> limit cancels the query. <code>soft_mem_limit_frac</code> (default 0.9) sets the spill zone.</td></tr>
+            <tr><td><strong>Memory fairness</strong></td><td>One big query vs many small ones — the workload-group / process limits and arbitration decide who spills or gets cancelled first.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num m">10</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Question</th><th>Doris</th></tr></thead>
+          <tbody>
+            <tr><td><a href="vectorized-execution.html"><strong>Vectorized execution</strong></a></td><td>What shape is data?</td><td><code>Block</code> of <code>ColumnVector</code>s — <strong>allocated through the trackers</strong></td></tr>
+            <tr><td><a href="code-generation.html"><strong>Code generation</strong></a></td><td>How does an expression become code?</td><td><code>VectorizedFnCall</code> (no JIT)</td></tr>
+            <tr><td><a href="pipeline-execution.html"><strong>Pipeline execution</strong></a></td><td>Who runs what on which thread?</td><td><code>PipelineTask</code> + <code>Dependency</code> + <code>TaskScheduler</code></td></tr>
+            <tr class="hot"><td><strong>Memory management</strong></td><td>Who owns each byte, who may use it, what happens when it’s full?</td><td><code>MemTracker</code> / <code>MemTrackerLimiter</code> / <code>ThreadMemTrackerMgr</code> / spill</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        They’re orthogonal too — but they constrain each other: pipeline tasks must <strong>yield on a memory dependency</strong> when a reservation fails, and spill is what lets a memory-heavy operator keep going. That’s where pipeline scheduling and memory management meet.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>Why is memory harder to schedule than CPU, and why can one query kill all queries?</li>
+        <li>What are the three jobs of a memory manager (account / enforce / reclaim)?</li>
+        <li>How does the engine know whose allocation a <code>malloc</code> inside an operator is?</li>
+        <li>Why is “check the limit, then allocate” wrong under concurrency? What is the fix?</li>
+        <li>Name the four reclamation strategies, gentlest to harshest.</li>
+        <li>What’s the difference between a soft and a hard memory limit?</li>
+        <li>Why can RSS be much larger than tracked bytes, and which Doris class accounts for that?</li>
+        <li>In Doris, which classes count vs limit? Which class is the per-thread entry point? Where does spill live?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Memory Management — account, enforce, reclaim · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a> · <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+  </footer>
+
+</div>
+</body>
+</html>
