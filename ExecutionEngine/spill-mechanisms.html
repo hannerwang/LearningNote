@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spill Mechanisms — the escape hatch when memory runs out</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="A hash join whose build side is 10 GB and a memory budget of 4 GB. Without spill the query fails with MEM_LIMIT_EXCEEDED. With spill, the build side is hash-partitioned into N spill files of ~300 MB each, memory is freed, and the query reads one partition at a time back into memory to build and probe.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: without spill -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">without spill</text>
+
+      <rect x="34" y="52" width="176" height="44" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="122" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">build side = 10 GB</text>
+      <text x="122" y="85" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">hash table must hold it all</text>
+
+      <rect x="230" y="52" width="176" height="44" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="318" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#8a6a1a">memory budget = 4 GB</text>
+      <text x="318" y="85" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">query can only use this</text>
+
+      <text x="217" y="126" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">10 GB does not fit in 4 GB</text>
+      <rect x="34" y="140" width="372" height="72" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="217" y="162" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#9a2f22">✗ MEM_LIMIT_EXCEEDED</text>
+      <text x="217" y="180" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">the query fails — cleaned up, controlled</text>
+      <text x="217" y="198" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">(better than letting the OS OOM-kill the process)</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#d9503f" stroke-width="3"/>
+
+      <!-- right: with spill -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">with spill — partition &amp; drain</text>
+
+      <!-- partitions -->
+      <rect x="484" y="52" width="70" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+      <text x="519" y="68" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">part 0</text>
+      <text x="519" y="80" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">300 MB</text>
+      <rect x="560" y="52" width="70" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+      <text x="595" y="68" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">part 1</text>
+      <text x="595" y="80" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">300 MB</text>
+      <rect x="636" y="52" width="70" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+      <text x="671" y="68" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">part 2</text>
+      <text x="671" y="80" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">300 MB</text>
+      <rect x="712" y="52" width="70" height="34" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+      <text x="747" y="68" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">part …</text>
+      <text x="747" y="80" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">N files</text>
+      <text x="656" y="102" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">hash(key) → N spill files on disk</text>
+
+      <!-- one at a time -->
+      <rect x="484" y="112" width="172" height="42" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.4"/>
+      <text x="570" y="130" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">read part 0 back</text>
+      <text x="570" y="144" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">300 MB fits → build &amp; probe</text>
+      <rect x="666" y="112" width="164" height="42" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.4"/>
+      <text x="748" y="130" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">emit · free · next part</text>
+      <text x="748" y="144" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">memory stays bounded</text>
+
+      <text x="656" y="176" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">✓ one partition at a time — never the whole 10 GB</text>
+      <rect x="484" y="188" width="346" height="38" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.3"/>
+      <text x="657" y="204" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">still too big (skew)? → repartition that partition again</text>
+      <text x="657" y="218" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">multi-level spill (MAX_DEPTH = 8 in Doris)</text>
+    </svg>
+    <div class="kicker">Execution engine · the escape hatch of memory management</div>
+    <h1>Spill <span class="accent">Mechanisms</span></h1>
+    <p class="sub">When a stateful operator’s working set won’t fit in the memory budget, the engine writes part of it to disk and reads it back later — turning <strong>“the query fails”</strong> into <strong>“the query takes a little longer”</strong>.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> partition the state by hash, write the partitions to disk, free the memory, then read back one partition at a time — so the hash table stays bounded.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a href="memory-management.html">Memory Management</a>
+    <a href="shuffle-optimization.html">Shuffle Optimization</a>
+    <a class="here" href="#top">Spill Mechanisms</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#what">What spill is, and why it exists</a></li>
+      <li><a href="#which">Which operators spill</a></li>
+      <li><a href="#trigger">When spill is triggered</a></li>
+      <li><a href="#core">The core mechanic: partition, write, free, read back</a></li>
+      <li><a href="#multi-level">Multi-level spill and skew</a></li>
+      <li><a href="#agg">Aggregation spill</a></li>
+      <li><a href="#sort">Sort spill — sorted runs</a></li>
+      <li><a href="#where">Where spill files live</a></li>
+      <li><a href="#blocks">What a spilled block looks like</a></li>
+      <li><a href="#lifecycle">The full lifecycle of one spill</a></li>
+      <li><a href="#correctness">Correctness — what can go wrong</a></li>
+      <li><a href="#doris">Doris specifics</a></li>
+      <li><a href="#tradeoffs">Trade-offs</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHAT ============ -->
+  <section id="what">
+    <div class="section-head"><span class="num o">1</span><h2>What spill is, and why it exists</h2></div>
+    <p class="lead">A hash join on a huge build side must hold <strong>every</strong> build-side row in memory. If the build side is 10 GB and the query’s memory limit is 4 GB, there are only three options:</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>1 · Fail.</b> <code>MEM_LIMIT_EXCEEDED</code> — what happens without spill.</div>
+        <div class="step why"><b>2 · Over-allocate.</b> Let it take memory until the OS OOM-kills the process — takes every other query down. Never acceptable.</div>
+        <div class="step solved"><b>3 · Spill.</b> Write the part that doesn’t fit to disk, free the memory, and later read it back in chunks.</div>
+      </div>
+      <div class="callout">
+        Spill is option 3. It’s what makes a query with a large stateful operator <strong>complete</strong> instead of fail — the difference between “fails on big data” and “works on big data”.
+      </div>
+      <div class="callout teal">
+        <strong>Analogy:</strong> a kitchen with a small fridge. If a banquet order can’t fit, you don’t refuse it — you put the prepped ingredients in a walk-in cold room (disk), keep working with the ones you need now, and fetch from the cold room when it’s their turn.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. WHICH ============ -->
+  <section id="which">
+    <div class="section-head"><span class="num t">2</span><h2>Which operators spill</h2></div>
+    <p class="lead">Only operators that hold <strong>state proportional to the data</strong> can (and must) spill.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Operator</th><th>What’s in memory</th><th>What spills</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Hash join</strong></td><td>hash table of the build side</td><td>build-side partitions → spill files; later read back per partition to build &amp; probe</td></tr>
+            <tr><td><strong>Hash aggregation</strong></td><td>one entry per group</td><td>partial aggregate entries → spill; merge later</td></tr>
+            <tr><td><strong>Sort</strong></td><td>all rows (plus merge buffers)</td><td>sorted runs → spill; k-way merge reads them back</td></tr>
+            <tr><td><strong>Analytic / window</strong></td><td>partition buffers</td><td>buffered rows → spill</td></tr>
+            <tr><td><strong>Distinct</strong></td><td>hash set of seen values</td><td>spill the set / stream it</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        Stateless operators (scan, filter, project) have nothing to spill — their working set is one <code>Block</code>. That’s why spill is always tied to a <strong>stateful operator</strong>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. TRIGGER ============ -->
+  <section id="trigger">
+    <div class="section-head"><span class="num m">3</span><h2>When spill is triggered</h2></div>
+    <p class="lead">Spill is not scheduled by the query planner — it’s triggered <strong>at runtime by memory pressure</strong>.</p>
+    <div class="panel">
+      <pre><code>operator wants to grow its state (big hash table, sort buffer)
+  → try to reserve memory from the query budget
+  → reservation FAILS  (or "force spill" is on, or a soft limit is crossed)
+      → the pipeline task is asked to "revoke memory"
+      → the operator spills enough state to disk, frees memory
+      → the task resumes</code></pre>
+
+      <div class="steps">
+        <div class="step why"><b>Spillable + revocable.</b> Each operator is <code>_spillable</code> (<code>is_spillable()</code>), and every spillable operator can answer <strong>“how much of my memory could I give back?”</strong> (revocable memory).</div>
+        <div class="step how"><b>Revoke memory.</b> When a <code>PipelineTask</code> tries to reserve memory and the reservation fails, it sets <code>_spilling = true</code> and calls <code>do_revoke_memory(spill_context)</code> → the operator’s <code>revoke_memory()</code>. The log line is literally <code>"high memory pressure, try to spill"</code>.</div>
+        <div class="step how"><b>Background work.</b> The operator does the spill (possibly scheduling background spill work — a <code>SpillContext</code> tracks running spill tasks and calls back when all finish), then the task continues.</div>
+        <div class="step solved"><b>Force spill.</b> A <code>force_spill</code> mode exists for testing: spill whenever a minimum revocable amount is exceeded.</div>
+      </div>
+
+      <div class="callout">
+        The trigger chain is: <strong>memory reservation fails → revoke memory → spill → free → continue</strong>. Spill is deeply tied to the memory manager and to pipeline scheduling (a task that is spilling yields).
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. CORE ============ -->
+  <section id="core">
+    <div class="section-head"><span class="num t">4</span><h2>The core mechanic: partition, write, free, read back</h2></div>
+    <p class="lead">Spilling a hash join is not “write the whole hash table to disk”. That wouldn’t help — you’d just read the whole thing back and be out of memory again. The trick is <strong>partitioning</strong>: split the state into many small pieces, each of which <em>does</em> fit in memory on its own.</p>
+    <div class="panel">
+      <h3>Step 1 — Partition by hash of the join key</h3>
+      <pre><code>build side (10 GB)
+  hash(key) → partition 0 .. N-1        (e.g. N = 32)
+  → each partition ~300 MB  (fits in a 4 GB budget)</code></pre>
+      <p>Each partition becomes a <strong>separate spill file</strong> (<code>SpillFile</code>). Now, instead of one 10 GB hash table, you have 32 files of ~300 MB.</p>
+
+      <h3>Step 2 — Write to disk, free the memory</h3>
+      <pre><code>for each block in partition p:
+    serialize block  →  append to SpillFile[p]
+release(hash table memory for p)</code></pre>
+      <p>In Doris, <code>SpillFileWriter::write_block()</code> writes blocks and <strong>automatically rotates</strong> to a new part file when a part exceeds <code>spill_file_part_size_bytes</code> (1 GB default). Parts are named <code>0, 1, 2, …</code> and each has a <strong>footer with block offset metadata</strong> (so the reader can seek to a block index).</p>
+
+      <h3>Step 3 — Read back one partition at a time</h3>
+      <p>Now the query processes <strong>one partition at a time</strong>: read its spill file back, build the (small) hash table for that partition, probe with the matching probe-side rows, emit results, free. Move to the next partition.</p>
+      <div class="callout teal">
+        This is a <strong>radix-partitioned grace hash join</strong> (the classic “grace join”): the partitioned build side is processed partition-by-partition so the hash table stays bounded.
+      </div>
+
+      <h3>Step 4 — Repeat if still too big (multi-level spill)</h3>
+      <p>What if even one partition (~300 MB) is <em>still</em> too big? (Because of <strong>skew</strong> — one hot key all in one partition.) Then <strong>repartition that partition again</strong>:</p>
+      <pre><code>partition 5 is 3 GB (skewed)
+  → SpillRepartitioner: hash its rows into FANOUT output spill files
+  → each output ~100 MB → process one by one
+  → if still too big → repartition again …</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 5. MULTI-LEVEL ============ -->
+  <section id="multi-level">
+    <div class="section-head"><span class="num p">5</span><h2>Multi-level spill and skew</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 260" role="img" aria-label="Level 0 splits the build side into 32 partitions. One skewed partition is still too big, so it is repartitioned into fanout files at level 1, and again at level 2 up to a maximum depth, after which a fallback is needed.">
+          <defs>
+            <marker id="arrl" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+          <rect x="10" y="80" width="130" height="50" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+          <text x="75" y="100" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">build 10 GB</text>
+          <text x="75" y="116" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">hash(key) % 32</text>
+
+          <line x1="140" y1="105" x2="176" y2="105" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrl)"/>
+
+          <rect x="180" y="40" width="90" height="30" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="225" y="59" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">part 0 · 300 MB</text>
+          <rect x="180" y="80" width="90" height="30" rx="7" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+          <text x="225" y="99" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#9a2f22">part 5 · 3 GB</text>
+          <rect x="180" y="120" width="90" height="30" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="225" y="139" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">part 31 · 300 MB</text>
+          <text x="225" y="176" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">level 0 · 32 files</text>
+
+          <line x1="270" y1="95" x2="316" y2="95" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrl)"/>
+          <text x="293" y="86" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#9a2f22">still too big</text>
+
+          <rect x="320" y="52" width="95" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="367" y="70" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">fanout 0 · fits</text>
+          <rect x="320" y="88" width="95" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="367" y="106" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">fanout 1 · fits</text>
+          <rect x="320" y="124" width="95" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="367" y="142" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">fanout … · fits</text>
+          <text x="367" y="176" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">level 1 · repartition part 5</text>
+
+          <line x1="415" y1="130" x2="456" y2="130" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrl)"/>
+          <text x="435" y="121" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#9a2f22">skew again?</text>
+
+          <rect x="460" y="88" width="130" height="50" rx="9" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.5"/>
+          <text x="525" y="108" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#7b4b8a">repartition again</text>
+          <text x="525" y="124" text-anchor="middle" font-family="Nunito" font-size="8" fill="#7b4b8a">level 2 … up to MAX_DEPTH</text>
+
+          <line x1="590" y1="113" x2="630" y2="113" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrl)"/>
+          <rect x="634" y="88" width="116" height="50" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.5"/>
+          <text x="692" y="108" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">fallback</text>
+          <text x="692" y="124" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">cap depth, then handle / fail cleanly</text>
+        </svg>
+        <figcaption>Multi-level spill: each level hashes a too-big partition into more files. Skew can force several levels — capped at MAX_DEPTH, with a fallback.</figcaption>
+      </figure>
+
+      <div class="callout mustard">
+        <strong>Doris: <code>SpillRepartitioner</code></strong> reads an input <code>SpillFile</code> and redistributes it into <code>FANOUT</code> output <code>SpillFile</code>s by hashing key columns. Its header describes it as “the core building block for <strong>multi-level spill partitioning</strong> used by both Hash Join and Aggregation operators”, with <code>MAX_DEPTH = 8</code> levels and a yield threshold of <code>MAX_BATCH_BYTES = 32 MB</code> so the pipeline scheduler can yield mid-repartition.
+      </div>
+
+      <p>It has two modes: a <strong>partitioner mode</strong> (uses a <code>PartitionerBase</code> with expression contexts — for Hash Join, where blocks match the child’s row descriptor) and a <strong>column-index mode</strong> (computes CRC32 hash directly on specified column indices — for Aggregation, where spill blocks have key columns at fixed positions <code>0..N-1</code>).</p>
+    </div>
+  </section>
+
+  <!-- ============ 6. AGG ============ -->
+  <section id="agg">
+    <div class="section-head"><span class="num t">6</span><h2>Aggregation spill</h2></div>
+    <p class="lead">A hash aggregate holds <strong>partial aggregates</strong> (per group). Spilling it usually works in <strong>two phases</strong>.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b>1 · Spill.</b> When memory pressure hits, flush the in-memory hash table’s partial results (key + partial state) to a partitioned spill file; free the table.</div>
+        <div class="step solved"><b>2 · Re-read &amp; merge.</b> Read each partition back, aggregate again (merge partials with the same key), emit.</div>
+      </div>
+      <div class="callout">
+        There’s a wrinkle for <strong>truly partial</strong> aggregates: <code>sum</code>/<code>count</code>/<code>min</code>/<code>max</code> are mergeable, so spilling partials works directly. <code>avg</code> is split into <code>sum + count</code> internally, which is why that still works. Functions that are <em>not</em> mergeable (e.g. some UDAFs) can’t be partially spilled without extra care — a real constraint in some engines.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. SORT ============ -->
+  <section id="sort">
+    <div class="section-head"><span class="num o">7</span><h2>Sort spill — sorted runs</h2></div>
+    <p class="lead">Sort doesn’t hash-partition; it spills <strong>in order</strong>.</p>
+    <div class="panel">
+      <pre><code>fill sort buffer → sort → write a "sorted run" → spill file
+    … repeat as needed …
+at the end: k-way merge the sorted runs → final result</code></pre>
+      <div class="callout teal">
+        This is <strong>external merge sort</strong> — the same algorithm as <code>sort</code> on a machine with limited RAM. The merge phase reads from multiple spill files simultaneously (one stream per run) and emits in sorted order. A spill file reader that can <code>seek(block_index)</code> (Doris has <code>SpillFileReader::seek</code>) supports this well.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. WHERE ============ -->
+  <section id="where">
+    <div class="section-head"><span class="num m">8</span><h2>Where spill files live</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Mode</th><th>Where</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Local spill</strong></td><td>local disk (<code>spill_storage_root_path</code>, default empty → a temp dir)</td><td>default (<code>spill_storage_type = LOCAL</code>); fastest, needs local disk space</td></tr>
+            <tr><td><strong>Remote spill</strong></td><td>object storage (cloud mode), under <code>spill/{backend_uid}/{query_id}/</code></td><td>for cloud clusters without large local disks; written via <code>SpillRemoteFileWriter</code>/<code>SpillRemoteFileReader</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="steps">
+        <div class="step why"><b>Paths / files per query.</b> <code>SpillFileManager</code> hands out a spill directory per query.</div>
+        <div class="step how"><b>A second budget.</b> It <strong>accounts</strong> the bytes a query spills (so a query can’t fill the disk either) — bounded by <code>spill_storage_limit</code> (20% default).</div>
+        <div class="step solved"><b>Cleanup.</b> When its owning query finishes (or fails), files/objects are deleted (<code>spill_gc_interval_ms = 2000</code>).</div>
+      </div>
+
+      <div class="callout">
+        Doris has <strong>local and remote</strong> spill data dirs (<code>LocalSpillDataDir</code> / <code>RemoteSpillDataDir</code>, both <code>SpillDataDir</code>), chosen by <code>spill_storage_type</code>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. BLOCKS ============ -->
+  <section id="blocks">
+    <div class="section-head"><span class="num t">9</span><h2>What a spilled block looks like</h2></div>
+    <p class="lead">Spill happens at <strong>block granularity</strong> (vectorized execution’s <code>Block</code> of <code>ColumnVector</code>s), so the write path is serialization of whole columnar blocks.</p>
+    <div class="panel">
+      <pre><code>Block (4096 rows, N columns)
+  → serialize column by column (a compact columnar encoding)
+  → write to file/part
+  → reader: reconstruct the Block</code></pre>
+
+      <div class="callout mustard">
+        Doris tracks this with <strong>spill counters</strong> on every operator (in <code>operator.h</code>): <code>spill_write_serialize_block_timer</code>, <code>spill_write_block_count</code>, <code>spill_write_block_data_size</code>, <code>spill_write_rows_count</code>, <code>spill_read_deserialize_block_timer</code>, <code>spill_read_block_count</code>, etc. — so a query profile can tell you <em>“this query spilled 2.1 GB in 512 blocks, and spent 4.3 s reading it back.”</em> That’s how you’d notice spill is why a query was slow.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. LIFECYCLE ============ -->
+  <section id="lifecycle">
+    <div class="section-head"><span class="num p">10</span><h2>The full lifecycle of one spill</h2></div>
+    <div class="panel">
+      <pre><code>1. operator memory grows → reserve fails  → "revoke memory"
+2. partition state by hash(key)    (SpillRepartitioner / partitioner)
+3. write each partition's blocks to a SpillFile (part rotation at 1 GB)
+4. free the memory   → tracker release() → budget is OK again
+5. task yields / continues
+6. later: read partition 0 back → process → free
+          read partition 1 back → process → free
+          …
+        if any partition is still too big → repartition it (next level)
+7. query ends → SpillFileManager deletes the spill files</code></pre>
+
+      <div class="callout teal">
+        Steps 5 and 6 can <strong>interleave</strong>: other tasks keep running while one spills, because the pipeline scheduler time-slices the spilling task (it yields at 32 MB batch boundaries). Spill does not stop the whole query.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. CORRECTNESS ============ -->
+  <section id="correctness">
+    <div class="section-head"><span class="num t">11</span><h2>Correctness — what can go wrong</h2></div>
+    <p class="lead">Spill adds a lot of surface area for bugs. The invariants an implementation must keep:</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Invariant</th><th>Failure if broken</th></tr></thead>
+          <tbody>
+            <tr><td><strong>No row lost, no row duplicated</strong></td><td>each block is written exactly once and read exactly once across the partition set</td></tr>
+            <tr><td><strong>Partitioning must be consistent</strong></td><td>the same hash function/policy for build-side read-back and probe-side routing. Doris separates “raw hash” from “channel mapping” (<code>SpillRePartitionChannelIds</code> returns raw hash; the repartitioner applies level-aware mapping) precisely to avoid mismatch across levels.</td></tr>
+            <tr><td><strong>Partial aggregates must be mergeable</strong></td><td>otherwise re-reading produces wrong results (§6)</td></tr>
+            <tr><td><strong>Skew must not deadlock the recursion</strong></td><td>a hot key that survives every repartition level needs a fallback (cap at <code>MAX_DEPTH</code>, then process that partition specially or fail cleanly)</td></tr>
+            <tr><td><strong>Cleanup on failure</strong></td><td>a cancelled query must still delete its spill files, or the disk fills over time</td></tr>
+            <tr><td><strong>Spill file integrity</strong></td><td>a partial write (crash mid-part) must be detected (footer metadata) and discarded</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 12. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">12</span><h2>Doris specifics</h2></div>
+    <div class="panel">
+      <h3>BE — the spill framework (<code>be/src/exec/spill/</code>)</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Piece</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td><code>spill_file_manager.cpp/.h</code></td><td>per-query file bookkeeping: paths, byte accounting, cleanup (<code>ExternalSpillSession</code> for external writers)</td></tr>
+            <tr><td><code>spill_file.cpp/.h</code></td><td>one spill file = a directory of part files</td></tr>
+            <tr><td><code>spill_file_writer.cpp/.h</code></td><td><code>write_block()</code>, auto part rotation at <code>spill_file_part_size_bytes</code> (1 GB), footer with block offsets</td></tr>
+            <tr><td><code>spill_file_reader.cpp/.h</code></td><td>sequential <code>read(Block*)</code> across parts, <code>seek(block_index)</code></td></tr>
+            <tr><td><code>spill_repartitioner.cpp/.h</code></td><td>multi-level hash repartition of a spill file into <code>FANOUT</code> files; <code>MAX_DEPTH = 8</code>, <code>MAX_BATCH_BYTES = 32 MB</code> yield; used by hash join and aggregation</td></tr>
+            <tr><td><code>local_spill_data_dir</code> / <code>remote_spill_data_dir</code></td><td>spill storage backends (local disk / object store)</td></tr>
+            <tr><td><code>spill_remote_file_reader</code> / <code>spill_remote_file_writer</code></td><td>object-storage I/O</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>BE — operators that spill</h3>
+      <p><code>partitioned_hash_join_sink/probe_operator</code>, <code>partitioned_aggregation_sink/source_operator</code>, <code>spill_sort_source_operator</code>, <code>aggregation_sink_operator</code>, <code>streaming_aggregation_operator</code>, <code>distinct_streaming_aggregation_operator</code>, <code>analytic_spill.h</code>, <code>spill_iceberg_table_sink_operator</code>.</p>
+
+      <h3>BE — integration</h3>
+      <div class="steps">
+        <div class="step why"><code>operator.h</code>: <code>_spillable</code>, <code>is_spillable()</code>, <code>revoke_memory()</code>, spill counters.</div>
+        <div class="step how"><code>pipeline_task.cpp</code>: <code>do_revoke_memory()</code>, <code>revoke_memory()</code>, <code>_spilling</code>, <code>SpillContext</code> (tracks running spill tasks, callback when all finished), <code>RevokableTask</code>, <code>enable_force_spill()</code>, <code>spill_min_revocable_mem</code>.</div>
+        <div class="step solved"><code>spill_utils.h</code>: <code>SpillContext</code>, <code>SpillPartitionerType = Crc32HashPartitioner&lt;SpillPartitionChannelIds&gt;</code>, <code>SpillRePartitionerType</code>.</div>
+      </div>
+
+      <h3>Configs</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Config</th><th>Default</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>spill_storage_root_path</code></td><td><code>""</code></td><td>where local spill files go</td></tr>
+            <tr><td><code>spill_storage_limit</code></td><td><code>"20%"</code></td><td>max disk space spill may use</td></tr>
+            <tr><td><code>spill_storage_type</code></td><td><code>LOCAL</code></td><td>local disk or remote object store</td></tr>
+            <tr><td><code>spill_file_part_size_bytes</code></td><td><code>1 GB</code></td><td>rotate to a new part when a part exceeds this</td></tr>
+            <tr><td><code>spill_gc_interval_ms</code></td><td><code>2000</code></td><td>cleanup cadence</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 13. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num m">13</span><h2>Trade-offs</h2></div>
+    <div class="panel">
+      <div class="two-col">
+        <div class="col-card good">
+          <h4>Spill wins</h4>
+          <ul style="margin:0;padding-left:1.1em;font-size:.95rem">
+            <li>Query completes instead of failing (<code>MEM_LIMIT_EXCEEDED</code> → “takes longer”)</li>
+            <li>Bounded memory per operator — one query can’t take the node down</li>
+            <li>Lets the memory budget be <strong>hard</strong> without sacrificing big queries</li>
+            <li>Composes with pipeline scheduling (time-sliced, yields)</li>
+            <li>Can be multi-level, so it handles skew</li>
+          </ul>
+        </div>
+        <div class="col-card bad">
+          <h4>Spill costs</h4>
+          <ul style="margin:0;padding-left:1.1em;font-size:.95rem">
+            <li>Disk I/O — the slowest part of the memory hierarchy; 10–100× slower than RAM</li>
+            <li>Needs disk space (a second budget → <code>spill_storage_limit</code>)</li>
+            <li>More code paths — every spillable operator needs write/read/repartition and its own tests</li>
+            <li>Correctness surface: partitioning consistency, mergeable aggregates, skew recursion</li>
+            <li><strong>Spill thrashing</strong> — budget too small → spills/reads repeatedly</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout">
+        The last one matters in practice: spilling is a <strong>fallback for pressure</strong>, not a performance strategy. If a query is spilling a lot, the right answer is usually “give it more memory” or “fix the skew”, not “tune the spill”.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 14. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num o">14</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lesson</th><th>Connection</th></tr></thead>
+          <tbody>
+            <tr><td><a href="vectorized-execution.html"><strong>Vectorized execution</strong></a></td><td>the unit spilled is a <code>Block</code> of <code>ColumnVector</code>s — serialized column-wise</td></tr>
+            <tr><td><a href="pipeline-execution.html"><strong>Pipeline execution</strong></a></td><td>a spilling task yields; a <code>SpillContext</code> tracks background spill tasks; the scheduler resumes the task when they finish</td></tr>
+            <tr><td><a href="memory-management.html"><strong>Memory management</strong></a></td><td>spill is the <strong>reclaim</strong> step harsher than cache eviction but gentler than cancelling the query — triggered by a failed reservation</td></tr>
+            <tr><td><a href="shuffle-optimization.html"><strong>Shuffle optimization</strong></a></td><td>shuffle <em>moves</em> data between workers; spill <em>moves</em> data to disk — shuffle is network+memory, spill is disk</td></tr>
+            <tr class="hot"><td><strong>Spill mechanisms</strong></td><td>how a stateful operator gives memory back and still produces the right answer</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 15. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>Why is spill the difference between “fails on big data” and “works on big data”? Why can’t you just fail the query?</li>
+        <li>Which operators can spill, and what do stateless operators not need to spill?</li>
+        <li>What triggers a spill at runtime — what’s the chain from “reservation fails” to “operator spills”?</li>
+        <li>Why is a hash join’s spill <strong>partitioned</strong> by the join key, instead of writing the whole hash table to one file?</li>
+        <li>What happens if one partition is still too big after the first spill? Name the mechanism.</li>
+        <li>How does sort spill differ from hash join spill? (sorted runs + k-way merge)</li>
+        <li>Why must an aggregate’s partial state be mergeable for spill to be correct?</li>
+        <li>Where do spill files live (two modes), and what bounds how much a query may spill?</li>
+        <li>How does a spilling task interact with the pipeline scheduler?</li>
+        <li>Name one Doris class for the spill framework, one for multi-level repartitioning, and one config that limits spill disk usage.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Spill Mechanisms — partition, write, free, read back · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="memory-management.html">Memory Management</a> · <a href="shuffle-optimization.html">Shuffle Optimization</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+  </footer>
+
+</div>
+</body>
+</html>
