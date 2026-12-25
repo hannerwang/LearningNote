@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shuffle Optimization — don’t send it, send less, send cheaper, address better</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: before a shuffle, rows with the same key sit on different workers. Right: after shuffling by hash(key), all rows of a key are together on one worker so join and aggregate can run locally. A shuffle is the post office of a query: avoid it, send less, send cheaper, address better.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- before -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">before — rows scattered</text>
+
+      <rect x="34" y="52" width="160" height="80" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="114" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">worker 1</text>
+      <text x="114" y="90" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a2f22">(k=7)</text>
+      <text x="114" y="106" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a2f22">(k=3)</text>
+      <text x="114" y="122" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a2f22">(k=5)</text>
+
+      <rect x="220" y="52" width="160" height="80" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="300" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">worker 2</text>
+      <text x="300" y="90" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a2f22">(k=5)</text>
+      <text x="300" y="106" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a2f22">(k=7)</text>
+      <text x="300" y="122" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#9a2f22">(k=3)</text>
+
+      <text x="217" y="158" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">a hash join or hash aggregate needs all k=7 together</text>
+      <text x="217" y="178" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">they are on different workers → cannot run locally</text>
+      <text x="217" y="204" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">so the planner inserts a shuffle (exchange)</text>
+      <text x="217" y="222" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">repartition by hash(key) % N</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#d9503f" stroke-width="3"/>
+
+      <!-- after -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">after — shuffled by hash(k)</text>
+
+      <rect x="484" y="52" width="160" height="80" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="564" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">worker 1</text>
+      <text x="564" y="92" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#1c6f66">(k=3), (k=3)</text>
+      <text x="564" y="110" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#1c6f66">(k=5), (k=5)</text>
+
+      <rect x="668" y="52" width="162" height="80" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+      <text x="749" y="70" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">worker 2</text>
+      <text x="749" y="92" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#1c6f66">(k=7), (k=7)</text>
+      <text x="749" y="110" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8.5" fill="#1c6f66">(k=7)</text>
+
+      <text x="656" y="158" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">now every key lives on exactly one worker</text>
+      <text x="656" y="178" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">join / aggregate run locally — no more cross-worker data</text>
+      <text x="656" y="204" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the exchange sink serializes blocks, sends them,</text>
+      <text x="656" y="222" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">the exchange source reconstructs them on the far side</text>
+    </svg>
+    <div class="kicker">Execution engine · the post office of a query</div>
+    <h1>Shuffle <span class="accent">Optimization</span></h1>
+    <p class="sub">A shuffle repartitions rows across workers by <code>hash(key)</code>. It is usually the <strong>dominant cost</strong> of a distributed query. Every optimization is one of: <strong>don’t send it, send less, send cheaper, address better</strong>.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> give the optimizer the information to avoid the shuffle entirely — and for the shuffles that remain, shrink the data before it crosses the network.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a href="memory-management.html">Memory Management</a>
+    <a class="here" href="#top">Shuffle Optimization</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#what">What a shuffle is, and why it exists</a></li>
+      <li><a href="#expensive">Why shuffle is expensive</a></li>
+      <li><a href="#map">The optimization map — six families</a></li>
+      <li><a href="#avoid">① Avoid the shuffle</a></li>
+      <li><a href="#volume">② Reduce the volume</a></li>
+      <li><a href="#transport">③ Cheaper transport</a></li>
+      <li><a href="#keys">④ Better shuffle keys</a></li>
+      <li><a href="#skew">⑤ Handle skew</a></li>
+      <li><a href="#plan">⑥ Plan-level: distribution properties</a></li>
+      <li><a href="#example">A concrete example</a></li>
+      <li><a href="#doris">Doris specifics</a></li>
+      <li><a href="#tradeoffs">Trade-offs</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHAT ============ -->
+  <section id="what">
+    <div class="section-head"><span class="num o">1</span><h2>What a shuffle is, and why it exists</h2></div>
+    <p class="lead">In an MPP engine (Doris, Trino, Spark, …) a table is split into partitions/buckets spread across many worker nodes. An operator that computes “all rows with the same key together” needs the rows <strong>on the same worker</strong>.</p>
+    <div class="panel">
+      <p>A <strong>shuffle</strong> (exchange) repartitions rows by <code>hash(key) % N</code>, sending each row to the worker that owns its key:</p>
+      <pre><code>Before: rows are wherever they were read from
+        worker 1:  (k=7), (k=3)
+        worker 2:  (k=5), (k=7)
+
+Shuffle by hash(k):
+        worker 1:  (k=3), (k=5)      ← rows whose hash lands on 1
+        worker 2:  (k=7), (k=7)      ← all k=7 together, so aggregation/join works</code></pre>
+
+      <p>Shuffles are inserted by the planner when the <strong>distribution requirement</strong> of an operator isn’t already satisfied by its child:</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Operator</th><th>What it needs</th><th>Shuffle?</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Hash join</strong></td><td>both sides partitioned by the join key</td><td>unless already partitioned / colocated</td></tr>
+            <tr><td><strong>Hash aggregate</strong></td><td>partitioned by the group-by key</td><td>unless already partitioned by it</td></tr>
+            <tr><td><strong>Sort / window</strong></td><td>partitioned by the sort / partition key</td><td>yes</td></tr>
+            <tr><td><strong>DISTINCT</strong></td><td>partitioned by the distinct key</td><td>yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. EXPENSIVE ============ -->
+  <section id="expensive">
+    <div class="section-head"><span class="num t">2</span><h2>Why shuffle is expensive</h2></div>
+    <p class="lead">Shuffle is usually the dominant cost of a distributed query.</p>
+    <div class="panel">
+      <div class="two-col">
+        <div class="col-card bad">
+          <h4>What it pays for</h4>
+          <ul style="margin:0;padding-left:1.1em;font-size:.95rem">
+            <li><strong>Network transfer</strong> — every row crosses the network, serialized and deserialized</li>
+            <li><strong>Memory</strong> — sender/receiver buffers; an exchange is a pipeline split, so buffered blocks sit in memory and can spill</li>
+            <li><strong>Blocking</strong> — the receiver can’t produce until data arrives; it’s a synchronization point</li>
+            <li><strong>CPU</strong> — serialization, hashing, copying, compression</li>
+            <li><strong>Latency</strong> — a slow sender (or skewed partition) stalls the whole downstream stage</li>
+          </ul>
+        </div>
+        <div class="col-card good">
+          <h4>The post-office analogy</h4>
+          <p style="margin:0;font-size:.95rem">Shuffling is the <em>delivery</em> of a query, not the cooking (operators). Every optimization is one of: <strong>don’t send it</strong>, <strong>send less</strong>, <strong>send cheaper</strong>, or <strong>send it to a better address</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. MAP ============ -->
+  <section id="map">
+    <div class="section-head"><span class="num m">3</span><h2>The optimization map — six families</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 220" role="img" aria-label="Six families of shuffle optimization: avoid the shuffle, reduce the volume, cheaper transport, better shuffle keys, handle skew, plan-level distribution.">
+          <defs>
+            <marker id="arrm" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+          <rect x="10" y="20" width="220" height="80" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.8"/>
+          <text x="120" y="48" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#1c6f66">① avoid the shuffle</text>
+          <text x="120" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">colocate · bucket shuffle · broadcast</text>
+          <text x="120" y="82" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">local exchange · join order</text>
+
+          <rect x="270" y="20" width="220" height="80" rx="12" fill="#fbefc9" stroke="#e6a817" stroke-width="1.8"/>
+          <text x="380" y="48" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a6a1a">② reduce the volume</text>
+          <text x="380" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">projection · predicate pushdown</text>
+          <text x="380" y="82" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">two-phase agg · runtime filter · compress</text>
+
+          <rect x="530" y="20" width="220" height="80" rx="12" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.8"/>
+          <text x="640" y="48" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#4d6220">③ cheaper transport</text>
+          <text x="640" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">local exchange · batched streaming</text>
+          <text x="640" y="82" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#4d6220">one-to-many buffers · parallel channels</text>
+
+          <rect x="10" y="120" width="220" height="80" rx="12" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.8"/>
+          <text x="120" y="148" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#7b4b8a">④ better shuffle keys</text>
+          <text x="120" y="166" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#7b4b8a">key pruning · key type/order</text>
+          <text x="120" y="182" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#7b4b8a">instance count · redundant keys</text>
+
+          <rect x="270" y="120" width="220" height="80" rx="12" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.8"/>
+          <text x="380" y="148" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#9a2f22">⑤ handle skew</text>
+          <text x="380" y="166" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">hot-value detect · salting</text>
+          <text x="380" y="182" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">split hot partition · adaptive</text>
+
+          <rect x="530" y="120" width="220" height="80" rx="12" fill="#f1e7dc" stroke="#8a5a44" stroke-width="1.8"/>
+          <text x="640" y="148" text-anchor="middle" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">⑥ plan-level distribution</text>
+          <text x="640" y="166" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a5a44">DistributionSpec · property derive</text>
+          <text x="640" y="182" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a5a44">enforce · cost model</text>
+        </svg>
+        <figcaption>Six families. In practice they compose: avoid the shuffle first, then shrink what remains, then make it cheap and balanced.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 4. AVOID ============ -->
+  <section id="avoid">
+    <div class="section-head"><span class="num t">4</span><h2>① Avoid the shuffle</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>a) Colocate join.</b> If two tables are bucketed into the <strong>same colocate group</strong> by the <strong>same keys</strong> (same buckets, same nodes), a join on those keys needs <strong>no shuffle at all</strong> — each worker joins its own local buckets. Cost: a load-time constraint (same bucket key, bucket count, colocate group).</div>
+        <div class="step solved"><b>b) Bucket shuffle join.</b> If <strong>one</strong> side is bucketed by the join key, you don’t need to shuffle both sides. Shuffle only the other side into those buckets. <strong>One shuffle instead of two.</strong></div>
+        <div class="step solved"><b>c) Broadcast join.</b> If one side is <strong>small</strong>, replicate it to <strong>every</strong> worker and let each worker join locally against its own partition of the big side. No shuffle of the big side. Cost: the small side is copied to every node — fine if small, terrible if not.</div>
+        <div class="step how"><b>d) Local shuffle / local exchange.</b> If producer and consumer happen to be <strong>on the same node</strong> (e.g. after a co-located scan), route the data through an in-process exchange instead of the network. Doris: <code>LocalExchangeSinkOperator</code> / <code>LocalExchangeSourceOperator</code> / <code>local_exchanger</code>.</div>
+        <div class="step how"><b>e) Join order / join type choice.</b> Reorder joins so the shuffle happens once, or use the already-distributed side as the build side. Planner-level: the distribution property of each alternative is tracked, so the cost model can prefer an order that avoids a re-shuffle.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. VOLUME ============ -->
+  <section id="volume">
+    <div class="section-head"><span class="num m">5</span><h2>② Reduce the volume — the highest-leverage group</h2></div>
+    <p class="lead">Shuffling <strong>fewer</strong> rows or <strong>fewer</strong> bytes is often a bigger win than making the shuffle faster.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Technique</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Projection pruning</strong></td><td>Only carry the columns the consumer needs through the exchange. A 40-column row shrunk to 3 columns is a 10× smaller shuffle.</td></tr>
+            <tr><td><strong>Predicate pushdown before the shuffle</strong></td><td>Filter rows <em>before</em> sending them; a <code>WHERE</code> that cuts 90% cuts the shuffle by 90%.</td></tr>
+            <tr><td><strong>Two-phase aggregation (map-side partial aggregate)</strong></td><td>First aggregate <strong>locally</strong> on each worker (partial sums/counts), shuffle only the <strong>partial results</strong>, then finish the aggregate. 1M input rows but 10k groups → shuffle drops from 1M rows to 10k. The classic “combine before shuffle”.</td></tr>
+            <tr><td><strong>Runtime filters / bloom pushdown</strong></td><td>The build side of a join produces a filter (e.g. a bloom filter of its keys) pushed to the probe side <strong>before</strong> the probe-side shuffle, skipping rows that can’t match.</td></tr>
+            <tr><td><strong>Compression</strong></td><td>Serialize shuffled blocks compressed — cheap CPU for a big network win on wide rows.</td></tr>
+            <tr><td><strong>Dictionary encoding / late materialization</strong></td><td>Shuffle encoded ids instead of long strings when possible.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. TRANSPORT ============ -->
+  <section id="transport">
+    <div class="section-head"><span class="num o">6</span><h2>③ Cheaper transport</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>Local exchange.</b> Same-node shuffles skip the network entirely.</div>
+        <div class="step how"><b>Batched, streaming senders.</b> The exchange sink buffers full blocks (4096 rows) and sends them as a stream rather than per row.</div>
+        <div class="step how"><b>One-to-many exchange buffers.</b> A sender can broadcast to many receivers without copying the block N times (shared buffer / zero-copy).</div>
+        <div class="step how"><b>Parallel senders / receivers.</b> Multiple channels per worker, so one slow TCP stream doesn’t serialize everything.</div>
+        <div class="step how"><b>Avoid serialization for fixed layouts.</b> Vectorized columnar blocks can be copied as raw bytes for fixed-width types.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. KEYS ============ -->
+  <section id="keys">
+    <div class="section-head"><span class="num p">7</span><h2>④ Better shuffle keys</h2></div>
+    <p class="lead">The key you hash on decides both <strong>balance</strong> and <strong>size</strong> of the shuffle.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>Key pruning.</b> If the group-by has several keys, maybe you don’t need all of them as the shuffle key. A hash on a <strong>single high-cardinality key</strong> already distributes rows evenly; hashing on all keys just costs more.</div>
+        <div class="step how"><b>Key type / order.</b> Numeric keys hash cheaper than long strings; prefer a small string over a huge one.</div>
+        <div class="step how"><b>Key count / instance count.</b> Choose shuffle parallelism so each partition is big enough to be efficient but small enough to fit memory.</div>
+        <div class="step solved"><b>Prune redundant keys after a shuffle.</b> If a child already guarantees a distribution, don’t re-shuffle on a superset — distribution properties handle this.</div>
+      </div>
+
+      <div class="callout teal">
+        <strong>Doris: <code>ShuffleKeyPruneUtils</code></strong> does a three-step strategy for aggregates and joins:
+        <ol style="margin:.5em 0 0;padding-left:1.2em">
+          <li><strong>Try a single key</strong> — sort candidates by type priority (numeric/date first, strings after), pick the first one that is <em>balanced</em> (<code>StatisticsUtil.isBalanced</code>, hot-value threshold <code>0.05</code>).</li>
+          <li><strong>Try dropping string keys</strong> — keep numeric/date keys; if the combined NDV exceeds <code>instanceNum × NDV_INSTANCE_BALANCE_MULTIPLIER</code>, use that list (strings are the expensive part).</li>
+          <li><strong>Fall back</strong> to the full key list.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. SKEW ============ -->
+  <section id="skew">
+    <div class="section-head"><span class="num t">8</span><h2>⑤ Handle skew</h2></div>
+    <p class="lead">If one key appears in 50% of rows, all those rows go to <strong>one</strong> worker — the shuffle is “balanced on paper” but one node does everything.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>Detect hot values.</b> Statistics keep <code>hotValues</code>; a key whose hot value exceeds a threshold (Doris: <code>shuffleKeyHotValueThreshold = 0.05</code>) is flagged unbalanced, so it is <strong>not</strong> chosen as the sole shuffle key.</div>
+        <div class="step how"><b>Salting.</b> Append a random suffix to the hot key so its rows spread across workers (<code>k</code> → <code>k#0…k#N</code>), then remove the salt after the partial aggregation/join (a second merge round).</div>
+        <div class="step how"><b>Split hot partitions.</b> Detect a partition much larger than average and split it into sub-partitions for the next stage.</div>
+        <div class="step how"><b>Adaptive re-partitioning.</b> Some engines re-shuffle a skewed partition at runtime.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. PLAN ============ -->
+  <section id="plan">
+    <div class="section-head"><span class="num m">9</span><h2>⑥ Plan-level: distribution properties</h2></div>
+    <p class="lead">The optimizer should treat <strong>distribution as a first-class property</strong>, just like sort order — so it can <em>choose</em> plans that avoid shuffles.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>DistributionSpec (Nereids)</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>DistributionSpecHash</code></td><td>partitioned by a hash of given keys into N buckets</td></tr>
+            <tr><td><code>DistributionSpecReplicated</code></td><td>copied to all workers (broadcast)</td></tr>
+            <tr><td><code>DistributionSpecGather</code></td><td>all rows on one worker</td></tr>
+            <tr><td><code>DistributionSpecMustShuffle</code></td><td>explicitly requires a shuffle</td></tr>
+            <tr><td><code>DistributionSpecAny</code></td><td>don’t care</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="steps">
+        <div class="step why"><b>Request.</b> <code>RequestPropertyDeriver</code> computes what a parent (join, aggregate) <strong>requires</strong> of its children.</div>
+        <div class="step how"><b>Regulate.</b> <code>ChildrenPropertiesRegulator</code> decides which child gets shuffled / broadcast / colocated. <code>JoinUtils.shouldColocateJoin</code> and <code>shouldBucketShuffleJoin</code> are the concrete checks.</div>
+        <div class="step solved"><b>Enforce.</b> The planner inserts a <code>PhysicalDistribute</code> node to <strong>enforce</strong> a required distribution — that node is the shuffle in the plan.</div>
+      </div>
+
+      <div class="callout">
+        So “shuffle optimization” at the plan level is: <strong>give the optimizer the information (stats, NDV, hot values, colocate groups, bucketed keys) to pick the cheapest way to satisfy a distribution requirement</strong> — including “satisfied already, no shuffle needed”.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. EXAMPLE ============ -->
+  <section id="example">
+    <div class="section-head"><span class="num t">10</span><h2>A concrete example</h2></div>
+    <div class="panel">
+      <pre><code>SELECT b.name, sum(a.amount)
+FROM orders a JOIN users b ON a.uid = b.id
+GROUP BY b.name</code></pre>
+      <p>Suppose <code>orders</code> and <code>users</code> are both distributed across 16 workers by <code>id</code> (their bucketing key), and <code>orders</code> is huge while <code>users</code> is small.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Plan</th><th>Shuffles</th></tr></thead>
+          <tbody>
+            <tr><td>Naive</td><td>shuffle <code>orders</code> by <code>uid</code>, shuffle <code>users</code> by <code>id</code>, then shuffle the join output by <code>name</code> — <strong>3 shuffles</strong></td></tr>
+            <tr><td>Bucket shuffle join</td><td><code>users</code> already bucketed by <code>id</code> → shuffle only <code>orders</code> by <code>uid</code> → <strong>1 shuffle</strong> for the join; plus 1 for the group-by</td></tr>
+            <tr><td>Colocate join (if same group)</td><td><strong>0 shuffles</strong> for the join; plus 1 for the group-by</td></tr>
+            <tr><td>Broadcast join (if <code>users</code> is small)</td><td>broadcast <code>users</code>, no shuffle of <code>orders</code> → <strong>1 shuffle</strong> total for the group-by</td></tr>
+            <tr class="hot"><td>+ partial aggregate</td><td>group-by is two-phase: local partial aggregate per worker, shuffle only partials (far fewer rows)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        That’s the whole game: pick the plan that <strong>avoids</strong> the shuffle (colocate / bucket / broadcast), and for the shuffles that remain, <strong>shrink the data before sending it</strong> (filter, project, partial aggregate).
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">11</span><h2>Doris specifics</h2></div>
+    <div class="panel">
+      <h3>BE — execution</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Piece</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Exchange sink/source operators</td><td><code>be/src/exec/operator/exchange_sink_operator.*</code>, <code>exchange_source_operator.*</code></td></tr>
+            <tr><td>Exchange buffers / sender / receiver</td><td><code>be/src/exec/exchange/vdata_stream_sender.*</code>, <code>vdata_stream_recvr.*</code>, <code>vdata_stream_mgr.*</code>, <code>exchange_writer.*</code></td></tr>
+            <tr><td>Local (same-node) exchange</td><td><code>be/src/exec/exchange/local_exchange_sink_operator.*</code>, <code>local_exchange_source_operator.*</code>, <code>local_exchanger.*</code></td></tr>
+            <tr><td>Hashing / partitioning rows to channels</td><td><code>be/src/exec/partitioner/partitioner.*</code>, <code>writer_assigner.*</code></td></tr>
+            <tr><td>Bucketed aggregation (two-phase)</td><td><code>be/src/exec/operator/bucketed_aggregation_sink_operator.*</code>, <code>bucketed_aggregation_source_operator.*</code></td></tr>
+            <tr><td>Exchange memory budget</td><td><code>local_exchange_buffer_mem_limit</code> config</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>FE — planning</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Piece</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Distribution specs</td><td><code>nereids/properties/DistributionSpec*.java</code> (<code>Hash</code>, <code>Replicated</code>, <code>Gather</code>, <code>MustShuffle</code>, <code>Any</code>, …)</td></tr>
+            <tr><td>Derive required properties</td><td><code>nereids/properties/RequestPropertyDeriver.java</code>, <code>ChildrenPropertiesRegulator.java</code></td></tr>
+            <tr><td>Distribution enforcement node</td><td><code>nereids/trees/plans/physical/PhysicalDistribute.java</code></td></tr>
+            <tr><td>Colocate / bucket shuffle join checks</td><td><code>nereids/util/JoinUtils.java</code> (<code>shouldColocateJoin</code>, <code>shouldBucketShuffleJoin</code>), <code>ColocateTableIndex</code></td></tr>
+            <tr><td>Shuffle key pruning</td><td><code>nereids/properties/ShuffleKeyPruneUtils.java</code>, <code>ShuffleKeyPruner.java</code></td></tr>
+            <tr><td>Distribution planning / worker assignment</td><td><code>nereids/trees/plans/distribute/DistributePlanner.java</code>, <code>worker/job/*</code> (<code>UnassignedShuffleJob</code>, <code>LocalShuffleAssignedJob</code>, <code>LocalShuffleBucketJoinAssignedJob</code>, …)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 12. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num p">12</span><h2>Trade-offs</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Optimization</th><th>Cost / constraint</th></tr></thead>
+          <tbody>
+            <tr><td>Colocate join</td><td>load-time constraint (same colocate group, same bucket key/count); not always possible</td></tr>
+            <tr><td>Bucket shuffle join</td><td>one side must be bucketed by the join key; bucket count limits parallelism</td></tr>
+            <tr><td>Broadcast join</td><td>small side must actually be small — broadcasting a big table is a disaster</td></tr>
+            <tr><td>Two-phase aggregate</td><td>extra partial-aggregate work; only wins when NDV ≪ row count</td></tr>
+            <tr><td>Key pruning</td><td>relies on stats; stale stats → a “balanced” key can be skewed in reality</td></tr>
+            <tr><td>Salting</td><td>needs a second merge round; adds complexity</td></tr>
+            <tr><td>Local exchange</td><td>only applies when producer and consumer are co-located</td></tr>
+            <tr><td>Compression</td><td>CPU cost; wins only when network-bound / wide rows</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 13. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num o">13</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lesson</th><th>Connection</th></tr></thead>
+          <tbody>
+            <tr><td><a href="vectorized-execution.html"><strong>Vectorized execution</strong></a></td><td>the unit that moves through an exchange is a <code>Block</code> of <code>ColumnVector</code>s; the sink serializes blocks, the source reconstructs them</td></tr>
+            <tr><td><a href="pipeline-execution.html"><strong>Pipeline execution</strong></a></td><td>an exchange is a <strong>blocking boundary</strong>: <code>ExchangeSink</code> is a sink, <code>ExchangeSource</code> is a source; the pipeline engine splits there and wires a data <code>Dependency</code></td></tr>
+            <tr><td><a href="memory-management.html"><strong>Memory management</strong></a></td><td>exchange buffers are tracked memory (<code>local_exchange_buffer_mem_limit</code>); a growing receiver buffer counts against the query’s budget</td></tr>
+            <tr class="hot"><td><strong>Shuffle optimization</strong></td><td>decides <strong>which</strong> exchanges exist at all, and how much data crosses them</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 14. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>What is a shuffle, and which operators require one?</li>
+        <li>Why is shuffle usually the dominant cost of a distributed query?</li>
+        <li>Name the six families of shuffle optimization.</li>
+        <li>What’s the difference between a colocate join, a bucket shuffle join, and a broadcast join? What does each require of the data?</li>
+        <li>Why does two-phase aggregation shrink a shuffle? When does it not help?</li>
+        <li>What does “shuffle key pruning” do, and what statistics does it depend on?</li>
+        <li>How do you handle a hot key in a shuffle? What does Doris use to detect one?</li>
+        <li>How does a <code>DistributionSpec</code> let the optimizer avoid a shuffle?</li>
+        <li>How do shuffle and pipeline execution interact (blocking boundary, dependency)?</li>
+        <li>Name a Doris BE component for local (same-node) exchange.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Shuffle Optimization — don’t send it, send less, send cheaper, address better · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="memory-management.html">Memory Management</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+  </footer>
+
+</div>
+</body>
+</html>
