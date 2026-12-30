@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Skew Handling — the slowest task sets the clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: a hash join over 16 instances where one hot key sends 300 million rows to a single instance and the other 15 sit idle. Right: after salting the hot key is split across F salt values, so every instance gets a balanced share.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: without handling -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">without skew handling</text>
+
+      <!-- bar chart: 16 instances, one huge -->
+      <line x1="40" y1="150" x2="390" y2="150" stroke="#d9cbb4" stroke-width="1.5"/>
+      <rect x="46" y="128" width="14" height="22" fill="#2a9d8f"/>
+      <rect x="66" y="130" width="14" height="20" fill="#2a9d8f"/>
+      <rect x="86" y="127" width="14" height="23" fill="#2a9d8f"/>
+      <rect x="106" y="129" width="14" height="21" fill="#2a9d8f"/>
+      <rect x="126" y="128" width="14" height="22" fill="#2a9d8f"/>
+      <rect x="146" y="130" width="14" height="20" fill="#2a9d8f"/>
+      <rect x="166" y="127" width="14" height="23" fill="#2a9d8f"/>
+      <rect x="186" y="129" width="14" height="21" fill="#2a9d8f"/>
+      <rect x="206" y="128" width="14" height="22" fill="#2a9d8f"/>
+      <rect x="226" y="130" width="14" height="20" fill="#2a9d8f"/>
+      <rect x="246" y="127" width="14" height="23" fill="#2a9d8f"/>
+      <rect x="266" y="129" width="14" height="21" fill="#2a9d8f"/>
+      <rect x="286" y="128" width="14" height="22" fill="#2a9d8f"/>
+      <rect x="306" y="130" width="14" height="20" fill="#2a9d8f"/>
+      <rect x="326" y="127" width="14" height="23" fill="#2a9d8f"/>
+      <rect x="350" y="52" width="30" height="98" fill="#d9503f"/>
+      <text x="365" y="46" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">hot key · 300 M rows</text>
+      <text x="217" y="166" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">16 hash instances — 15 idle, 1 does the work</text>
+      <text x="217" y="192" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#9a2f22">wall-clock = the slowest task, not the average</text>
+      <text x="217" y="212" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">→ spill, spill thrash, MEM_LIMIT_EXCEEDED</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#2a9d8f" stroke-width="3"/>
+
+      <!-- right: with handling -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">with salting the hot key</text>
+
+      <!-- hot key split into F salted buckets -->
+      <rect x="484" y="54" width="70" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+      <text x="519" y="72" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">key=1, salt 0</text>
+      <rect x="562" y="54" width="70" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+      <text x="597" y="72" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">key=1, salt 1</text>
+      <rect x="640" y="54" width="70" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+      <text x="675" y="72" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">key=1, salt 2</text>
+      <rect x="718" y="54" width="70" height="28" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+      <text x="753" y="72" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">… salt F-1</text>
+      <text x="656" y="98" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#8a6a1a">r1 = random(0, F-1) on the skewed side</text>
+
+      <rect x="484" y="112" width="164" height="42" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="566" y="130" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">other side: hot rows × F</text>
+      <text x="566" y="144" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">explode_numbers → r2 = 0..F-1</text>
+      <rect x="660" y="112" width="168" height="42" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.4"/>
+      <text x="744" y="130" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">join on a=b AND r1=r2</text>
+      <text x="744" y="144" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">same answer, work ÷ F</text>
+
+      <text x="656" y="180" text-anchor="middle" font-family="Nunito" font-size="10" font-weight="700" fill="#1c6f66">✓ each pair still matches exactly once</text>
+      <text x="656" y="200" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">price: hot rows on the expanded side are copied F times</text>
+      <text x="656" y="218" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">or side-step the shuffle: broadcast / colocate / a balanced key</text>
+    </svg>
+    <div class="kicker">Execution engine · when the data refuses to divide evenly</div>
+    <h1>Data Skew <span class="accent">Handling</span></h1>
+    <p class="sub">Hash partitioning assumes every key value is worth the same. When one value owns a third of the rows, one task does the work of thirty while everyone else sits idle — and the query is only as fast as its slowest task.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> skew is when <em>max</em> work per task ≫ <em>average</em> — so either avoid the shuffle, choose a key that divides evenly, split the hot key with a salt, or fix the layout underneath.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a href="memory-management.html">Memory Management</a>
+    <a href="shuffle-optimization.html">Shuffle Optimization</a>
+    <a href="spill-mechanisms.html">Spill Mechanisms</a>
+    <a class="here" href="#top">Data Skew Handling</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#what">What data skew is</a></li>
+      <li><a href="#sources">Where skew comes from</a></li>
+      <li><a href="#why">Why skew hurts</a></li>
+      <li><a href="#detect">How to detect it</a></li>
+      <li><a href="#avoid">Avoid the shuffle entirely</a></li>
+      <li><a href="#key">Pick a better shuffle key</a></li>
+      <li><a href="#salt">Salt join — splitting the hot key</a></li>
+      <li><a href="#agg">Aggregation skew</a></li>
+      <li><a href="#runtime">Runtime backstops</a></li>
+      <li><a href="#layout">Fix the table layout</a></li>
+      <li><a href="#order">The decision order in Doris</a></li>
+      <li><a href="#doris">Doris specifics</a></li>
+      <li><a href="#tradeoffs">Trade-offs &amp; failure modes</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHAT ============ -->
+  <section id="what">
+    <div class="section-head"><span class="num o">1</span><h2>What data skew is</h2></div>
+    <p class="lead">A distributed operator splits work across N tasks by <code>hash(key) % N</code> and assumes the work divides <strong>evenly</strong>. <strong>Skew is when it doesn’t</strong>: one key value (a “hot value”) appears in a huge fraction of rows, so one hash partition gets far more data than the rest.</p>
+    <div class="panel">
+      <pre><code>1 billion rows, 16 hash instances, join on user_id
+
+normal:   each instance gets ~62 M rows
+skewed:   one user_id appears in 300 M rows
+          → that partition gets ~300 M / (1 B / 16) ≈ 5× the average
+          → 1 instance does 300 M rows, the other 15 finish and sit idle</code></pre>
+      <div class="callout">
+        <strong>Wall-clock time = the slowest task, not the average.</strong> That single fact is why skew turns a 1-minute query into a 10-minute query.
+      </div>
+      <h3>Why it matters specifically in a spilling engine</h3>
+      <div class="steps">
+        <div class="step why"><b>Memory.</b> The skewed partition is the one that doesn’t fit the budget → it spills, and may need multi-level repartition.</div>
+        <div class="step why"><b>Spill thrashing.</b> One partition spills and reads back repeatedly while the rest of the query does nothing useful.</div>
+        <div class="step why"><b>OOM / <code>MEM_LIMIT_EXCEEDED</code>.</b> A single hash table blows a single instance’s share of memory.</div>
+        <div class="step why"><b>Join amplification.</b> A hot build key means one partition holds the whole hot value’s build table; if the probe is also skewed on it, that partition does all the probe matches too.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. SOURCES ============ -->
+  <section id="sources">
+    <div class="section-head"><span class="num t">2</span><h2>Where skew comes from</h2></div>
+    <p class="lead">Three sources — and they need different fixes.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Kind</th><th>Cause</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Key skew (hot value)</strong></td><td>one value dominates its hash bucket</td><td><code>country = 'CN'</code>, <code>status = 'active'</code>, one outlier user</td></tr>
+            <tr><td><strong>NULL skew</strong></td><td>all NULLs hash to one bucket (if NULLs are joined/grouped)</td><td><code>col IS NULL</code> from a bad ETL</td></tr>
+            <tr><td><strong>Bucket / tablet skew</strong></td><td>the <em>stored</em> data is already uneven across buckets</td><td>table <code>DISTRIBUTED BY HASH(k)</code> where <code>k</code> is hot — every query inherits it</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        The third kind is the one you can’t fix in the executor: the data layout itself is skewed, so the fix lives in the table definition (or <code>SHOW DATA SKEW</code> tells you to change it).
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. WHY ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num m">3</span><h2>Why skew hurts</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 230" role="img" aria-label="Average versus maximum. On the left, 16 tasks each with 62 million rows complete in one unit of time. On the right, one task has 300 million rows; the other 15 finish at time 1 and wait, and the query ends only when the slow task finishes.">
+          <defs>
+            <marker id="arrS" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+          <text x="190" y="22" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">balanced — 16 × 62 M</text>
+          <text x="570" y="22" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">skewed — 1 × 300 M</text>
+
+          <!-- balanced timeline -->
+          <rect x="40" y="50" width="300" height="34" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+          <text x="190" y="72" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#1c6f66">all 16 tasks finish together at t=1</text>
+          <line x1="40" y1="100" x2="340" y2="100" stroke="#d9cbb4" stroke-width="1.5"/>
+          <text x="40" y="116" font-family="Nunito" font-size="8" fill="#6b5b52">t=0</text>
+          <text x="340" y="116" text-anchor="end" font-family="Nunito" font-size="8" fill="#6b5b52">t=1</text>
+          <text x="190" y="150" text-anchor="middle" font-family="Nunito" font-size="9" fill="#4d6220">query time = 1</text>
+
+          <!-- skewed timeline -->
+          <rect x="420" y="46" width="10" height="16" rx="3" fill="#2a9d8f"/>
+          <rect x="434" y="48" width="10" height="14" rx="3" fill="#2a9d8f"/>
+          <rect x="448" y="45" width="10" height="17" rx="3" fill="#2a9d8f"/>
+          <rect x="462" y="47" width="10" height="15" rx="3" fill="#2a9d8f"/>
+          <rect x="476" y="46" width="10" height="16" rx="3" fill="#2a9d8f"/>
+          <rect x="490" y="48" width="10" height="14" rx="3" fill="#2a9d8f"/>
+          <rect x="504" y="45" width="10" height="17" rx="3" fill="#2a9d8f"/>
+          <rect x="518" y="47" width="10" height="15" rx="3" fill="#2a9d8f"/>
+          <rect x="532" y="46" width="10" height="16" rx="3" fill="#2a9d8f"/>
+          <rect x="546" y="48" width="10" height="14" rx="3" fill="#2a9d8f"/>
+          <rect x="560" y="45" width="10" height="17" rx="3" fill="#2a9d8f"/>
+          <rect x="574" y="47" width="10" height="15" rx="3" fill="#2a9d8f"/>
+          <rect x="588" y="46" width="10" height="16" rx="3" fill="#2a9d8f"/>
+          <rect x="602" y="48" width="10" height="14" rx="3" fill="#2a9d8f"/>
+          <rect x="616" y="45" width="10" height="17" rx="3" fill="#2a9d8f"/>
+          <rect x="636" y="30" width="46" height="46" rx="4" fill="#d9503f"/>
+          <text x="659" y="24" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">300 M</text>
+          <line x1="420" y1="100" x2="720" y2="100" stroke="#d9cbb4" stroke-width="1.5"/>
+          <text x="420" y="116" font-family="Nunito" font-size="8" fill="#6b5b52">t=0</text>
+          <text x="720" y="116" text-anchor="end" font-family="Nunito" font-size="8" fill="#6b5b52">t=1</text>
+          <text x="570" y="150" text-anchor="middle" font-family="Nunito" font-size="9" fill="#9a2f22">query time = 1, but 15 tasks idle from t=0.2 to t=1</text>
+          <text x="570" y="168" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">avg cost per task = 62 M / 16•? — the mean says “balanced”, the max says otherwise</text>
+
+          <text x="380" y="205" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#9a2f22">skew factor = max task work ÷ average task work</text>
+        </svg>
+        <figcaption>All 16 tasks share one deadline: the skewed partition keeps the whole query alive long after the others are done.</figcaption>
+      </figure>
+      <div class="callout teal">
+        <strong>Checkpoint:</strong> “average rows per instance” is the wrong metric to monitor. The right metric is <em>max / average</em> — the skew factor.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. DETECT ============ -->
+  <section id="detect">
+    <div class="section-head"><span class="num p">4</span><h2>How to detect it</h2></div>
+    <div class="panel">
+      <h3>Statistics — before execution (FE)</h3>
+      <p>Doris’ <code>ColumnStatistic</code> carries <code>ndv</code> (number of distinct values) and <code>hotValues</code> (a value → fraction map). A value is “hot” when <code>StatisticsUtil.getHotValuesWithOriginalThreshold</code> says:</p>
+      <pre><code>ratio >= hot_value_threshold               (default 0.10 — 10%+ of rows)
+OR
+ratio * ndv >= skew_value_threshold        (default 10 — 10× the average frequency)</code></pre>
+
+      <h3>Physical layout — on demand</h3>
+      <p><code>SHOW DATA SKEW FROM TABLE t</code> (<code>ShowDataSkewCommand</code>) reports, per partition / bucket: <code>PartitionName</code>, <code>BucketIdx</code>, <code>AvgRowCount</code>, <code>AvgDataSize</code>, <code>Graph</code>, <code>Percent</code>. A bucket <em>is</em> a hash bucket, so this directly exposes bucket skew.</p>
+
+      <h3>Runtime</h3>
+      <p>Per-instance counters (rows, time) in the profile, plus two structural signals: a partition being repartitioned (multi-level spill) or tasks being rebalanced (<code>SkewedPartitionRebalancer</code> — see 9).</p>
+    </div>
+  </section>
+
+  <!-- ============ 5. AVOID ============ -->
+  <section id="avoid">
+    <div class="section-head"><span class="num t">5</span><h2>Avoid the shuffle entirely</h2></div>
+    <p class="lead">The cheapest fix — when it applies. <strong>No shuffle → no hash partition → no skew.</strong></p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>Broadcast join.</b> When the small side fits, replicate it to every instance instead of shuffling both sides. Doris’ <code>SkewJoin</code> rule does this automatically when the right side is small enough: <code>rowCount &lt; broadcast_row_count_limit / 100</code>.</div>
+        <div class="step solved"><b>Colocate join / bucket shuffle join.</b> Both sides are already partitioned the same way on disk — no exchange at all.</div>
+        <div class="step solved"><b>Local exchange.</b> If both inputs are already resident on the same node, shuffle locally instead of over the network.</div>
+      </div>
+      <div class="callout olive">
+        <strong>Why prefer broadcast over salting?</strong> Broadcast touches no key distribution at all — it eliminates the shuffle instead of patching it. Salt join (7) is the fallback for when the other side is too big to broadcast.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. KEY ============ -->
+  <section id="key">
+    <div class="section-head"><span class="num o">6</span><h2>Pick a better shuffle key</h2></div>
+    <div class="panel">
+      <p>If you shuffle anyway, choose a key that <strong>isn’t</strong> the skewed one. For group-by keys, Doris’ <code>ShuffleKeyPruneUtils</code> does exactly this:</p>
+      <pre><code>shuffleKeyHotValueThreshold = 0.05
+
+selectOptimalShuffleKeys:
+  1. sort candidate keys by type (numeric/date first)
+     pick the first that isBalanced:
+       NDV > instanceNum × NDV_INSTANCE_BALANCE_MULTIPLIER
+       AND no significant hot values (max hot ratio &lt; 0.05)
+  2. else drop string keys; if the remaining combined NDV
+     > instanceNum × NDV_INSTANCE_BALANCE_MULTIPLIER → use them
+  3. else fall back to all keys</code></pre>
+      <div class="callout">
+        For a <strong>join</strong>, the key is forced by the equality predicate — you can’t drop it. That’s where <strong>salt join</strong> comes in.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. SALT JOIN ============ -->
+  <section id="salt">
+    <div class="section-head"><span class="num m">7</span><h2>Salt join — splitting the hot key</h2></div>
+    <p class="lead">The classic fix: break the hot value’s rows into <code>F</code> pseudo-partitions by adding a random <strong>salt</strong>, and replicate the other side’s hot-value rows <code>F</code> times with matching salts.</p>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Left: without salting, all rows with key 1 go to one partition and are joined against the right side's rows with key 1. Middle: the left side's hot rows get a random salt r1 in 0..F-1; the right side's hot rows are copied F times with r2 = 0..F-1 via explode_numbers. Right: joining on a=b AND r1=r2 makes each pair match exactly once.">
+          <defs>
+            <marker id="arrJ" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- left: before -->
+          <text x="118" y="22" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">before: one hot bucket</text>
+          <rect x="18" y="40" width="200" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.2"/>
+          <text x="118" y="57" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">left · key=1 · 300 M rows</text>
+          <rect x="18" y="82" width="200" height="26" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.2"/>
+          <text x="118" y="99" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">right · key=1 · 10 K rows</text>
+          <text x="118" y="130" text-anchor="middle" font-family="Nunito" font-size="9" font-weight="700" fill="#9a2f22">all on hash bucket h(1)</text>
+          <text x="118" y="150" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">one instance does 300 M × 10 K comparisons</text>
+
+          <line x1="226" y1="80" x2="260" y2="80" stroke="#8a5a44" stroke-width="1.8" marker-end="url(#arrJ)"/>
+
+          <!-- middle: after -->
+          <text x="430" y="22" text-anchor="middle" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">after: add salt + replicate</text>
+          <rect x="270" y="40" width="330" height="26" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="435" y="57" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">left: r1 = if(a IN (1,2), random(0,F-1), 0)</text>
+          <rect x="270" y="74" width="330" height="26" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="435" y="91" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">right: EXPLODE_NUMBERS(F) copies of each hot value</text>
+          <text x="435" y="116" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">→ (1, 0) (1, 1) (1, 2) … (1, F-1)  + non-hot rows with r2 = 0</text>
+          <text x="435" y="134" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">F = totalInstanceNum × 4 (or skew_rewrite_join_salt_explode_factor)</text>
+
+          <line x1="606" y1="80" x2="636" y2="80" stroke="#8a5a44" stroke-width="1.8" marker-end="url(#arrJ)"/>
+
+          <!-- right: join -->
+          <rect x="640" y="46" width="108" height="66" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.4"/>
+          <text x="694" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">join on</text>
+          <text x="694" y="81" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">a = b</text>
+          <text x="694" y="95" text-anchor="middle" font-family="Nunito" font-size="8" fill="#4d6220">AND r1 = r2</text>
+
+          <!-- each pair matches once -->
+          <rect x="150" y="170" width="460" height="100" rx="12" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.4"/>
+          <text x="380" y="192" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#3b2f2a">why the answer is identical</text>
+          <text x="380" y="212" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">each left row with key=1 has <tspan font-weight="700">one</tspan> salt r1 → it matches only the right copy (1, r1)</text>
+          <text x="380" y="230" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">every right row with key=1 appears in <tspan font-weight="700">every</tspan> copy 0..F-1</text>
+          <text x="380" y="250" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">→ the pair is still produced exactly once, but work is spread over F buckets</text>
+          <text x="380" y="266" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">price: the expanded side’s hot rows are copied F times</text>
+        </svg>
+        <figcaption>Salt join splits the hot key across F buckets: the skewed side gets a random salt r1, the other side’s hot rows are replicated with r2 = 0..F-1, and r1 = r2 guarantees each pair matches once.</figcaption>
+      </figure>
+
+      <h3>What Doris does — <code>SaltJoin</code> (triggered by <code>SkewJoin</code>)</h3>
+      <pre><code>before:  join on t1.a = t2.a            (t1.a has hot values 1, 2)
+
+after:   join on t1.a = t2.a AND r1 = r2
+   left :  r1 = if(t1.a IN (1,2), random(0, F-1), 0)
+   right:  lateral view explode_numbers(F) of each hot value → (v, 0..F-1)
+           non-hot rows:  r2 = 0</code></pre>
+      <div class="steps">
+        <div class="step how"><b>1 · Salt factor.</b> <code>SALT_FACTOR = 4</code>; <code>F = totalInstanceNum × 4</code> unless the session variable <code>skew_rewrite_join_salt_explode_factor</code> is set.</div>
+        <div class="step how"><b>2 · Skewed side.</b> <code>addRandomSlot</code>: adds <code>r1 = if(a IN hotValues, random(0, F-1), 0)</code>. Non-hot values get <code>DEFAULT_SALT_VALUE = 0</code>.</div>
+        <div class="step how"><b>3 · Expanded side.</b> <code>expandSkewValueRows</code>: builds a <code>LogicalUnion</code> of the hot values, then <code>LogicalGenerate(explode_numbers(F))</code> → one row per (value, salt); non-hot rows get <code>r2 = 0</code>.</div>
+        <div class="step solved"><b>4 · Join.</b> A new <code>EqualTo</code> conjunct <code>r1 = r2</code> is added to the hash-join conjuncts.</div>
+      </div>
+      <div class="callout mustard">
+        <strong>Supported shapes:</strong> single-side skew only. INNER / LEFT OUTER → left side skewed; RIGHT OUTER → right side skewed. Two-sided skew is not handled. A NULL join key can’t match in an inner join, so case 3 in the javadoc skips it; outer joins differ. A hint can force it: <code>skew(t1.a(1,2))</code> makes the parser build a <code>JoinSkewInfo</code>, and the <code>SkewJoin</code> stats rule adds it automatically when hot values are found.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. AGG ============ -->
+  <section id="agg">
+    <div class="section-head"><span class="num t">8</span><h2>Aggregation skew</h2></div>
+    <p class="lead">A hot <code>GROUP BY</code> key puts all groups for that value on one reducer. Two ideas fight it:</p>
+    <div class="panel">
+      <h3>Two-phase aggregation — shrink the shuffle</h3>
+      <div class="steps">
+        <div class="step solved"><b>Local partial agg before the shuffle.</b> <code>SplitAggMultiPhase</code> builds a local agg on the group-by keys, so the shuffle carries partial results instead of raw rows.</div>
+        <div class="step solved"><b>Three phases for <code>count(distinct)</code>.</b> For <code>count(distinct a) group by b</code> it can pick a two-plus-one phase plan — a local agg on <code>(b, a)</code> before the shuffle on <code>b</code>.</div>
+      </div>
+
+      <h3>Skew-aware distinct rewrite — <code>aggSkewRewrite</code></h3>
+      <p>For <code>count(distinct b) group by a</code> with hot group-by <code>a</code>, everything for that group piles into one reducer. Doris adds a salt expression to the shuffle key: <code>saltExpr = xxhash_32(b) % (skew_rewrite_agg_bucket_num / 2)</code> (bucket num default 1024), so the distinct values of a hot group spread over buckets:</p>
+      <pre><code>agg(group by a, count(distinct b))
+ → agg(group by a, sum0(m))                         -- final
+   ← shuffle(a)
+     agg(group by a, multi_distinct_count(b) as m)   -- second phase
+       ← shuffle(a, saltExpr)
+         project(a, b, xxhash_32(b) % 512 as saltExpr)
+           agg(group by a, b)                        -- local dedup</code></pre>
+      <div class="callout">
+        Applies only when the <code>count(distinct)</code> function is marked skewed (<code>isSkew()</code>), there is one distinct arg and one agg function, it supports multi-distinct, and the distinct arg is not in the group-by.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. RUNTIME ============ -->
+  <section id="runtime">
+    <div class="section-head"><span class="num p">9</span><h2>Runtime backstops</h2></div>
+    <p class="lead">Plan-time stats can be stale or absent. Two mechanisms catch the rest at execution time.</p>
+    <div class="panel">
+      <h3>Multi-level spill repartitioning (BE)</h3>
+      <p>When a partition doesn’t fit memory, <code>SpillRepartitioner</code> hashes it into FANOUT sub-partitions and processes them one at a time (up to <code>MAX_DEPTH = 8</code>). This is “skew handling by recursion” — it saves the query from OOM, at disk-I/O cost. See <a href="spill-mechanisms.html">Spill Mechanisms → multi-level spill</a>.</p>
+
+      <h3>Skewed partition rebalancer (BE)</h3>
+      <p><code>be/src/exec/connector/skewed_partition_rebalancer.{h,cpp}</code> — ported from Trino — is used for <strong>partitioned writes</strong>: it assigns partitions to task buckets and rebalances big partitions across tasks so one writer doesn’t get all the data. It doesn’t change a join; it balances <code>INSERT</code> output.</p>
+    </div>
+  </section>
+
+  <!-- ============ 10. LAYOUT ============ -->
+  <section id="layout">
+    <div class="section-head"><span class="num o">10</span><h2>Fix the table layout</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b>Look first.</b> <code>SHOW DATA SKEW FROM TABLE t</code> reveals bucket skew before you blame the query plan.</div>
+        <div class="step solved"><b>Change the distribution.</b> A different <code>DISTRIBUTED BY HASH</code> key, more buckets, or <code>RANDOM</code> distribution.</div>
+      </div>
+      <div class="callout olive">
+        Bucket skew is inherited by every query on the table — fixing it here fixes more than one query.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. ORDER ============ -->
+  <section id="order">
+    <div class="section-head"><span class="num m">11</span><h2>The decision order in Doris</h2></div>
+    <div class="panel">
+      <pre><code>1. Is the small side broadcastable?      → broadcast join (no shuffle at all)    [SkewJoin]
+2. Is there a better shuffle key?        → pick a balanced one                   [ShuffleKeyPruneUtils]
+3. Join key has hot values?              → salt join (single-side skew)          [SkewJoin → SaltJoin]
+4. Group-by with distinct + skew?        → salt the distinct shuffle key         [SplitAggMultiPhase]
+5. Still doesn’t fit at runtime?         → multi-level spill repartition          [SpillRepartitioner]
+6. Storage-level skew?                   → SHOW DATA SKEW → change table layout</code></pre>
+    </div>
+  </section>
+
+  <!-- ============ 12. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">12</span><h2>Doris specifics</h2></div>
+    <div class="panel">
+      <h3>FE — rules &amp; helpers</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Class / file</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>nereids/rules/rewrite/SkewJoin.java</code></td><td>stats-driven detector: hot values → broadcast (small right side) or <code>SaltJoin</code></td></tr>
+            <tr><td><code>nereids/rules/rewrite/SaltJoin.java</code></td><td>salt rewrite: <code>r1</code>, <code>r2</code>, <code>explode_numbers(F)</code>, <code>r1 = r2</code></td></tr>
+            <tr><td><code>nereids/hint/JoinSkewInfo.java</code></td><td>skew hint info attached to <code>DistributeHint</code></td></tr>
+            <tr><td><code>nereids/properties/ShuffleKeyPruneUtils.java</code></td><td>pick a balanced shuffle key (<code>shuffleKeyHotValueThreshold = 0.05</code>)</td></tr>
+            <tr><td><code>nereids/rules/implementation/SplitAggMultiPhase.java</code></td><td>agg skew rewrite + multi-phase distinct</td></tr>
+            <tr><td><code>statistics/util/StatisticsUtil.java</code></td><td><code>getHotValuesWithOriginalThreshold</code>, <code>isBalanced</code>, <code>hasSignificantHotValues</code></td></tr>
+            <tr><td><code>nereids/trees/plans/commands/ShowDataSkewCommand.java</code></td><td><code>SHOW DATA SKEW FROM TABLE</code></td></tr>
+            <tr><td><code>nereids/properties/ChildrenPropertiesRegulator.java</code></td><td>skew-aware distribution requirement checks</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Session variables</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>hot_value_threshold</code></td><td>0.10</td><td>a value ≥ this fraction of rows is “hot”</td></tr>
+            <tr><td><code>skew_value_threshold</code></td><td>10</td><td>a value ≥ 10× the average frequency is “hot”</td></tr>
+            <tr><td><code>skew_rewrite_join_salt_explode_factor</code></td><td>0 (auto)</td><td>salt factor F for salt join</td></tr>
+            <tr><td><code>skew_rewrite_agg_bucket_num</code></td><td>1024</td><td>buckets for distinct-agg salting</td></tr>
+            <tr><td><code>broadcast_row_count_limit</code></td><td>30 000 000</td><td>broadcast decision uses <code>limit / 100</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>BE</h3>
+      <p><code>exec/connector/skewed_partition_rebalancer.{h,cpp}</code> — Trino’s <code>SkewedPartitionRebalancer</code> port; <code>exec/spill/spill_repartitioner.h</code> — multi-level spill recursion; partitioner / writer assignment: <code>exec/partitioner/writer_assigner.cpp</code>.</p>
+    </div>
+  </section>
+
+  <!-- ============ 13. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num t">13</span><h2>Trade-offs &amp; failure modes</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>Salting amplifies data.</b> The expanded side’s hot rows are copied F times. Too large F → the copy costs more than the skew; too small → still skewed.</div>
+        <div class="step why"><b>Single-side only.</b> A join skewed on both sides is not handled by the salt rewrite.</div>
+        <div class="step why"><b>Stats must be fresh.</b> Hot values come from <code>ColumnStatistic.hotValues</code>; if not collected, the rules silently don’t fire.</div>
+        <div class="step why"><b>NULL as a hot value</b> is special — NULL never matches in an inner join; outer-join semantics differ.</div>
+        <div class="step why"><b>Skew + spill.</b> A skewed partition needs several repartition levels (MAX_DEPTH = 8); if the hot value is still alone in a partition, the fallback must handle it or fail cleanly.</div>
+      </div>
+      <div class="callout teal">
+        <strong>Measure skew, don’t guess it:</strong> max task rows ÷ average task rows in the profile; hot-value ratios in <code>SHOW COLUMN STATS</code>; bucket imbalance in <code>SHOW DATA SKEW</code>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 14. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num o">14</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lesson</th><th>Connection</th></tr></thead>
+          <tbody>
+            <tr><td><a href="shuffle-optimization.html">Shuffle Optimization</a></td><td>skew is a shuffle-cost question: avoid it, choose a balanced key, split the hot bucket</td></tr>
+            <tr><td><a href="spill-mechanisms.html">Spill Mechanisms</a></td><td>skew inflates one partition → spills; multi-level repartition is the last-resort skew fix</td></tr>
+            <tr><td><a href="memory-management.html">Memory Management</a></td><td>the skewed task is the first to hit <code>MEM_LIMIT_EXCEEDED</code></td></tr>
+            <tr><td><a href="vectorized-execution.html">Vectorized Execution</a></td><td>a batch of 4096 hot-key rows hits the same hash bucket — vectorization doesn’t fix imbalance</td></tr>
+            <tr class="hot"><td><strong>Data skew handling</strong></td><td>keep the work divided so the slowest task doesn’t set the clock</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 15. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>One <code>user_id</code> is 30% of a 1 B-row table. With 16 hash instances, how uneven is the partition work, and which metric reveals it?</li>
+        <li>Why does splitting the hot key require <em>replicating</em> the other side’s hot rows, and why does <code>r1 = r2</code> still give a correct join result?</li>
+        <li>Why does <code>SkewJoin</code> prefer broadcast over salt when the right side is small — what condition decides?</li>
+        <li>For <code>count(distinct b) group by a</code> with hot <code>a</code>, what does <code>saltExpr</code> achieve and why is the final agg <code>sum0</code> over <code>multi_distinct_count</code>?</li>
+        <li>Name the three sources of skew and the one that must be fixed in the table definition.</li>
+        <li>What happens to a skewed partition under memory pressure if salting is not applied?</li>
+        <li>Which session variable controls the salt factor, and what is the default rule for F?</li>
+        <li>Which Doris command would you run to check whether the <em>storage</em> is skewed?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Data Skew Handling — the slowest task sets the clock · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="memory-management.html">Memory Management</a> · <a href="shuffle-optimization.html">Shuffle Optimization</a> · <a href="spill-mechanisms.html">Spill Mechanisms</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+  </footer>
+
+</div>
+</body>
+</html>
