@@ -390,7 +390,79 @@ probe-side scan (o, 1 B rows)
         <strong>What “partial” means in practice:</strong> only two things. (1) The filter may <em>arrive late</em> — rows already read before it is applied are simply not filtered (the join predicate still runs, so this is harmless). (2) A <em>merged</em> filter is partial per producer until the merger says all producers have spoken. Partial values in a wrapper are never used to reject input.
       </div>
       <div class="callout mustard">
-        The real timing tension is simpler than “eager vs exact”: in Doris the hash-join path publishes once, at build completion. The knob is how long the <em>scan</em> is willing to wait for it — <code>runtime_filter_wait_time_ms</code>.
+        The real timing tension is simpler than “eager vs exact”: in the Doris hash-join path publishes once, at build completion. The knob is how long the <em>scan</em> is willing to wait for it — <code>runtime_filter_wait_time_ms</code>.
+      </div>
+
+      <h3>The full process, for the example query</h3>
+      <pre><code>SELECT * FROM orders o JOIN users u ON o.user_id = u.id
+WHERE u.country = 'CN';
+     └── probe side (1 B rows)   └── build side (filtered to ~10 K rows)
+
+build pipeline (u):  scan u → filter 'CN' → hash join build sink
+probe pipeline (o):  scan o → hash join probe</code></pre>
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="Two timelines. A: users finishes within the one-second wait budget, so the scan of orders stays parked, reads nothing, and every block it later reads is filtered. B: users takes longer than the budget, the scan starts unfiltered after the timeout, and when the filter finally arrives it is applied to subsequent blocks only via the late-arrival check.">
+          <defs>
+            <marker id="arrT" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- panel A -->
+          <text x="30" y="24" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">A · u finishes within the wait budget — the typical case (u is small)</text>
+          <text x="78" y="52" text-anchor="end" font-family="Nunito" font-size="8" font-weight="700" fill="#7b4b8a">u build</text>
+          <rect x="90" y="38" width="240" height="24" rx="6" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.2"/>
+          <text x="210" y="54" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#7b4b8a">scan u → filter 'CN' → hash table → publish</text>
+          <text x="78" y="84" text-anchor="end" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">o scan</text>
+          <rect x="90" y="70" width="240" height="24" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="210" y="86" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">parked on dependency — reads nothing</text>
+          <rect x="330" y="70" width="380" height="24" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="520" y="86" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">APPLIED at Tu — every block read from the first one is filtered</text>
+
+          <line x1="90" y1="102" x2="710" y2="102" stroke="#d9cbb4" stroke-width="1.2"/>
+          <line x1="90" y1="96" x2="90" y2="108" stroke="#8a5a44" stroke-width="1.2"/>
+          <line x1="330" y1="96" x2="330" y2="108" stroke="#7b4b8a" stroke-width="1.4"/>
+          <line x1="430" y1="96" x2="430" y2="108" stroke="#d9cbb4" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <text x="90" y="120" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">t=0</text>
+          <text x="330" y="120" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#7b4b8a">Tu</text>
+          <text x="430" y="120" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">1 s budget</text>
+
+          <!-- panel B -->
+          <text x="30" y="158" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#8a5a44">B · u is slower than the budget — the scan goes ahead, the filter arrives late</text>
+          <text x="78" y="188" text-anchor="end" font-family="Nunito" font-size="8" font-weight="700" fill="#7b4b8a">u build</text>
+          <rect x="90" y="174" width="470" height="24" rx="6" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.2"/>
+          <text x="325" y="190" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#7b4b8a">scan u → filter 'CN' → hash table → publish at Tu (still read to the very end)</text>
+          <text x="78" y="220" text-anchor="end" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">o scan</text>
+          <rect x="90" y="206" width="340" height="24" rx="6" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="260" y="222" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">parked until the budget expires</text>
+          <rect x="430" y="206" width="130" height="24" rx="6" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.2"/>
+          <text x="495" y="222" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#9a2f22">reads UNFILTERED</text>
+          <rect x="560" y="206" width="150" height="24" rx="6" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="635" y="222" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">filtered (late arrival)</text>
+
+          <line x1="90" y1="238" x2="710" y2="238" stroke="#d9cbb4" stroke-width="1.2"/>
+          <line x1="90" y1="232" x2="90" y2="244" stroke="#8a5a44" stroke-width="1.2"/>
+          <line x1="430" y1="232" x2="430" y2="244" stroke="#d9503f" stroke-width="1.4"/>
+          <line x1="560" y1="232" x2="560" y2="244" stroke="#7b4b8a" stroke-width="1.4"/>
+          <text x="90" y="256" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">t=0</text>
+          <text x="430" y="256" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#9a2f22">1 s → TIMEOUT</text>
+          <text x="560" y="256" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#7b4b8a">Tu → TIMEOUT→READY</text>
+
+          <rect x="30" y="270" width="700" height="52" rx="9" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.2"/>
+          <text x="44" y="288" font-family="Nunito" font-size="7.8" fill="#6b5b52"><tspan font-weight="700">TIMEOUT never cancels the producer:</tspan> u is still read to the end and the filter is still published complete.</text>
+          <text x="44" y="302" font-family="Nunito" font-size="7.8" fill="#6b5b52"><tspan font-weight="700">TIMEOUT → READY is allowed:</tspan> when the filter arrives, the scanner appends it mid-scan — the blocks read before that point simply stay unfiltered.</text>
+          <text x="44" y="316" font-family="Nunito" font-size="7.8" fill="#6b5b52"><tspan font-weight="700">Only a discarded filter:</tspan> early termination of the build side → wrapper DISABLED → scan runs unfiltered for the whole query.</text>
+        </svg>
+        <figcaption>Two timelines for the same query. In A the scan of o is parked until the filter is complete and filters every block; in B it times out, reads unfiltered, and the late-arriving filter takes effect from the moment it is applied. In both cases u is fully read before the filter works.</figcaption>
+      </figure>
+      <div class="steps">
+        <div class="step how"><b>1 · t=0 — o accepts nothing yet.</b> The scan of o opens and registers one consumer per filter plus a <code>RuntimeFilterTimer</code>; its pipeline task parks on a per-filter <code>Dependency</code>. The scan reads no blocks while parked — other tasks keep running.</div>
+        <div class="step how"><b>2 · u runs to the end, then publishes.</b> Scan u → filter <code>country='CN'</code> → build hash table. In <code>HashJoinBuildSink::close()</code>: <code>send_filter_size</code> → <code>build()</code> inserts the ~10 K user_ids → <code>publish()</code>. If several BEs feed this filter, the merger waits until every producer has published.</div>
+        <div class="step solved"><b>3 · The dependency fires → APPLIED → the filter works.</b> If u finished within the budget (case A): <code>READY → acquire_expr → APPLIED</code> before block #1 of o is read — the very first block is already filtered. If the budget expired first (case B): the scan ran <code>UNFILTERED</code> under <code>TIMEOUT</code>; when the filter arrives, <code>TIMEOUT → READY</code> and the per-round late-arrival check (<code>update_late_arrival_runtime_filter</code>, <code>scan_operator.cpp:88</code>) appends it — blocks read from that point on are filtered.</div>
+      </div>
+      <div class="callout">
+        <strong>The three questions, answered:</strong> (1) o <em>accepts</em> the filter at the first moment it is <code>READY</code> — either at scan open or via the late-arrival check. (2) It <em>works</em> from <code>APPLIED</code> onward only; earlier blocks were never filtered. (3) When it works, <strong>u has always been fully read</strong> — <code>publish()</code> happens only after the complete build block is processed, and the merger only fires when all producers are done. The slow-u case doesn’t change that; it only changes how much of o was read before the filter took effect.
+      </div>
+      <div class="callout teal">
+        <strong>So TIMEOUT doesn’t discard the filter.</strong> It only means “stop holding the scan back”: the producer is unaffected, and if the filter arrives later it is still applied to all subsequent blocks. The single discard path is early termination of the build side (<code>skip_process()</code> → wrapper <code>DISABLED</code>).
       </div>
     </div>
   </section>
