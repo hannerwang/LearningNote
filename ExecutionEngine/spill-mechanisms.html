@@ -308,9 +308,84 @@ release(hash table memory for p)</code></pre>
       <p>In Doris, <code>SpillFileWriter::write_block()</code> writes blocks and <strong>automatically rotates</strong> to a new part file when a part exceeds <code>spill_file_part_size_bytes</code> (1 GB default). Parts are named <code>0, 1, 2, …</code> and each has a <strong>footer with block offset metadata</strong> (so the reader can seek to a block index).</p>
 
       <h3>Step 3 — Read back one partition at a time</h3>
-      <p>Now the query processes <strong>one partition at a time</strong>: read its spill file back, build the (small) hash table for that partition, probe with the matching probe-side rows, emit results, free. Move to the next partition.</p>
+      <p>Now the query processes <strong>one partition at a time</strong>: read its spill file back, build the (small) hash table for that partition, probe against it, emit results, free. Move to the next partition.</p>
+
+      <h3>Step 3b — Wait: the probe side is not streamed either</h3>
+      <p>A common first guess is: “the probe side streams in from upstream, and each probe row finds <em>its</em> build partition on disk.” That is <strong>not</strong> what happens — loading a build partition per probe row would be one random disk seek per row, far slower than the problem spill was solving. It is also not possible in a pipeline: the probe side starts arriving <em>while</em> the build side is still being partitioned, so no hash table exists yet to probe against. Doris therefore treats both sides symmetrically — the probe side is hashed into N probe spill files with the <em>same</em> partitioner and spilled too.</p>
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="Both the build side and the probe side are hashed into N spill files with the same hash function. A queue of partition pairs (build file i, probe file i) is processed one pair at a time: read build blocks in chunks up to spill_buffer_size_bytes into an in-memory hash table, then read probe blocks in chunks up to spill_buffer_size_bytes and probe them against that table, emit, free, then pop the next pair. If a pair is still too big, both of its streams are repartitioned into FANOUT sub-partitions.">
+          <defs>
+            <marker id="arr3" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- build lane -->
+          <rect x="10" y="12" width="120" height="36" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+          <text x="70" y="27" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">build side</text>
+          <text x="70" y="40" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">all rows held in RAM</text>
+          <line x1="130" y1="30" x2="156" y2="30" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="160" y="12" width="118" height="36" rx="8" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.3"/>
+          <text x="219" y="27" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#7b4b8a">hash(key) % N</text>
+          <text x="219" y="40" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#7b4b8a">same partitioner</text>
+          <line x1="278" y1="30" x2="304" y2="30" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="308" y="12" width="56" height="36" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="336" y="34" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">B0</text>
+          <rect x="370" y="12" width="56" height="36" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="398" y="34" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">B1</text>
+          <rect x="432" y="12" width="56" height="36" rx="7" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="460" y="34" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#1c6f66">B …</text>
+          <text x="500" y="30" font-family="Nunito" font-size="8" fill="#6b5b52">build spill files</text>
+
+          <!-- probe lane -->
+          <rect x="10" y="60" width="120" height="36" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.4"/>
+          <text x="70" y="75" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">probe side</text>
+          <text x="70" y="88" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">streams in from upstream</text>
+          <line x1="130" y1="78" x2="156" y2="78" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="160" y="60" width="118" height="36" rx="8" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.3"/>
+          <text x="219" y="75" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#7b4b8a">hash(key) % N</text>
+          <text x="219" y="88" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#7b4b8a">same partitioner</text>
+          <line x1="278" y1="78" x2="304" y2="78" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="308" y="60" width="56" height="36" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="336" y="82" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">P0</text>
+          <rect x="370" y="60" width="56" height="36" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="398" y="82" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">P1</text>
+          <rect x="432" y="60" width="56" height="36" rx="7" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="460" y="82" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">P …</text>
+          <text x="500" y="78" font-family="Nunito" font-size="8" fill="#6b5b52">probe spill files</text>
+
+          <!-- pair processing panel -->
+          <rect x="10" y="112" width="740" height="178" rx="12" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.5"/>
+          <text x="28" y="132" font-family="Nunito" font-size="9" font-weight="700" fill="#3b2f2a">queue of (B_i, P_i) pairs — process one pair at a time</text>
+
+          <rect x="24" y="150" width="150" height="50" rx="9" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.3"/>
+          <text x="99" y="171" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#3b2f2a">read build chunk</text>
+          <text x="99" y="186" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">≤ spill_buffer_size_bytes</text>
+          <line x1="174" y1="175" x2="196" y2="175" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="200" y="150" width="150" height="50" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+          <text x="275" y="171" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">hash table in RAM</text>
+          <text x="275" y="186" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">one partition only</text>
+          <line x1="350" y1="175" x2="372" y2="175" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="376" y="150" width="150" height="50" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+          <text x="451" y="171" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">read probe chunk</text>
+          <text x="451" y="186" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">≤ spill_buffer_size_bytes</text>
+          <line x1="526" y1="175" x2="548" y2="175" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arr3)"/>
+          <rect x="552" y="150" width="180" height="50" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.3"/>
+          <text x="642" y="171" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">probe → emit</text>
+          <text x="642" y="186" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">lookup in that table</text>
+
+          <text x="28" y="228" font-family="Nunito" font-size="8.5" fill="#6b5b52">⤷ repeat probe chunks until P_i is exhausted → free the table → pop the next (B_j, P_j)</text>
+          <text x="28" y="248" font-family="Nunito" font-size="8.5" fill="#6b5b52">⤷ if the pair is still too big → repartition BOTH B_i and P_i into FANOUT sub-partitions (level + 1)</text>
+          <text x="28" y="268" font-family="Nunito" font-size="8.5" fill="#6b5b52">⤷ peak memory ≈ one partition’s hash table + one chunk of probe buffer — never the whole build side</text>
+        </svg>
+        <figcaption>Both sides are partitioned; join the streams partition-pair by partition-pair. Within a pair, B_i is loaded (bounded) and P_i is read in bounded chunks and probed against it — neither side is ever streamed raw from upstream.</figcaption>
+      </figure>
+      <p>How Doris actually does it (all in <code>PartitionedHashJoinProbeOperatorX</code>):</p>
+      <div class="steps">
+        <div class="step how"><b>1 · Accumulate (before child EOS).</b> <code>push()</code> partitions each incoming probe block with the same <code>hash(key) % N</code>; a partition buffer is written to its probe spill file once it reaches <code>SpillFile::MIN_SPILL_WRITE_BATCH_MEM</code>. Under memory pressure <code>revoke_memory()</code> → <code>spill_probe_blocks()</code> flushes the rest.</div>
+        <div class="step how"><b>2 · Build the queue (first <code>pull()</code> after child EOS).</b> Remaining probe buffers are flushed, writers are closed, and for every partition <code>i</code> a pair <code>(build_file_i, probe_file_i)</code> is pushed onto <code>_spill_partition_queue</code>.</div>
+        <div class="step solved"><b>3 · Drain pair by pair.</b> Pop pair <code>i</code>: read build blocks from <code>build_file_i</code> until the buffer reaches <code>spill_buffer_size_bytes</code>, build the hash table; then read probe blocks from <code>probe_file_i</code> (also capped by <code>spill_buffer_size_bytes</code>) and probe them against that table; emit; free; next pair. If a pair is still too big, <code>repartition_current_partition()</code> splits <strong>both</strong> streams into FANOUT sub-partitions at <code>level + 1</code>.</div>
+      </div>
       <div class="callout teal">
-        This is a <strong>radix-partitioned grace hash join</strong> (the classic “grace join”): the partitioned build side is processed partition-by-partition so the hash table stays bounded.
+        This is a <strong>radix-partitioned grace hash join</strong> (the classic “grace join”): both sides are partitioned, and the join is processed partition-pair by partition-pair so the hash table and the probe read buffer both stay bounded — peak memory ≈ one partition’s hash table + one chunk (<code>spill_buffer_size_bytes</code>) of probe data.
       </div>
 
       <h3>Step 4 — Repeat if still too big (multi-level spill)</h3>
