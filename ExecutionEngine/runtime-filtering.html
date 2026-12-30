@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runtime Filtering — let the build side tell the scan what to skip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: without a runtime filter the probe-side scan reads the whole 1-billion-row table and the join throws most rows away. Right: the hash join build side produces a compact filter (in-set, bloom, or min/max) that is sent to the probe-side scan before it reads, so the scan skips nearly all data on disk, including whole buckets.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: without RF -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">without runtime filter</text>
+
+      <rect x="34" y="56" width="150" height="40" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="109" y="73" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">scan orders</text>
+      <text x="109" y="87" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">reads 1 B rows</text>
+
+      <line x1="184" y1="76" x2="212" y2="76" stroke="#8a5a44" stroke-width="1.6"/>
+
+      <rect x="216" y="56" width="176" height="40" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="1.5"/>
+      <text x="304" y="73" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">hash join probe</text>
+      <text x="304" y="87" text-anchor="middle" font-family="Nunito" font-size="8" fill="#8a6a1a">1 B probes, most miss</text>
+
+      <text x="217" y="126" text-anchor="middle" font-family="Nunito" font-size="9" fill="#6b5b52">the build side held the answer all along (only 10 K user ids)</text>
+      <rect x="34" y="142" width="358" height="68" rx="10" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.5"/>
+      <text x="213" y="164" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#9a2f22">✗ the plan didn’t know it at planning time</text>
+      <text x="213" y="182" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">so the scan reads everything, and the join throws almost all of it away</text>
+      <text x="213" y="199" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">cost = I/O of the full table + 1 B hash probes</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#2a9d8f" stroke-width="3"/>
+
+      <!-- right: with RF -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">with a runtime filter</text>
+
+      <rect x="548" y="50" width="216" height="38" rx="9" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.4"/>
+      <text x="656" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#7b4b8a">build side finishes (or streams)</text>
+      <text x="656" y="80" text-anchor="middle" font-family="Nunito" font-size="8" fill="#7b4b8a">produces: a IN (10 K ids) / bloom / [min,max]</text>
+
+      <line x1="656" y1="88" x2="656" y2="108" stroke="#7b4b8a" stroke-width="1.8"/>
+      <polygon points="650,108 662,108 656,116" fill="#7b4b8a"/>
+
+      <rect x="484" y="118" width="344" height="38" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="656" y="134" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">filter arrives at the probe-side scan (RPC or local)</text>
+      <text x="656" y="148" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">scan applies it: row-level reject + bucket / partition pruning</text>
+
+      <line x1="656" y1="156" x2="656" y2="168" stroke="#2a9d8f" stroke-width="1.8"/>
+      <polygon points="650,168 662,168 656,176" fill="#2a9d8f"/>
+
+      <text x="656" y="194" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">✓ scan reads ~10 M rows instead of 1 B</text>
+      <text x="656" y="212" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">zero false negatives — a filter can only ever be conservative</text>
+      <text x="656" y="228" text-anchor="middle" font-family="Nunito" font-size="8" fill="#6b5b52">whole buckets with no matching key are skipped before they are read</text>
+    </svg>
+    <div class="kicker">Execution engine · the plan learns at runtime what it couldn’t know up front</div>
+    <h1>Runtime <span class="accent">Filtering</span></h1>
+    <p class="sub">Planning happens before the data is read, so the plan can’t know which join keys actually occur. Runtime filters fix that: the build side, once it knows, broadcasts a tiny summary — “only these values can match” — and the probe-side scan skips everything else <em>before reading it</em>.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> build a compact, conservative predicate from one operator’s output at execution time and push it into another operator’s input — turning a full-table scan into “scan only the region that can possibly match”.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a href="memory-management.html">Memory Management</a>
+    <a href="shuffle-optimization.html">Shuffle Optimization</a>
+    <a href="spill-mechanisms.html">Spill Mechanisms</a>
+    <a href="data-skew-handling.html">Data Skew Handling</a>
+    <a class="here" href="#top">Runtime Filtering</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#problem">The problem: the plan is blind</a></li>
+      <li><a href="#what">What a runtime filter is</a></li>
+      <li><a href="#flavors">The four filter flavors</a></li>
+      <li><a href="#mechanism">Producer → consumer</a></li>
+      <li><a href="#wait">The wait and the state machine</a></li>
+      <li><a href="#timing">When is the filter built?</a></li>
+      <li><a href="#merge">Merging partial filters</a></li>
+      <li><a href="#fe">FE: who creates them</a></li>
+      <li><a href="#payoff">The payoff: skip I/O, not just rows</a></li>
+      <li><a href="#doris">Doris specifics</a></li>
+      <li><a href="#tradeoffs">Trade-offs &amp; failure modes</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. PROBLEM ============ -->
+  <section id="problem">
+    <div class="section-head"><span class="num o">1</span><h2>The problem: the plan is blind</h2></div>
+    <p class="lead">The optimizer builds a plan <strong>before</strong> reading any data. It uses statistics to guess how many rows will match — but it cannot look inside the build side and learn <em>which</em> values are actually there.</p>
+    <div class="panel">
+      <pre><code>SELECT * FROM orders o JOIN users u ON o.user_id = u.id
+WHERE u.country = 'CN';
+
+plan time:   "u is small after the filter"          → guess ~10 K users
+             "o is big"                            → scan of 1 B rows
+execution:   the build side (u) is read first
+             only 10 K distinct user_ids exist
+             → but the scan of o has already started reading 1 B rows</code></pre>
+      <div class="callout">
+        The build side has the answer — but the probe side is scanning in parallel and doesn’t know it. <strong>Runtime filtering is the message from build to probe: “only these keys can match; skip the rest.”</strong>
+      </div>
+      <p>This pattern is everywhere: star-schema joins (fact ↔ dimension), semi-joins, anti-joins, and filter propagation up a join tree. The filter isn’t a plan-time constant, it <em>is</em> derived from data — so it can only exist at execution time.</p>
+    </div>
+  </section>
+
+  <!-- ============ 2. WHAT ============ -->
+  <section id="what">
+    <div class="section-head"><span class="num t">2</span><h2>What a runtime filter is</h2></div>
+    <div class="panel">
+      <p>A <strong>predicate generated at execution time from one operator’s output and applied to another operator’s input</strong>. Most commonly, from the build side of a join into the scan of the probe side:</p>
+      <pre><code>build side (u, 10 K rows after 'CN')
+    │  produces:   o.user_id IN (v1, v2, …, v10000)
+    ▼
+probe-side scan (o, 1 B rows)
+    applies it while reading:
+      block-level:  reject 4095 of every 4096 rows without evaluating the join
+      bucket-level: skip whole buckets whose hash range can't contain the keys
+      key-level:    tighten the storage key range</code></pre>
+      <div class="callout olive">
+        A runtime filter is always <strong>conservative</strong>: it never rejects a value that could match. So it is purely a performance hint — the join still runs, and the answer is identical with or without it.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. FLAVORS ============ -->
+  <section id="flavors">
+    <div class="section-head"><span class="num m">3</span><h2>The four filter flavors</h2></div>
+    <p class="lead"><code>RuntimeFilterType</code> in <code>runtime_filter_definitions.h</code>. The choice is a size-vs-precision trade-off.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Form</th><th>Size</th><th>When chosen</th></tr></thead>
+          <tbody>
+            <tr><td><strong>IN</strong></td><td>exact set: <code>a IN (v1..vN)</code></td><td>N × value width</td><td>build side has few distinct values &lt; <code>runtime_filter_max_in_num</code></td></tr>
+            <tr><td><strong>Bloom</strong></td><td>bitmap of hashed values</td><td>fixed, sized by NDV estimate</td><td>too many distinct values for IN</td></tr>
+            <tr><td><strong>Min/Max</strong></td><td><code>a &gt;= min AND a &lt;= max</code></td><td>two values</td><td>build key is correlated: timestamps, clustered ids, ordered dates</td></tr>
+            <tr><td><strong>IN_OR_BLOOM</strong></td><td>engine decides IN if the set stays small</td><td>either</td><td>the generic default</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Plus <strong>MIN_FILTER / MAX_FILTER</strong> (one bound only), used when only one direction helps — e.g. some anti-join pushdowns.</p>
+      <div class="two-col">
+        <div class="col-card good">
+          <h4>IN — exact, skippable</h4>
+          The set is exact, so it can also drive <strong>bucket and partition pruning</strong>: whole tablets can be skipped without reading rows. Cost: it grows with NDV.
+        </div>
+        <div class="col-card bad">
+          <h4>Bloom — small, approximate</h4>
+          Fixed size, zero false <em>negatives</em>, a few false positives. Never wrong, just occasionally extra rows. Cost: hash per row, and you can’t prune buckets exactly.
+        </div>
+      </div>
+      <div class="callout mustard">
+        Sizes come from the FE’s NDV estimate: <code>runtime_bloom_filter_size</code>, bounded by <code>runtime_bloom_filter_min_size</code> / <code>_max_size</code>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. MECHANISM ============ -->
+  <section id="mechanism">
+    <div class="section-head"><span class="num p">4</span><h2>Producer → consumer</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="The hash join build side owns a RuntimeFilterProducerHelper that accumulates values into a filter wrapper. The filter is serialized and sent, either locally or via RPC to remote BEs. Each probe-side scanner owns a RuntimeFilterConsumer that receives it, transitions through NOT_READY, READY or TIMEOUT, then APPLIED, and applies it while scanning blocks.">
+          <defs>
+            <marker id="arrR" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- build side -->
+          <rect x="20" y="24" width="230" height="120" rx="12" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.5"/>
+          <text x="135" y="46" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#7b4b8a">build side (BE 1)</text>
+          <rect x="36" y="58" width="198" height="30" rx="7" fill="#fffdf8" stroke="#7b4b8a" stroke-width="1.2"/>
+          <text x="135" y="77" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#7b4b8a">RuntimeFilterProducerHelper</text>
+          <rect x="36" y="96" width="198" height="30" rx="7" fill="#fffdf8" stroke="#7b4b8a" stroke-width="1.2"/>
+          <text x="135" y="115" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#7b4b8a">RuntimeFilterWrapper · build_bf / insert_set</text>
+
+          <!-- transport -->
+          <line x1="250" y1="84" x2="300" y2="84" stroke="#8a5a44" stroke-width="1.8" marker-end="url(#arrR)"/>
+          <text x="275" y="76" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">serialize</text>
+          <rect x="304" y="58" width="150" height="52" rx="9" fill="#fbefc9" stroke="#e6a817" stroke-width="1.4"/>
+          <text x="379" y="78" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">transport</text>
+          <text x="379" y="93" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">local (same BE) or RPC</text>
+          <line x1="454" y1="84" x2="504" y2="84" stroke="#8a5a44" stroke-width="1.8" marker-end="url(#arrR)"/>
+          <text x="479" y="76" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">receive</text>
+
+          <!-- consumer -->
+          <rect x="508" y="24" width="232" height="120" rx="12" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.5"/>
+          <text x="624" y="46" text-anchor="middle" font-family="Fredoka" font-size="11.5" font-weight="700" fill="#1c6f66">probe side (BE 2..N)</text>
+          <rect x="524" y="58" width="200" height="30" rx="7" fill="#fffdf8" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="624" y="77" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">RuntimeFilterConsumer</text>
+          <rect x="524" y="96" width="200" height="30" rx="7" fill="#fffdf8" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="624" y="115" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#1c6f66">scan: RuntimeFilterExpr + bucket pruner</text>
+
+          <!-- state machine -->
+          <rect x="20" y="170" width="720" height="110" rx="12" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.4"/>
+          <text x="40" y="192" font-family="Nunito" font-size="9" font-weight="700" fill="#3b2f2a">consumer state machine</text>
+
+          <rect x="40" y="208" width="130" height="36" rx="8" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="105" y="230" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a5a44">NOT_READY</text>
+          <line x1="170" y1="226" x2="216" y2="226" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrR)"/>
+          <text x="193" y="218" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">receives</text>
+
+          <rect x="220" y="208" width="130" height="36" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.2"/>
+          <text x="285" y="230" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">READY</text>
+          <line x1="350" y1="226" x2="396" y2="226" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrR)"/>
+
+          <rect x="400" y="208" width="130" height="36" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="465" y="230" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">APPLIED</text>
+
+          <!-- timeout branch -->
+          <line x1="105" y1="244" x2="105" y2="262" stroke="#d9503f" stroke-width="1.6"/>
+          <line x1="105" y1="262" x2="465" y2="262" stroke="#d9503f" stroke-width="1.6" marker-end="url(#arrR)"/>
+          <rect x="216" y="248" width="150" height="28" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.2"/>
+          <text x="291" y="266" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#9a2f22">TIMEOUT (wait_time_ms)</text>
+          <text x="560" y="230" font-family="Nunito" font-size="8" fill="#6b5b52">both paths → scan continues</text>
+          <text x="560" y="246" font-family="Nunito" font-size="8" fill="#6b5b52">(unfiltered if never arrived)</text>
+        </svg>
+        <figcaption>The build side’s producer helper accumulates values; the probe side’s consumers wait up to a budget, then apply whatever arrived — and a timeout simply means “scan without the filter”.</figcaption>
+      </figure>
+      <p>The pieces, in <code>be/src/exec/runtime_filter/</code>:</p>
+      <div class="steps">
+        <div class="step how"><b>Producer.</b> <code>runtime_filter_producer_helper.{h,cpp}</code> — owns accumulation on the build side; decides when to build (partial after a threshold of rows, or at build completion), then serializes.</div>
+        <div class="step how"><b>Transport.</b> Local means the scan lives on the same BE and gets the filter directly (<code>has_local_targets</code>); remote means RPC broadcast (<code>has_remote_targets</code>). The constructor of <code>RuntimeFilter</code> enforces that one of the two is true, never both.</div>
+        <div class="step solved"><b>Consumer.</b> <code>runtime_filter_consumer.{h,cpp}</code> — receives on the probe side; the scan applies the filter through <code>runtime_filter_expr</code> and, for IN filters on a bucket key, the <code>runtime_filter_bucket_pruner</code>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. WAIT ============ -->
+  <section id="wait">
+    <div class="section-head"><span class="num t">5</span><h2>The wait and the state machine</h2></div>
+    <div class="panel">
+      <pre><code>NOT_READY  ──(filter arrives)──▶  READY  ──(scan applies it)──▶  APPLIED
+    │
+    └──(_rf_wait_time_ms elapses)──▶  TIMEOUT  ──(scan continues)──▶ APPLIED (no-op)</code></pre>
+      <p>As documented in <code>runtime_filter_consumer.h</code>, a consumer that has not seen its filter for a long time moves to <code>TIMEOUT</code> (after <code>_rf_wait_time_ms</code>), and from there the scan proceeds <strong>unfiltered</strong>.</p>
+      <div class="callout">
+        <strong>Why not wait forever?</strong> The build side could be slow, empty, or on a distant BE. Waiting without a bound would stall the pipeline behind an operator that may never produce the filter. The budget transforms “might wait forever” into “wait a little, then take the safe path”.
+      </div>
+      <p>The default budget in Doris is <code>runtime_filter_wait_time_ms = 1000</code> (FE session variable). For a filter with no remote target (it is local), the consumer waits indefinitely — the producer is right there, so arrival is guaranteed, just possibly late.</p>
+      <div class="callout teal">
+        <strong>Correctness guarantee:</strong> whether the filter arrives, times out, or arrives partially, the scan produces a <em>superset</em> of the true result, and the join still applies its predicate. The filter is only allowed to make the result set smaller when it is provably safe — so no timing can ever change the answer.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. TIMING ============ -->
+  <section id="timing">
+    <div class="section-head"><span class="num o">6</span><h2>When is the filter built?</h2></div>
+    <p class="lead">Building it earlier helps the probe side but gives a less complete filter; building it later is exact but might arrive after the scan has already read everything.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b>1 · Eager / partial.</b> Build a filter after the first block(s) of the build side. The probe side starts filtering sooner; the filter sees only the values so far. Safe as a prefilter because the join predicate still runs.</div>
+        <div class="step how"><b>2 · At build completion.</b> Exact — but arrives late; the probe side may have scanned some rows already, and may wait up to the budget.</div>
+        <div class="step solved"><b>3 · Broadcast at the end.</b> Same as 2, but shipped over RPC to all probe instances across BEs.</div>
+      </div>
+      <div class="callout mustard">
+        The trade-off is <strong>earliness vs exactness</strong>. Partial filters are the norm for streaming joins, which is exactly why they must be conservative — the join must still run.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. MERGE ============ -->
+  <section id="merge">
+    <div class="section-head"><span class="num m">7</span><h2>Merging partial filters</h2></div>
+    <div class="panel">
+      <p>A distributed build side has several instances, each producing a partial filter for the same ID. The probe side merges them in <code>runtime_filter_merger.h</code> / the <code>merge_filter</code> RPC (<code>PMergeFilterResponse</code>) so the scan sees one filter:</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Merge rule</th></tr></thead>
+          <tbody>
+            <tr><td>Bloom</td><td>OR the bitmaps</td></tr>
+            <tr><td>IN set</td><td>union of the sets</td></tr>
+            <tr><td>Min/Max</td><td>widen: min = min of mins, max = max of maxes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        Each merge rule moves the filter in the <strong>safe direction</strong>: Bloom OR adds possible matches, union adds values, widening a range adds values. That is the same “never produce false negatives” invariant, one level up.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. FE ============ -->
+  <section id="fe">
+    <div class="section-head"><span class="num p">8</span><h2>FE: who creates them</h2></div>
+    <div class="panel">
+      <p>Post-optimizer, <code>nereids/processor/post/RuntimeFilterGenerator.java</code> walks the physical plan:</p>
+      <div class="steps">
+        <div class="step how"><b>1 · Legal join types only.</b> <code>DENIED_JOIN_TYPES</code> = <code>{LEFT_ANTI_JOIN, FULL_OUTER_JOIN, LEFT_OUTER_JOIN, ASOF_LEFT_OUTER_JOIN, NULL_AWARE_LEFT_ANTI_JOIN}</code>. The filter is generated from the build (right) side and applied to the left side — safe only when dropping unmatched left rows cannot change the result: inner joins, left-semi joins, right-outer joins.</div>
+        <div class="step how"><b>2 · Derive the predicate.</b> Equality predicates produce IN/Bloom candidates; range predicates produce MinMax.</div>
+        <div class="step how"><b>3 · Push it down.</b> <code>RuntimeFilterPushDownVisitor</code> pushes the filter through projections and filters to the nearest scan; <code>PlanPostProcessors</code> registers it.</div>
+        <div class="step solved"><b>4 · Size it.</b> Session variables decide type and size: <code>runtime_filter_type</code>, <code>runtime_bloom_filter_size</code> (+ min/max), <code>runtime_filter_max_in_num</code>, <code>runtime_filter_wait_time_ms</code>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. PAYOFF ============ -->
+  <section id="payoff">
+    <div class="section-head"><span class="num t">9</span><h2>The payoff: skip I/O, not just rows</h2></div>
+    <div class="panel">
+      <p>A filter that only rejects rows still pays the cost of reading them. The real win is pushing the filter <em>below</em> the read:</p>
+      <div class="steps">
+        <div class="step solved"><b>Bucket pruner.</b> <code>runtime_filter_bucket_pruner</code> — when the IN filter column is a bucket key, hash each value and skip whole buckets. Whole tablets are never read.</div>
+        <div class="step solved"><b>Partition pruner.</b> <code>runtime_filter_partition_pruner</code> — prune partitions by range/IN metadata before opening any file.</div>
+        <div class="step solved"><b>Row-level fast path.</b> <code>runtime_filter_expr</code> evaluates over a vectorized block — thousands of rows rejected per check, using SIMD-friendly loops.</div>
+      </div>
+      <div class="callout teal">
+        <strong>Back-of-envelope:</strong> 10 MB Bloom arrives before the scan → the scan reads ~10 M of 1 B rows, and the join does ~1 % of its probes. Same query, ~100× less work.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">10</span><h2>Doris specifics</h2></div>
+    <div class="panel">
+      <h3>FE</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Class / file</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>nereids/processor/post/RuntimeFilterGenerator.java</code></td><td>generates filters from joins / set-ops; <code>DENIED_JOIN_TYPES</code></td></tr>
+            <tr><td><code>nereids/processor/post/RuntimeFilterPushDownVisitor.java</code></td><td>pushes the filter down to the scan</td></tr>
+            <tr><td><code>planner/RuntimeFilter.java</code> / <code>RuntimeFilterId.java</code></td><td>FE-side filter model and IDs</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>BE — <code>be/src/exec/runtime_filter/</code></h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>File</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td><code>runtime_filter.h</code></td><td>base class; local vs remote targets, serialize/assign, RPC push</td></tr>
+            <tr><td><code>runtime_filter_definitions.h</code></td><td><code>RuntimeFilterType</code> and <code>RuntimeFilterParams</code> (sizes, max-in-num, NDV estimate)</td></tr>
+            <tr><td><code>runtime_filter_producer_helper.{h,cpp}</code></td><td>build-side accumulation + build trigger</td></tr>
+            <tr><td><code>runtime_filter_consumer.{h,cpp}</code></td><td>probe-side receive; NOT_READY → READY / TIMEOUT → APPLIED</td></tr>
+            <tr><td><code>runtime_filter_merger.h</code></td><td>merge partial filters (OR / union / widen)</td></tr>
+            <tr><td><code>runtime_filter_expr.{h,cpp}</code></td><td>pushed-down scan expression</td></tr>
+            <tr><td><code>runtime_filter_bucket_pruner.{h,cpp}</code></td><td>skip whole buckets from an IN filter</td></tr>
+            <tr><td><code>runtime_filter_partition_pruner.{h,cpp}</code></td><td>skip partitions before opening files</td></tr>
+            <tr><td><code>runtime_filter_selectivity.{h,cpp}</code></td><td>records how many rows the filter rejected</td></tr>
+            <tr><td><code>runtime_filter_mgr.{h,cpp}</code></td><td>query-wide registry of filters</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Session variables</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>runtime_filter_type</code></td><td>IN_OR_BLOOM</td><td>which filter types may be generated</td></tr>
+            <tr><td><code>runtime_filter_wait_time_ms</code></td><td>1000</td><td>how long a consumer waits before TIMEOUT</td></tr>
+            <tr><td><code>runtime_filter_max_in_num</code></td><td>—</td><td>max set size for an IN filter</td></tr>
+            <tr><td><code>runtime_bloom_filter_size</code></td><td>—</td><td>target Bloom size (plus <code>_min_size</code> / <code>_max_size</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 11. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num m">11</span><h2>Trade-offs &amp; failure modes</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>Broadcast is not free.</b> An IN filter with 1 M values ≈ 16 MB sent to every BE — which is exactly why IN has a size cap and tips into Bloom.</div>
+        <div class="step why"><b>Too late = wasted wait.</b> A filter that arrives after the budget is discarded; the scan pays the wait and gets no benefit.</div>
+        <div class="step why"><b>Too loose = useless.</b> MinMax over random ids is nearly a no-op; a Bloom over a low-selectivity key rejects little.</div>
+        <div class="step why"><b>Zero false negatives is the contract.</b> A Bloom always passes string keys (never check, pass) rather than risk a false negative.</div>
+        <div class="step why"><b>Outer joins deny it.</b> Dropping unmatched left rows is wrong when they must be NULL-extended — the generator’s <code>DENIED_JOIN_TYPES</code> enforces this.</div>
+        <div class="step why"><b>Skew is untouched.</b> A runtime filter reduces volume, not the shape of the distribution — see the skew lesson.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 12. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num o">12</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lesson</th><th>Connection</th></tr></thead>
+          <tbody>
+            <tr><td><a href="pipeline-execution.html">Pipeline Execution</a></td><td>the filter is a cross-pipeline dependency: the consumer waits, with a timeout guard so the pipeline can’t deadlock</td></tr>
+            <tr><td><a href="vectorized-execution.html">Vectorized Execution</a></td><td>the filter applies over a whole Block at once — 4096 rows per check</td></tr>
+            <tr><td><a href="shuffle-optimization.html">Shuffle Optimization</a></td><td>runtime filters shrink the rows <em>before</em> the shuffle — volume reduction, family ②</td></tr>
+            <tr><td><a href="data-skew-handling.html">Data Skew Handling</a></td><td>filters help volume; skew needs salting / broadcast / layout fixes</td></tr>
+            <tr><td><a href="spill-mechanisms.html">Spill Mechanisms</a></td><td>a smaller probe side is a smaller build/probe footprint — fewer spills</td></tr>
+            <tr class="hot"><td><strong>Runtime filtering</strong></td><td>letting the plan learn at execution time what it couldn’t know up front</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 13. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>Why can’t the optimizer know which join keys occur before execution starts?</li>
+        <li>Why can a runtime filter never produce a wrong answer — even with Bloom false positives?</li>
+        <li>When do you prefer IN over Bloom, and what limits the IN set size?</li>
+        <li>Why does the consumer wait at most <code>runtime_filter_wait_time_ms</code>, then proceed? When does it wait indefinitely?</li>
+        <li>Why are <code>LEFT_OUTER</code> and <code>FULL_OUTER</code> joins denied a probe-side filter? What about left-semi?</li>
+        <li>What does <code>merge_filter</code> do, and in which direction does each merge rule move the filter?</li>
+        <li>What makes bucket/partition pruning so much more powerful than row-by-row filtering?</li>
+        <li>Which session variable would you raise to stop a scan from waiting so long, and what does that cost?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Runtime Filtering — let the build side tell the scan what to skip · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="memory-management.html">Memory Management</a> · <a href="shuffle-optimization.html">Shuffle Optimization</a> · <a href="spill-mechanisms.html">Spill Mechanisms</a> · <a href="data-skew-handling.html">Data Skew Handling</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+  </footer>
+
+</div>
+</body>
+</html>
