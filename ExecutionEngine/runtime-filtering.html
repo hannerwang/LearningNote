@@ -204,8 +204,9 @@
       <li><a href="#flavors">The four filter flavors</a></li>
       <li><a href="#mechanism">Producer → consumer</a></li>
       <li><a href="#wait">The wait and the state machine</a></li>
-      <li><a href="#timing">When is the filter built?</a></li>
-      <li><a href="#merge">Merging partial filters</a></li>
+      <li><a href="#partial">What “partial” really means</a></li>
+      <li><a href="#skip">How the scan actually skips input</a></li>
+      <li><a href="#merge">Merging filters from many producers</a></li>
       <li><a href="#fe">FE: who creates them</a></li>
       <li><a href="#payoff">The payoff: skip I/O, not just rows</a></li>
       <li><a href="#doris">Doris specifics</a></li>
@@ -375,27 +376,105 @@ probe-side scan (o, 1 B rows)
     </div>
   </section>
 
-  <!-- ============ 6. TIMING ============ -->
-  <section id="timing">
-    <div class="section-head"><span class="num o">6</span><h2>When is the filter built?</h2></div>
-    <p class="lead">Building it earlier helps the probe side but gives a less complete filter; building it later is exact but might arrive after the scan has already read everything.</p>
+  <!-- ============ 6. PARTIAL ============ -->
+  <section id="partial">
+    <div class="section-head"><span class="num o">6</span><h2>What “partial” really means</h2></div>
+    <p class="lead">It is natural to imagine the filter growing value by value while the scan already rejects rows against whatever has arrived. <strong>That would be wrong</strong> — a probe row whose key shows up in a later build block would be falsely dropped. Doris avoids this with three gates, and a half-built filter never rejects a single row.</p>
     <div class="panel">
       <div class="steps">
-        <div class="step how"><b>1 · Eager / partial.</b> Build a filter after the first block(s) of the build side. The probe side starts filtering sooner; the filter sees only the values so far. Safe as a prefilter because the join predicate still runs.</div>
-        <div class="step how"><b>2 · At build completion.</b> Exact — but arrives late; the probe side may have scanned some rows already, and may wait up to the budget.</div>
-        <div class="step solved"><b>3 · Broadcast at the end.</b> Same as 2, but shipped over RPC to all probe instances across BEs.</div>
+        <div class="step why"><b>Gate 1 · The producer publishes only at build completion.</b> <code>HashJoinBuildSink::close()</code> calls <code>RuntimeFilterProducerHelper::build()</code>, which inserts the whole build block, and only then <code>publish()</code> (<code>hashjoin_build_sink.cpp:275</code>). Before that the wrapper is <code>UNINITED</code> / <code>NOT_READY</code> — consumers have nothing they could apply.</div>
+        <div class="step why"><b>Gate 2 · Across producers, the merger waits for everyone.</b> When several build instances feed one filter, <code>RuntimeFilterMerger::merge_from()</code> returns <code>ready = true</code> only on the <em>last</em> arrival (<code>_received_producer_num == _expected_producer_num</code>). A subset is never shipped to remote scans.</div>
+        <div class="step why"><b>Gate 3 · The consumer waits, then gives up — never half-applies.</b> The scan sits in <code>NOT_READY</code> on a timer dependency up to <code>_rf_wait_time_ms</code> (default 1000 ms; indefinite when there is no remote target or <code>runtime_filter_wait_infinitely</code>). On timeout it scans <strong>unfiltered</strong> — <code>acquire_expr()</code> applies only a filter in <code>READY</code> state.</div>
+      </div>
+      <div class="callout">
+        <strong>What “partial” means in practice:</strong> only two things. (1) The filter may <em>arrive late</em> — rows already read before it is applied are simply not filtered (the join predicate still runs, so this is harmless). (2) A <em>merged</em> filter is partial per producer until the merger says all producers have spoken. Partial values in a wrapper are never used to reject input.
       </div>
       <div class="callout mustard">
-        The trade-off is <strong>earliness vs exactness</strong>. Partial filters are the norm for streaming joins, which is exactly why they must be conservative — the join must still run.
+        The real timing tension is simpler than “eager vs exact”: in Doris the hash-join path publishes once, at build completion. The knob is how long the <em>scan</em> is willing to wait for it — <code>runtime_filter_wait_time_ms</code>.
       </div>
     </div>
   </section>
 
-  <!-- ============ 7. MERGE ============ -->
-  <section id="merge">
-    <div class="section-head"><span class="num m">7</span><h2>Merging partial filters</h2></div>
+  <!-- ============ 7. SKIP MECHANICS ============ -->
+  <section id="skip">
+    <div class="section-head"><span class="num t">7</span><h2>How the scan actually skips input</h2></div>
+    <p class="lead">Once the consumer reaches <code>APPLIED</code>, <code>acquire_expr()</code> pushes <code>RuntimeFilterExpr</code>s into the scan’s conjunct list. From then on, skipping happens at four levels — cheapest first.</p>
     <div class="panel">
-      <p>A distributed build side has several instances, each producing a partial filter for the same ID. The probe side merges them in <code>runtime_filter_merger.h</code> / the <code>merge_filter</code> RPC (<code>PMergeFilterResponse</code>) so the scan sees one filter:</p>
+      <figure>
+        <svg viewBox="0 0 760 300" role="img" aria-label="A block of 4096 rows read by the scanner. RuntimeFilterExpr::execute_filter evaluates the filter over the join-key column and writes a byte mask of ones and zeros into result_filter_data. Block::filter_block_internal then uses the mask as a selection vector and compacts the block to only the passing rows before it leaves the scanner. If the mask is all zeros, can_filter_all drops the whole block. Above this: bucket pruner skips whole tablets, and zonemap checks skip whole pages before any row is decoded.">
+          <defs>
+            <marker id="arrF" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- level ladder -->
+          <text x="30" y="24" font-family="Fredoka" font-size="12" font-weight="700" fill="#8a5a44">cheapest first — each level skips more work than the next</text>
+
+          <rect x="30" y="36" width="700" height="30" rx="8" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.2"/>
+          <text x="44" y="56" font-family="Nunito" font-size="8.5" fill="#4d6220"><tspan font-weight="700">1 · tablet</tspan> — bucket pruner: IN values are hashed; buckets with no matching value are never opened (whole <tspan font-weight="700">SpillFile / segment files</tspan> skipped)</text>
+          <rect x="30" y="72" width="700" height="30" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+          <text x="44" y="92" font-family="Nunito" font-size="8.5" fill="#1c6f66"><tspan font-weight="700">2 · page / segment</tspan> — zonemap &amp; dictionary checks: a page whose [min,max] can't contain a filter value is skipped <tspan font-weight="700">before decoding any row</tspan></text>
+          <rect x="30" y="108" width="700" height="30" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.2"/>
+          <text x="44" y="128" font-family="Nunito" font-size="8.5" fill="#8a6a1a"><tspan font-weight="700">3 · block</tspan> — row mask (below): unselected rows compacted away <tspan font-weight="700">before the block leaves the scanner</tspan></text>
+
+          <!-- block pipeline -->
+          <text x="30" y="170" font-family="Fredoka" font-size="11" font-weight="700" fill="#8a5a44">inside one block (level 3, rows)</text>
+
+          <!-- input block -->
+          <rect x="30" y="182" width="150" height="60" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+          <text x="105" y="202" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">Block · 4096 rows</text>
+          <text x="105" y="218" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">join-key column + payload</text>
+          <text x="105" y="232" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">read from disk</text>
+
+          <line x1="180" y1="212" x2="216" y2="212" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrF)"/>
+          <text x="198" y="204" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">evaluate</text>
+
+          <!-- mask -->
+          <rect x="220" y="182" width="170" height="60" rx="9" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.4"/>
+          <text x="305" y="202" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#7b4b8a">byte mask</text>
+          <text x="305" y="220" text-anchor="middle" font-family="Nunito" font-size="9" fill="#7b4b8a">1 0 1 1 0 0 1 … 0</text>
+          <text x="305" y="234" text-anchor="middle" font-family="Nunito" font-size="7" fill="#7b4b8a">result_filter_data (one byte / row)</text>
+
+          <line x1="390" y1="212" x2="426" y2="212" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrF)"/>
+          <text x="408" y="204" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">compact</text>
+
+          <!-- compacted block -->
+          <rect x="430" y="182" width="170" height="60" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+          <text x="515" y="202" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">compacted Block</text>
+          <text x="515" y="218" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">only passing rows survive</text>
+          <text x="515" y="232" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">Block::filter_block_internal</text>
+
+          <line x1="600" y1="212" x2="636" y2="212" stroke="#8a5a44" stroke-width="1.7" marker-end="url(#arrF)"/>
+
+          <rect x="640" y="182" width="90" height="60" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.4"/>
+          <text x="685" y="208" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">join</text>
+          <text x="685" y="224" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">never sees</text>
+          <text x="685" y="236" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">rejected rows</text>
+
+          <!-- fast paths -->
+          <rect x="30" y="256" width="345" height="34" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.2"/>
+          <text x="44" y="277" font-family="Nunito" font-size="8" fill="#9a2f22"><tspan font-weight="700">whole-block fast path:</tspan> mask all zeros → memset + drop, no per-row work</text>
+          <rect x="385" y="256" width="345" height="34" rx="8" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.2"/>
+          <text x="399" y="277" font-family="Nunito" font-size="8" fill="#6b5b52"><tspan font-weight="700">always-true guard:</tspan> selectivity sampling → stop evaluating a useless filter</text>
+        </svg>
+        <figcaption>Inside the scanner: the filter is evaluated over the whole 4096-row block into a byte mask; the mask compacts the block before it leaves the scanner. Above the row level, whole tablets and pages can be skipped earlier.</figcaption>
+      </figure>
+      <div class="steps">
+        <div class="step solved"><b>1 · Whole tablets — bucket pruner.</b> <code>runtime_filter_bucket_pruner</code>: each IN-filter value is hashed to its bucket; tablets whose bucket has no matching value are never opened. The scan skips files, not rows.</div>
+        <div class="step solved"><b>2 · Whole pages / segments — zonemap &amp; dictionary.</b> <code>evaluate_zonemap_filter</code> compares a page’s min/max against the filter’s range; <code>evaluate_dictionary_filter</code> does the same for dictionary-encoded columns. Pages outside the range are skipped without decoding.</div>
+        <div class="step solved"><b>3 · Row mask inside the block.</b> For each <code>Block</code> (e.g. 4096 rows), <code>RuntimeFilterExpr::execute_filter</code> evaluates the filter over the join-key column and writes a <strong>0/1 byte per row</strong> into <code>result_filter_data</code>. <code>SegmentIterator::_execute_common_expr</code> (<code>segment_iterator.cpp:3528</code>) then calls <code>Block::filter_block_internal(block, ordinals, filter)</code>: the mask is a selection vector, unselected rows are compacted away before the block leaves the scanner.</div>
+        <div class="step how"><b>4 · Two fast paths.</b> If the evaluated result is constant false, <code>execute_filter</code> sets <code>can_filter_all = true</code> and does <code>memset(result_filter_data, 0, rows)</code> — the whole block is dropped with no per-row work. If sampling says the filter is effectively always-true (<code>RuntimeFilterSelectivity::maybe_always_true_can_ignore</code>, after ~40 K judged rows), the scan stops evaluating it — a useless filter costs almost nothing.</div>
+      </div>
+      <div class="callout teal">
+        <strong>One consequence to remember:</strong> rows already read <em>before</em> the filter is applied can’t be retro-filtered — the filter only affects blocks read from application onward. That is harmless, because the join predicate still runs and the filter was only ever an optimization.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. MERGE ============ -->
+  <section id="merge">
+    <div class="section-head"><span class="num m">8</span><h2>Merging filters from many producers</h2></div>
+    <div class="panel">
+      <p>A distributed build side has several instances, each producing a share of the filter for the same ID. The probe side merges them in <code>runtime_filter_merger.h</code> / the <code>merge_filter</code> RPC (<code>PMergeFilterResponse</code>) so the scan sees one filter — and, as section 6 covered, the merger only declares itself <code>READY</code> after <em>every</em> expected producer has arrived:</p>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Type</th><th>Merge rule</th></tr></thead>
@@ -414,7 +493,7 @@ probe-side scan (o, 1 B rows)
 
   <!-- ============ 8. FE ============ -->
   <section id="fe">
-    <div class="section-head"><span class="num p">8</span><h2>FE: who creates them</h2></div>
+    <div class="section-head"><span class="num p">9</span><h2>FE: who creates them</h2></div>
     <div class="panel">
       <p>Post-optimizer, <code>nereids/processor/post/RuntimeFilterGenerator.java</code> walks the physical plan:</p>
       <div class="steps">
@@ -426,25 +505,34 @@ probe-side scan (o, 1 B rows)
     </div>
   </section>
 
-  <!-- ============ 9. PAYOFF ============ -->
+  <!-- ============ 10. PAYOFF ============ -->
   <section id="payoff">
-    <div class="section-head"><span class="num t">9</span><h2>The payoff: skip I/O, not just rows</h2></div>
+    <div class="section-head"><span class="num t">10</span><h2>The payoff: skip I/O, not just rows</h2></div>
     <div class="panel">
-      <p>A filter that only rejects rows still pays the cost of reading them. The real win is pushing the filter <em>below</em> the read:</p>
-      <div class="steps">
-        <div class="step solved"><b>Bucket pruner.</b> <code>runtime_filter_bucket_pruner</code> — when the IN filter column is a bucket key, hash each value and skip whole buckets. Whole tablets are never read.</div>
-        <div class="step solved"><b>Partition pruner.</b> <code>runtime_filter_partition_pruner</code> — prune partitions by range/IN metadata before opening any file.</div>
-        <div class="step solved"><b>Row-level fast path.</b> <code>runtime_filter_expr</code> evaluates over a vectorized block — thousands of rows rejected per check, using SIMD-friendly loops.</div>
+      <p>Section 7 walked through <em>how</em> the skipping works. This is <em>why it pays</em>: the further up that ladder a filter acts, the more work it erases — not just CPU spent comparing rows, but bytes read, pages decoded, and tablets opened.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Level reached</th><th>What the filter saves</th></tr></thead>
+          <tbody>
+            <tr><td>Row mask only</td><td>join probes and block compaction — still pays full read cost</td></tr>
+            <tr><td>+ zonemap / dictionary</td><td>page decode for pages outside the filter range</td></tr>
+            <tr><td>+ bucket pruner</td><td>whole-tablet I/O — the dominant cost for large scans</td></tr>
+            <tr><td>+ partition pruner</td><td>partitions never opened at all</td></tr>
+          </tbody>
+        </table>
       </div>
       <div class="callout teal">
         <strong>Back-of-envelope:</strong> 10 MB Bloom arrives before the scan → the scan reads ~10 M of 1 B rows, and the join does ~1 % of its probes. Same query, ~100× less work.
+      </div>
+      <div class="callout olive">
+        This is why the filter column matters so much: a filter on a plain payload column can only reach the row level; a filter on the <strong>bucket key</strong> also prunes tablets, and on the partition key it prunes partitions.
       </div>
     </div>
   </section>
 
   <!-- ============ 10. DORIS ============ -->
   <section id="doris">
-    <div class="section-head"><span class="num b">10</span><h2>Doris specifics</h2></div>
+    <div class="section-head"><span class="num b">11</span><h2>Doris specifics</h2></div>
     <div class="panel">
       <h3>FE</h3>
       <div class="tbl-wrap">
@@ -494,7 +582,7 @@ probe-side scan (o, 1 B rows)
 
   <!-- ============ 11. TRADE-OFFS ============ -->
   <section id="tradeoffs">
-    <div class="section-head"><span class="num m">11</span><h2>Trade-offs &amp; failure modes</h2></div>
+    <div class="section-head"><span class="num m">12</span><h2>Trade-offs &amp; failure modes</h2></div>
     <div class="panel">
       <div class="steps">
         <div class="step why"><b>Broadcast is not free.</b> An IN filter with 1 M values ≈ 16 MB sent to every BE — which is exactly why IN has a size cap and tips into Bloom.</div>
@@ -509,7 +597,7 @@ probe-side scan (o, 1 B rows)
 
   <!-- ============ 12. LAYERS ============ -->
   <section id="layers">
-    <div class="section-head"><span class="num o">12</span><h2>How it relates to the other lessons</h2></div>
+    <div class="section-head"><span class="num o">13</span><h2>How it relates to the other lessons</h2></div>
     <div class="panel">
       <div class="tbl-wrap">
         <table>
@@ -534,11 +622,13 @@ probe-side scan (o, 1 B rows)
       <ol class="q">
         <li>Why can’t the optimizer know which join keys occur before execution starts?</li>
         <li>Why can a runtime filter never produce a wrong answer — even with Bloom false positives?</li>
+        <li><strong>Why can’t a filter that is “still partial” drop a row?</strong> Name the three gates that prevent it.</li>
+        <li>What exactly happens inside one 4096-row block when the scan applies the filter — what is written, and who compacts the block?</li>
         <li>When do you prefer IN over Bloom, and what limits the IN set size?</li>
         <li>Why does the consumer wait at most <code>runtime_filter_wait_time_ms</code>, then proceed? When does it wait indefinitely?</li>
         <li>Why are <code>LEFT_OUTER</code> and <code>FULL_OUTER</code> joins denied a probe-side filter? What about left-semi?</li>
         <li>What does <code>merge_filter</code> do, and in which direction does each merge rule move the filter?</li>
-        <li>What makes bucket/partition pruning so much more powerful than row-by-row filtering?</li>
+        <li>Order the four skip levels from cheapest to most expensive per row, and say which one requires the filter column to be the bucket key.</li>
         <li>Which session variable would you raise to stop a scan from waiting so long, and what does that cost?</li>
       </ol>
     </div>
