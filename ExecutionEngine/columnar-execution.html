@@ -206,6 +206,7 @@
       <li><a href="#memory">In-memory: the Block is columnar</a></li>
       <li><a href="#disk">On disk: segments are columnar</a></li>
       <li><a href="#scan">How a scan actually runs columnar</a></li>
+      <li><a href="#late">Late materialization, end to end</a></li>
       <li><a href="#bad">What columnar is bad at</a></li>
       <li><a href="#doris">Doris specifics</a></li>
       <li><a href="#layers">How it relates to the other lessons</a></li>
@@ -374,9 +375,110 @@ class Block {
     </div>
   </section>
 
-  <!-- ============ 6. BAD ============ -->
+  <!-- ============ 6. LATE MATERIALIZATION ============ -->
+  <section id="late">
+    <div class="section-head"><span class="num p">6</span><h2>Late materialization, end to end</h2></div>
+    <p class="lead">A column store can do something a row store can’t: <strong>read the narrow columns first, decide which rows survive, and only then fetch the wide columns for those rows</strong>. Doris does it with the TopN lazy materialization rewrite — let’s walk one query through it.</p>
+    <div class="panel">
+      <h3>The query</h3>
+      <pre><code>SELECT id, user_id, amount, ts
+FROM orders
+WHERE amount &gt; 100
+ORDER BY ts DESC
+LIMIT 10;
+-- orders has 50 columns and 1 B rows</code></pre>
+      <p>Without late materialization, the scan reads <code>amount</code> (predicate), <code>ts</code> (order key), <code>id</code>, <code>user_id</code> (output) — four full-width columns for all 1 B rows, only to keep 10. With late materialization, only <code>amount</code> and <code>ts</code> plus a row-id are read for the whole table; <code>id</code> and <code>user_id</code> are fetched for <strong>10 rows</strong> at the end.</p>
+
+      <figure>
+        <svg viewBox="0 0 760 330" role="img" aria-label="TopN lazy materialization: the scan reads only the predicate column amount, the order key ts, and a global row id. After filter and TopN keep 10 rows, the MaterializationOperator fetches id and user_id for just those 10 row ids via a multi-get RPC, and a final Project restores the output order.">
+          <defs>
+            <marker id="arrL" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- stage 1: scan -->
+          <rect x="14" y="26" width="152" height="96" rx="10" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.3"/>
+          <text x="90" y="44" text-anchor="middle" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#8a5a44">1 · scan (narrow)</text>
+          <rect x="24" y="52" width="132" height="18" rx="4" fill="#fbefc9" stroke="#e6a817" stroke-width="1.1"/>
+          <text x="90" y="65" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">amount · predicate</text>
+          <rect x="24" y="74" width="132" height="18" rx="4" fill="#fbefc9" stroke="#e6a817" stroke-width="1.1"/>
+          <text x="90" y="87" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">ts · order key</text>
+          <rect x="24" y="96" width="132" height="18" rx="4" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.1"/>
+          <text x="90" y="109" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#7b4b8a">GLOBAL_ROWID_COL</text>
+
+          <line x1="166" y1="74" x2="196" y2="74" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrL)"/>
+
+          <!-- stage 2: filter + topn -->
+          <rect x="200" y="26" width="152" height="96" rx="10" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+          <text x="276" y="44" text-anchor="middle" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#1c6f66">2 · filter + TopN</text>
+          <text x="276" y="62" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">amount &gt; 100 → mask</text>
+          <text x="276" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">sort by ts DESC</text>
+          <text x="276" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#1c6f66">keep 10 rows</text>
+          <text x="276" y="110" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">→ 10 row ids survive</text>
+
+          <line x1="352" y1="74" x2="382" y2="74" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrL)"/>
+
+          <!-- stage 3: fetch -->
+          <rect x="386" y="26" width="176" height="96" rx="10" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+          <text x="474" y="44" text-anchor="middle" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#8a6a1a">3 · materialize</text>
+          <text x="474" y="62" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">MaterializationOperator</text>
+          <text x="474" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">multi-get by row id</text>
+          <text x="474" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">fetch id, user_id — 10 rows</text>
+          <text x="474" y="110" text-anchor="middle" font-family="Nunito" font-size="7" fill="#8a6a1a">PMultiGetRequestV2 · column pages or row store</text>
+
+          <line x1="562" y1="74" x2="592" y2="74" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrL)"/>
+
+          <!-- stage 4: output -->
+          <rect x="596" y="26" width="150" height="96" rx="10" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.3"/>
+          <text x="671" y="44" text-anchor="middle" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#4d6220">4 · Project</text>
+          <text x="671" y="62" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">restore output order</text>
+          <text x="671" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">id, user_id, amount, ts</text>
+          <text x="671" y="96" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#4d6220">10 rows returned</text>
+
+          <!-- plan before/after -->
+          <rect x="14" y="142" width="356" height="80" rx="10" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.3"/>
+          <text x="28" y="160" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#8a5a44">before — eager</text>
+          <text x="28" y="178" font-family="Nunito" font-size="8" fill="#6b5b52">TopN(limit=10, order by ts)</text>
+          <text x="44" y="193" font-family="Nunito" font-size="8" fill="#6b5b52">└ Filter(amount &gt; 100)</text>
+          <text x="60" y="208" font-family="Nunito" font-size="8" fill="#9a2f22">└ Scan(orders: id, user_id, amount, ts)  ← 4 cols × 1 B rows</text>
+
+          <rect x="390" y="142" width="356" height="80" rx="10" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.3"/>
+          <text x="404" y="160" font-family="Fredoka" font-size="9.5" font-weight="700" fill="#8a5a44">after — lazy (PhysicalLazyMaterialize)</text>
+          <text x="404" y="178" font-family="Nunito" font-size="8" fill="#6b5b52">Project(id, user_id, amount, ts)</text>
+          <text x="420" y="193" font-family="Nunito" font-size="8" fill="#4d6220">└ LazyMaterialize(id, user_id by rowid)</text>
+          <text x="436" y="208" font-family="Nunito" font-size="8" fill="#6b5b52">└ TopN → Filter → Scan(amount, ts, rowid)</text>
+
+          <!-- cost -->
+          <rect x="14" y="240" width="732" height="74" rx="10" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.3"/>
+          <text x="28" y="260" font-family="Nunito" font-size="8.5" fill="#6b5b52">cost with a 50-column table: <tspan font-weight="700" fill="#9a2f22">eager</tspan> reads 4 wide columns for 1 B rows;</text>
+          <text x="28" y="278" font-family="Nunito" font-size="8.5" fill="#6b5b52"><tspan font-weight="700" fill="#1c6f66">lazy</tspan> reads 2 narrow columns + rowid for 1 B rows, then 2 wide columns for 10 rows — the 10-row fetch is a tiny tail.</text>
+          <text x="28" y="296" font-family="Nunito" font-size="8.5" fill="#6b5b52">trigger: TopN limit ≤ <tspan font-weight="700">top_n_lazy_materialization_threshold</tspan> (default 1024) · requires light schema change (GLOBAL_ROWID_COL)</text>
+        </svg>
+        <figcaption>TopN lazy materialization: scan reads only amount, ts and the global row id; after filter + TopN keep 10 rows, the materialization operator fetches id and user_id for just those row ids.</figcaption>
+      </figure>
+
+      <h3>Step by step — what FE does (<code>LazyMaterializeTopN</code>)</h3>
+      <div class="steps">
+        <div class="step how"><b>1 · Spot the candidate.</b> The FE post-processor <code>LazyMaterializeTopN</code> visits each <code>PhysicalTopN</code>. It applies only to the <em>final</em> (non-local) sort phase and only when <code>limit ≤ top_n_lazy_materialization_threshold</code> (session variable, default <code>1024</code>).</div>
+        <div class="step how"><b>2 · Decide what must stay.</b> A slot must be materialized eagerly if the TopN itself needs it (order keys, filter predicates, projection inputs — traced by <code>MaterializeProbeVisitor</code>); every other output slot becomes <em>lazy</em>. Here <code>amount</code> (filter) and <code>ts</code> (order key) stay; <code>id</code>, <code>user_id</code> become lazy.</div>
+        <div class="step how"><b>3 · Add a row id.</b> The rewrite adds a <code>GLOBAL_ROWID_COL</code> slot to the scan output and prunes the lazy slots out (<code>LazySlotPruning</code> → <code>PhysicalLazyMaterializeOlapScan</code>, whose <code>computeOutput()</code> = non-lazy slots + row id).</div>
+        <div class="step solved"><b>4 · Insert the fetch.</b> Above the TopN, a <code>PhysicalLazyMaterialize</code> node is added; the translator turns it into a BE <code>MaterializationNode</code> → <code>MaterializationOperator</code>. It takes the 10 surviving row ids and fetches <code>id</code>, <code>user_id</code> for them, then a <code>PhysicalProject</code> restores the user-visible output order.</div>
+      </div>
+
+      <h3>What BE does</h3>
+      <p><code>MaterializationOperator</code> (<code>be/src/exec/operator/materialization_opertor.cpp</code>) batches the surviving row ids and issues a multi-get RPC (<code>PMultiGetRequestV2</code>) to the BE that holds the data — the fetch reads the lazy column pages by row id (or the row store, if the table has <code>storeRowColumn</code> enabled). The fetched columns are merged back into the original row order and passed up.</p>
+
+      <div class="callout teal">
+        <strong>Two other lazy-materialization sites in Doris:</strong> the hash-join probe marks columns that no join conjunct touches as lazy (<code>is_lazy_materialized_column</code>, <code>hashjoin_probe_operator.h:177</code>), and the nested-loop-join probe has <code>_enable_lazy_materialize</code>. The idea is the same everywhere: don’t read a column until you know the row survives.
+      </div>
+      <div class="callout">
+        <strong>Why it only works in a column store:</strong> a row store cannot fetch “just id and user_id” for 10 rows without reading the whole rows; a column store goes straight to those columns’ pages by row id.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. BAD ============ -->
   <section id="bad">
-    <div class="section-head"><span class="num o">6</span><h2>What columnar is bad at</h2></div>
+    <div class="section-head"><span class="num o">7</span><h2>What columnar is bad at</h2></div>
     <div class="panel">
       <div class="steps">
         <div class="step why"><b>Point lookups / single-row fetch.</b> One row across all columns → one seek into every column’s page. Row stores win.</div>
@@ -390,7 +492,7 @@ class Block {
 
   <!-- ============ 7. DORIS ============ -->
   <section id="doris">
-    <div class="section-head"><span class="num b">7</span><h2>Doris specifics</h2></div>
+    <div class="section-head"><span class="num b">8</span><h2>Doris specifics</h2></div>
     <div class="panel">
       <div class="tbl-wrap">
         <table>
@@ -403,6 +505,7 @@ class Block {
             <tr><td>Compression</td><td>LZ4 / ZSTD per page</td><td><code>be/src/util/block_compression.h</code></td></tr>
             <tr><td>Pruning</td><td>zone map / page index, bloom filter</td><td><code>be/src/storage/segment/</code></td></tr>
             <tr><td>Lazy materialization</td><td><code>PhysicalLazyMaterializeOlapScan</code>, lazy columns in join probe</td><td><code>PhysicalLazyMaterializeOlapScan.java</code>, <code>hashjoin_probe_operator.h</code></td></tr>
+            <tr><td>TopN lazy materialize</td><td><code>LazyMaterializeTopN</code> → <code>PhysicalLazyMaterialize</code> → BE <code>MaterializationOperator</code> (multi-get by rowid); threshold <code>top_n_lazy_materialization_threshold</code> default 1024</td><td><code>nereids/processor/post/materialize/LazyMaterializeTopN.java</code>, <code>be/src/exec/operator/materialization_opertor.cpp</code></td></tr>
             <tr><td>Mask compaction</td><td><code>Block::filter_block_internal</code></td><td><code>be/src/core/block/block.cpp:913</code></td></tr>
           </tbody>
         </table>
@@ -412,7 +515,7 @@ class Block {
 
   <!-- ============ 8. LAYERS ============ -->
   <section id="layers">
-    <div class="section-head"><span class="num o">8</span><h2>How it relates to the other lessons</h2></div>
+    <div class="section-head"><span class="num o">9</span><h2>How it relates to the other lessons</h2></div>
     <div class="panel">
       <div class="tbl-wrap">
         <table>
