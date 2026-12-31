@@ -470,6 +470,23 @@ LIMIT 10;
       <div class="callout teal">
         <strong>Two other lazy-materialization sites in Doris:</strong> the hash-join probe marks columns that no join conjunct touches as lazy (<code>is_lazy_materialized_column</code>, <code>hashjoin_probe_operator.h:177</code>), and the nested-loop-join probe has <code>_enable_lazy_materialize</code>. The idea is the same everywhere: don’t read a column until you know the row survives.
       </div>
+
+      <h3>Does it need a LIMIT?</h3>
+      <p><strong>For the TopN path — yes.</strong> <code>LazyMaterializeTopN</code> only visits <code>PhysicalTopN</code> nodes, so a query without <code>LIMIT</code> (a plain <code>ORDER BY</code> is a full Sort, not a TopN) never triggers the row-id fetch. Even with a LIMIT it only fires when <code>limit ≤ topn_lazy_materialization_threshold</code> (default <code>1024</code>; <code>≤ 0</code> disables it) — <code>LIMIT 100000</code> would not qualify unless you raise the threshold. That’s the right economics: a row-id fetch is random I/O per row — good for 10 rows, worse than a sequential scan for 1 B rows.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lazy-materialization path</th><th>Needs LIMIT?</th><th>Trigger</th></tr></thead>
+          <tbody>
+            <tr><td><strong>TopN</strong> (row-id fetch via <code>MaterializationOperator</code>)</td><td><strong>yes</strong> — <code>limit ≤ topn_lazy_materialization_threshold</code> (1024)</td><td><code>ORDER BY … LIMIT</code></td></tr>
+            <tr><td><strong>Hash-join probe</strong> lazy columns</td><td>no</td><td>other join conjuncts / mark join</td></tr>
+            <tr><td><strong>Nested-loop-join probe</strong></td><td>no</td><td>supported join type + projection</td></tr>
+            <tr><td><strong>Parquet / ORC file scan</strong></td><td>no</td><td><code>enable_parquet_lazy_materialization</code> / <code>enable_orc_lazy_materialization</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <strong>So: no LIMIT → the TopN mechanism does not work; late materialization as a general idea still applies</strong> in joins and file scans, where the “filter” is the join predicate rather than a TopN limit.
+      </div>
       <div class="callout">
         <strong>Why it only works in a column store:</strong> a row store cannot fetch “just id and user_id” for 10 rows without reading the whole rows; a column store goes straight to those columns’ pages by row id.
       </div>
