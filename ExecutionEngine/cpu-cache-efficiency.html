@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPU Cache Efficiency — the memory wall under every operator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="A cache hierarchy: L1 about 32 KB and 1 nanosecond, L2 about 1 MB and 4 nanoseconds, L3 about 30 MB and 15 nanoseconds, DRAM many GB and 80 to 100 nanoseconds. A sequential column scan streams through cache lines and is prefetched by hardware; a random hash-table probe chases a pointer and pays a DRAM miss per row.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: hierarchy -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">the memory hierarchy</text>
+
+      <rect x="36" y="50" width="120" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="96" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">L1 · 32 KB</text>
+      <text x="96" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">~1 ns · 4 cycles</text>
+      <rect x="164" y="50" width="120" height="34" rx="8" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="224" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">L2 · ~1 MB</text>
+      <text x="224" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">~4 ns · ~15 cycles</text>
+      <rect x="292" y="50" width="120" height="34" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.4"/>
+      <text x="352" y="66" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#8a6a1a">L3 · ~30 MB</text>
+      <text x="352" y="78" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">~15 ns · ~50 cycles</text>
+
+      <rect x="36" y="96" width="376" height="34" rx="8" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+      <text x="224" y="112" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">DRAM · many GB — ~80–100 ns · ~300 cycles</text>
+      <text x="224" y="124" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#9a2f22">one miss ≈ 300 instructions of stall</text>
+
+      <rect x="36" y="146" width="376" height="70" rx="10" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.3"/>
+      <text x="52" y="166" font-family="Nunito" font-size="8.5" font-weight="700" fill="#3b2f2a">cache line = 64 bytes</text>
+      <text x="52" y="182" font-family="Nunito" font-size="8" fill="#6b5b52">touching a[i] pulls in a[i..i+7] (int64) — sequential access</text>
+      <text x="52" y="196" font-family="Nunito" font-size="8" fill="#6b5b52">uses the whole line; a random access wastes ~7/8 of it</text>
+      <text x="52" y="210" font-family="Nunito" font-size="8" fill="#6b5b52">hardware prefetcher spots sequential streams — not pointer chasing</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#2a9d8f" stroke-width="3"/>
+
+      <!-- right: friendly vs hostile -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">cache-friendly vs cache-hostile</text>
+
+      <rect x="482" y="50" width="350" height="62" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.4"/>
+      <text x="657" y="68" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">✓ column scan · SIMD · mask filter</text>
+      <text x="657" y="84" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">sequential, prefetcher-friendly, 64-byte lines fully used</text>
+      <text x="657" y="98" text-anchor="middle" font-family="Nunito" font-size="8" fill="#1c6f66">4096-row block ≈ 32 KB → fits L1/L2 while in use</text>
+
+      <rect x="482" y="122" width="350" height="62" rx="9" fill="#fbe1dc" stroke="#d9503f" stroke-width="1.4"/>
+      <text x="657" y="140" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">✗ hash-table probe · pointer chase</text>
+      <text x="657" y="156" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">bucket address depends on the key → one random DRAM miss per row</text>
+      <text x="657" y="170" text-anchor="middle" font-family="Nunito" font-size="8" fill="#9a2f22">cure: software prefetch (PREFETCH_AHEAD = 4), small keys, partitioning</text>
+
+      <rect x="482" y="194" width="350" height="30" rx="8" fill="#fbefc9" stroke="#e6a817" stroke-width="1.3"/>
+      <text x="657" y="213" text-anchor="middle" font-family="Nunito" font-size="8" font-weight="700" fill="#8a6a1a">throughput is decided by cache hits, not instruction count</text>
+    </svg>
+    <div class="kicker">Execution engine · the memory wall under every operator</div>
+    <h1>CPU Cache <span class="accent">Efficiency</span></h1>
+    <p class="sub">A DRAM miss costs ~300 cycles. Whether an operator is fast is decided less by how many instructions it runs than by whether its working set lives in L1/L2/L3 — this is the physical reason columnar layout and vectorization actually pay off.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> keep the working set in cache and access it sequentially — cache lines fully used, prefetcher happy — and avoid data-dependent random access, where every row pays a DRAM miss.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a href="memory-management.html">Memory Management</a>
+    <a href="shuffle-optimization.html">Shuffle Optimization</a>
+    <a href="spill-mechanisms.html">Spill Mechanisms</a>
+    <a href="data-skew-handling.html">Data Skew Handling</a>
+    <a href="runtime-filtering.html">Runtime Filtering</a>
+    <a href="columnar-execution.html">Columnar Execution</a>
+    <a class="here" href="#top">CPU Cache Efficiency</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#wall">The memory wall</a></li>
+      <li><a href="#lines">Cache lines and locality</a></li>
+      <li><a href="#friendly">Why columnar + vectorized is cache-friendly</a></li>
+      <li><a href="#hostile">The cache-hostile part: hash-table probes</a></li>
+      <li><a href="#idioms">Cache-friendly idioms in Doris</a></li>
+      <li><a href="#measure">Measuring it</a></li>
+      <li><a href="#tradeoffs">Trade-offs &amp; pitfalls</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WALL ============ -->
+  <section id="wall">
+    <div class="section-head"><span class="num o">1</span><h2>The memory wall</h2></div>
+    <p class="lead">CPUs got fast; DRAM didn’t keep up. A single DRAM access costs ~300 cycles — enough to execute ~300 instructions.</p>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Level</th><th>Size</th><th>Latency</th><th>Relative</th></tr></thead>
+          <tbody>
+            <tr><td>L1 cache</td><td>~32–48 KB</td><td>~1 ns (4 cycles)</td><td>1×</td></tr>
+            <tr><td>L2 cache</td><td>~1–2 MB</td><td>~4 ns (12–15 cycles)</td><td>~4×</td></tr>
+            <tr><td>L3 cache</td><td>~30–100 MB</td><td>~15 ns (~50 cycles)</td><td>~15×</td></tr>
+            <tr><td>DRAM</td><td>many GB</td><td>~80–100 ns (~300 cycles)</td><td>~80×</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        So an execution engine’s throughput is decided less by instruction count and more by <strong>how many of its accesses hit cache</strong>. “Is this operator compute-bound or memory-bound?” is really “does its working set fit in L1/L2/L3?”
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. LINES ============ -->
+  <section id="lines">
+    <div class="section-head"><span class="num t">2</span><h2>Cache lines and locality</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b>Spatial locality.</b> The cache moves <strong>64-byte lines</strong>. Touching <code>a[i]</code> pulls in <code>a[i..i+7]</code> (for 8-byte values). Sequential access uses the whole line; random access wastes ~7/8 of every line it fetches.</div>
+        <div class="step how"><b>Hardware prefetcher.</b> The CPU notices sequential streams and fetches ahead automatically. It <em>cannot</em> predict random pointer chasing — that’s the killer.</div>
+        <div class="step how"><b>Temporal locality.</b> Reusing data soon keeps it in cache; a working set that fits L1 is essentially free to re-access.</div>
+        <div class="step why"><b>Cache miss.</b> A miss stalls the pipeline; out-of-order execution hides some of it, but only up to the memory-level parallelism limit — a few dozen outstanding misses.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. FRIENDLY ============ -->
+  <section id="friendly">
+    <div class="section-head"><span class="num m">3</span><h2>Why columnar + vectorized is cache-friendly</h2></div>
+    <p class="lead">This is where the previous lessons meet hardware.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>1 · Columnar layout = contiguous arrays of one type.</b> Scanning <code>amount</code> touches only <code>amount</code>’s 8-byte elements — sequential, prefetcher-friendly, every byte of every cache line used. In a row store a scan of one column reads the entire row width and uses 1/50 of each cache line.</div>
+        <div class="step solved"><b>2 · Batch-at-a-time (a <code>Block</code> of ~4096 rows).</b> 4096 × 8 bytes = 32 KB — one column’s block fits in <strong>L1/L2</strong>. The operator processes the whole column while it’s hot in cache, instead of walking millions of rows and evicting everything. That’s why engines pick a block size like this rather than one row at a time: a row-at-a-time engine pays a DRAM miss per value <em>and</em> per operator.</div>
+        <div class="step solved"><b>3 · SIMD needs contiguous data.</b> A 256-bit AVX2 register loads 4 <code>int64</code>s or 32 <code>int8</code>s from one cache line in one instruction — the loop then runs on cache-resident data at ~1–4 values per cycle.</div>
+        <div class="step solved"><b>4 · Branchless selection.</b> A per-row <code>if (pred) …</code> mispredicts (≈15–20 cycles per mispredict) and breaks the pipeline. A <strong>mask / selection vector</strong> — the 0/1 byte per row from the runtime-filter and columnar lessons — turns filtering into branchless SIMD <code>count_zero_num</code> / compaction loops.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. HOSTILE ============ -->
+  <section id="hostile">
+    <div class="section-head"><span class="num p">4</span><h2>The cache-hostile part: hash-table probes</h2></div>
+    <div class="panel">
+      <pre><code>probe row i → hash(key) → bucket index → load bucket[i] → follow pointer → load row</code></pre>
+      <p>Each step depends on the previous value — pure pointer chasing. The next row’s bucket isn’t known until its key is hashed, so the hardware prefetcher can’t help. For a hash table that doesn’t fit L3, every probe is a DRAM miss (~100 ns).</p>
+      <div class="steps">
+        <div class="step solved"><b>Software prefetching.</b> In the ASOF-join hash-chain walk, Doris sets <code>PREFETCH_AHEAD = 4</code>: while processing probe row <code>i</code>, it computes the bucket of row <code>i+4</code> and issues <code>__builtin_prefetch(&amp;next_arr[future_bucket], 0, 1)</code>, so the line is already in cache when row <code>i+4</code> arrives (<code>process_hash_table_probe_impl.h:363</code>). The generic hash table does the same: <code>HashTable::prefetch&lt;READ&gt;(hash_value)</code> → <code>__builtin_prefetch(&amp;buf[place_value], READ ? 0 : 1, 1)</code> (<code>be/src/exec/common/hash_table/hash_table.h:817</code>); the <code>PREFETCH(addr)</code> macro lives in <code>be/src/common/compiler_util.h:38</code>.</div>
+        <div class="step solved"><b>Smaller keys / dictionary encoding.</b> Probing a hash table of 4-byte ints touches half the cache lines of 8-byte keys; <code>ColumnDictionary</code> turns variable-length string compares into int compares — far more keys per cache line.</div>
+        <div class="step solved"><b>Compact bucket layout.</b> Flat open-addressing arrays (vs. pointer-linked lists) keep the bucket array dense; Doris’ <code>ColumnVector</code> / <code>PODArray</code> are exactly such contiguous buffers.</div>
+        <div class="step solved"><b>Partitioned hash tables.</b> The spill / grace-join design: each partition’s table is small enough to fit cache.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. IDIOMS ============ -->
+  <section id="idioms">
+    <div class="section-head"><span class="num t">5</span><h2>Cache-friendly idioms in Doris</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Idiom</th><th>What it does</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Adaptive batch size</td><td><code>DEFAULT_BATCH_SIZE = 4062</code>; <code>AdaptiveBlockSizePredictor</code> adjusts block size from observed row width so a wide row doesn’t blow the cache budget — keeps the block around a target byte size, not a fixed row count</td><td><code>runtime_state.h:946</code>, <code>core/block/adaptive_block_size_predictor.h</code></td></tr>
+            <tr><td><code>PODArray&lt;T&gt;</code></td><td>aligned, contiguous, padded on both ends for SIMD over-reads; the storage behind <code>ColumnVector&lt;T&gt;</code></td><td><code>core/pod_array.h</code></td></tr>
+            <tr><td>SIMD bit helpers</td><td><code>count_zero_num</code>, <code>bytes32_mask_to_bits32_mask</code> — a 4096-row mask is 4096 bytes = 64 cache lines, counted in a few dozen instructions</td><td><code>util/simd/bits.h</code></td></tr>
+            <tr><td>Selection lookup table</td><td>a 256-entry table maps a mask byte to the positions of its set bits — branchless index extraction</td><td><code>util/simd/selection.h</code></td></tr>
+            <tr><td>Compaction instead of marking</td><td><code>Block::filter_block_internal</code> physically removes rejected rows so downstream operators never touch dead cache lines</td><td><code>core/block/block.cpp:913</code></td></tr>
+            <tr><td>Software prefetch</td><td><code>PREFETCH_AHEAD = 4</code> in the ASOF-join probe; <code>HashTable::prefetch</code></td><td><code>process_hash_table_probe_impl.h:363</code>, <code>hash_table.h:817</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. MEASURE ============ -->
+  <section id="measure">
+    <div class="section-head"><span class="num o">6</span><h2>Measuring it</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step how"><b><code>perf stat</code>.</b> Look at <code>cache-misses</code>, <code>cache-references</code>, <code>LLC-load-misses</code>, <code>IPC</code>; a memory-bound loop shows IPC &lt; 1 and a high miss rate.</div>
+        <div class="step how"><b>The cache cliff.</b> Vary the input size and watch throughput fall off a cliff when the working set crosses L2 → L3 → DRAM.</div>
+        <div class="step how"><b>In Doris.</b> Per-operator counters (rows, time) plus the block size tell you the working-set size; the ASOF-join prefetch path has its own timer (<code>_asof_probe_hash_chain_timer</code>).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. TRADE-OFFS ============ -->
+  <section id="tradeoffs">
+    <div class="section-head"><span class="num m">7</span><h2>Trade-offs &amp; pitfalls</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>Prefetch too early or too late.</b> Too early → the line is evicted before use; too late → no help. <code>PREFETCH_AHEAD = 4</code> is a tuned constant, not a law.</div>
+        <div class="step why"><b>Block size.</b> Bigger blocks amortize per-call overhead and improve SIMD utilization, but blow L2; smaller blocks are cache-friendly but pay more dispatch. 4096 rows is the compromise.</div>
+        <div class="step why"><b>Cache-friendly data structures can be slower algorithmically.</b> A dense array may waste memory; measure, don’t assume.</div>
+        <div class="step why"><b>Shared L3.</b> Other cores on the same socket compete for L3; cache efficiency is not a single-query property.</div>
+        <div class="step why"><b>Spilling / shuffling destroy locality.</b> Another reason the shuffle and spill lessons emphasize sequential streaming and partition-at-a-time processing.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num o">8</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lesson</th><th>Connection</th></tr></thead>
+          <tbody>
+            <tr><td><a href="vectorized-execution.html">Vectorized Execution</a></td><td>batch = cache-resident working set; SIMD = cache-line-wide loads</td></tr>
+            <tr><td><a href="columnar-execution.html">Columnar Execution</a></td><td>contiguous columns = spatial locality + prefetcher</td></tr>
+            <tr><td><a href="runtime-filtering.html">Runtime Filtering</a></td><td>per-row byte mask → branchless SIMD counting; filter before touching payload lines</td></tr>
+            <tr><td><a href="shuffle-optimization.html">Shuffle Optimization</a></td><td>partition-at-a-time = sequential streaming</td></tr>
+            <tr><td><a href="spill-mechanisms.html">Spill Mechanisms</a></td><td>spill streams are sequential; partitioned hash tables fit cache</td></tr>
+            <tr class="hot"><td><strong>CPU cache efficiency</strong></td><td>the memory wall under every operator</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>Why does a 4096-row <code>int64</code> column block fit in L1/L2, and why does that matter more than instruction count?</li>
+        <li>What is a cache line, and why does a random access waste ~7/8 of it?</li>
+        <li>Why can’t the hardware prefetcher help a hash-table probe? What does <code>PREFETCH_AHEAD = 4</code> do instead?</li>
+        <li>Why is a selection-vector filter faster than <code>if (pred) push(row)</code> in a tight loop?</li>
+        <li>Why do dictionary-encoded columns speed up hash-table probing, not just storage?</li>
+        <li>What would you look for in <code>perf stat</code> to tell a memory-bound operator from a compute-bound one?</li>
+        <li>What does <code>AdaptiveBlockSizePredictor</code> adapt, and why does that help the cache?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    CPU Cache Efficiency — the memory wall under every operator · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="memory-management.html">Memory Management</a> · <a href="shuffle-optimization.html">Shuffle Optimization</a> · <a href="spill-mechanisms.html">Spill Mechanisms</a> · <a href="data-skew-handling.html">Data Skew Handling</a> · <a href="runtime-filtering.html">Runtime Filtering</a> · <a href="columnar-execution.html">Columnar Execution</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+  </footer>
+
+</div>
+</body>
+</html>
