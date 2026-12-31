@@ -237,12 +237,64 @@
   <!-- ============ 2. LINES ============ -->
   <section id="lines">
     <div class="section-head"><span class="num t">2</span><h2>Cache lines and locality</h2></div>
+    <p class="lead">The cache doesn’t store individual bytes. It moves data in fixed-size chunks called <strong>cache lines</strong> — on x86-64 almost always <strong>64 bytes</strong>. Touching <em>any</em> byte of a line fetches the whole line. Think of a vending machine that only sells trays of 8 cookies: you ask for cookie #0 and get cookies #0–7, whether you wanted them or not.</p>
     <div class="panel">
-      <div class="steps">
-        <div class="step how"><b>Spatial locality.</b> The cache moves <strong>64-byte lines</strong>. Touching <code>a[i]</code> pulls in <code>a[i..i+7]</code> (for 8-byte values). Sequential access uses the whole line; random access wastes ~7/8 of every line it fetches.</div>
-        <div class="step how"><b>Hardware prefetcher.</b> The CPU notices sequential streams and fetches ahead automatically. It <em>cannot</em> predict random pointer chasing — that’s the killer.</div>
-        <div class="step how"><b>Temporal locality.</b> Reusing data soon keeps it in cache; a working set that fits L1 is essentially free to re-access.</div>
-        <div class="step why"><b>Cache miss.</b> A miss stalls the pipeline; out-of-order execution hides some of it, but only up to the memory-level parallelism limit — a few dozen outstanding misses.</div>
+      <h3>One cache line, concretely</h3>
+      <pre><code>int64 array (8 bytes per element) → one 64-byte line = 8 values
+
+  a[0] a[1] a[2] a[3] a[4] a[5] a[6] a[7] | a[8] a[9] a[10] a[11] …
+  └────────────── 64-byte line 0 ──────────┘└──── 64-byte line 1 ────
+
+  read a[0]  → the CPU fetches ALL of line 0 (a[0]..a[7]) into L1</code></pre>
+
+      <h3>Spatial locality — nearby addresses get used together</h3>
+      <pre><code>sequential:  for (i = 0; i &lt; N; i++) sum += a[i]
+
+  a[0] → miss → fetch line 0 (a[0..7])
+  a[1] → hit (already in L1)      a[2] → hit      …      a[7] → hit
+  a[8] → miss → fetch line 1
+
+  → 1 miss per 8 values; the other 7 reads cost ~1 ns, not ~100 ns
+
+random:      sum += a[random_index]
+
+  a[937]  → miss → fetch 64 bytes, use only 1 value (7 wasted)
+  a[42]   → miss → fetch 64 bytes, use only 1 value
+  a[5102] → miss → …
+
+  → every access is a miss, and 8× the memory traffic for the same work</code></pre>
+      <div class="callout">
+        That is the “random access wastes ~7/8 of every line” line: each fetched line carries 8 values but only 1 is used.
+      </div>
+
+      <h3>Temporal locality — reusing data <em>soon</em> is also a hit</h3>
+      <p>Even random data is free if you touch it again quickly — the line is still in L1/L2. The <strong>working set</strong> is the data an operator is actively touching: if it fits L1 (32–48 KB), re-reads cost ~1 ns; if it’s gigabytes, every pass falls back to DRAM.</p>
+      <pre><code>Doris Block:  4096 rows × 8 bytes (one int64 column) = 32 KB ≈ one L1
+
+the operator walks that column while it is hot in L1,
+then moves to the next block</code></pre>
+
+      <h3>The hardware prefetcher — the CPU guesses ahead</h3>
+      <p>Modern CPUs watch your access pattern. Seeing addresses <code>0, 8, 16, 24, …</code> they conclude “sequential stream” and <strong>prefetch the next lines before you ask</strong> — the miss is hidden. But a hash-table probe looks like:</p>
+      <pre><code>hash(key) → bucket index → load bucket[i] → get pointer → load row
+
+the next address is not known until the current load returns
+→ no pattern to learn → no prefetch → ~100 ns stall per probe</code></pre>
+      <p>That is why Doris issues an explicit software prefetch: compute the bucket for row <code>i+4</code> early and <code>__builtin_prefetch</code> it — a head start the hardware can’t get on its own.</p>
+
+      <h3>Putting the three ideas together</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Access pattern</th><th>What the CPU does</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>sequential, small working set</td><td>1 miss per 64 bytes, prefetcher ahead</td><td>~1 ns per value</td></tr>
+            <tr><td>sequential, huge working set</td><td>still 1 miss per 64 bytes, prefetcher hides much of it</td><td>~1–4 ns per value</td></tr>
+            <tr><td>random, huge working set</td><td>1 miss <strong>per access</strong>, 7/8 of each line wasted</td><td>~100 ns per value</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout olive">
+        <strong>Where this shows up in the engine:</strong> columnar scan = sequential (the good row) · Block of 4096 rows = 32 KB fits L1 (the working-set condition) · row store = uses 8 of every 64 bytes per row (8× traffic) · hash-join probe = data-dependent addresses (the bad row) · runtime-filter mask = 4096 bytes = 64 cache lines, counted linearly.
       </div>
     </div>
   </section>
