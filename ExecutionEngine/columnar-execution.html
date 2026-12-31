@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Columnar Execution — read only the columns you need</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fbf3e6; --paper:#fffaf2; --card:#fffdf8; --ink:#3b2f2a; --ink-soft:#6b5b52;
+    --tomato:#d9503f; --tomato-soft:#fbe1dc;
+    --olive:#7a9a3a; --olive-soft:#e9f0d6;
+    --mustard:#e6a817; --mustard-soft:#fbefc9;
+    --teal:#2a9d8f; --teal-soft:#d6efe9;
+    --brown:#8a5a44; --plum:#7b4b8a; --plum-soft:#efe2f2;
+    --line:#e7dcc9; --shadow:0 10px 30px rgba(120,92,60,.14); --shadow-sm:0 4px 14px rgba(120,92,60,.10);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink); line-height:1.65;
+    font-family:"Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(230,168,23,.10), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(25,157,143,.10), transparent 38%),
+      var(--cream);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+  h1,h2,h3,.display{font-family:"Fredoka","Nunito",sans-serif;line-height:1.18;letter-spacing:.2px}
+  h2{font-size:clamp(1.5rem,3.4vw,2.15rem);margin:0 0 .2em}
+  h3{font-size:1.2rem;margin:.2em 0 .5em}
+  p{margin:.6em 0}
+  a{color:var(--teal)}
+  .kicker{display:inline-block;font-family:"Fredoka";font-weight:600;font-size:.78rem;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--tomato);background:var(--tomato-soft);padding:6px 14px;border-radius:999px;margin-bottom:14px}
+  .hero{text-align:center;padding:44px 18px 12px}
+  .hero svg{width:100%;max-width:860px;margin:0 auto 6px;display:block}
+  .hero h1{font-size:clamp(2rem,5.6vw,3.1rem);margin:.15em 0 .1em}
+  .hero h1 .accent{color:var(--tomato)}
+  .hero .sub{font-size:clamp(1rem,2.3vw,1.18rem);color:var(--ink-soft);max-width:720px;margin:.4em auto 0;font-weight:600}
+  .goal{margin:26px auto 0;max-width:760px;background:var(--card);border:2px dashed var(--mustard);border-radius:var(--radius);
+    padding:20px 26px;box-shadow:var(--shadow-sm);font-size:1.04rem}
+  .goal strong{color:var(--tomato)}
+
+  section{margin-top:48px}
+  .section-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .num{flex:0 0 auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-family:"Fredoka";font-weight:700;
+    font-size:1.1rem;color:#fff;background:var(--teal);box-shadow:var(--shadow-sm);transform:rotate(-3deg)}
+  .num.t{background:var(--tomato)} .num.o{background:var(--olive)} .num.m{background:var(--mustard)}
+  .num.p{background:var(--plum)} .num.b{background:var(--brown)}
+  .lead{font-size:1.04rem;color:var(--ink-soft)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow);margin-top:20px}
+  figure{margin:18px 0 6px;text-align:center}
+  figure svg{width:100%;height:auto;border-radius:16px}
+  figcaption{font-size:.9rem;color:var(--ink-soft);margin-top:10px;font-style:italic}
+
+  pre{background:#2f2a26;color:#f6efe2;border-radius:14px;padding:16px 18px;overflow-x:auto;font-size:.78rem;line-height:1.5;
+    box-shadow:var(--shadow-sm);border:1px solid #4a3f38}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre code{color:#f6efe2}
+  .inl{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.88em;color:var(--brown);border:1px solid var(--line)}
+
+  .tbl-wrap{overflow-x:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;min-width:600px;background:var(--card)}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+  th{background:var(--olive-soft);font-family:"Fredoka";font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td code{background:var(--cream);padding:1px 7px;border-radius:6px;font-size:.85em;color:var(--brown);border:1px solid var(--line)}
+  .hot{background:var(--tomato-soft);font-weight:700;color:#9a2f22}
+
+  .callout{border-left:6px solid var(--tomato);background:var(--tomato-soft);padding:14px 18px;border-radius:12px;margin:18px 0;font-weight:600;color:#8a2a20}
+  .callout.teal{border-color:var(--teal);background:var(--teal-soft);color:#1c6f66}
+  .callout.olive{border-color:var(--olive);background:var(--olive-soft);color:#4d6220}
+  .callout.mustard{border-color:var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+
+  .steps{display:grid;gap:10px;margin-top:16px}
+  .step{border-radius:12px;padding:12px 16px;font-size:.97rem}
+  .step b{font-family:"Fredoka";letter-spacing:.04em}
+  .step.why{border-left:6px solid var(--tomato);background:var(--tomato-soft);color:#8a2a20}
+  .step.how{border-left:6px solid var(--mustard);background:var(--mustard-soft);color:#8a6a1a}
+  .step.solved{border-left:6px solid var(--olive);background:var(--olive-soft);color:#4d6220}
+
+  ol.q{counter-reset:q;list-style:none;padding:0;margin:16px 0 0}
+  ol.q li{position:relative;padding:10px 0 10px 54px;margin:0;border-bottom:1px dashed var(--line)}
+  ol.q li:last-child{border-bottom:none}
+  ol.q li::before{counter-increment:q;content:counter(q);position:absolute;left:0;top:8px;
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:var(--plum);color:#fff;font-family:"Fredoka";font-weight:700}
+
+  footer{margin-top:60px;text-align:center;color:var(--ink-soft);font-size:.86rem}
+
+  .topnav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin:14px 0 0}
+  .topnav a{font-family:"Fredoka";font-weight:600;font-size:.9rem;text-decoration:none;color:var(--ink);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;box-shadow:var(--shadow-sm)}
+  .topnav a:hover{border-color:var(--teal);color:var(--teal)}
+  .topnav a.here{background:var(--teal-soft);border-color:var(--teal);color:#1c6f66}
+  .toc{margin:26px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 24px;box-shadow:var(--shadow-sm)}
+  .toc h3{margin:0 0 8px;font-size:.95rem;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+  .toc ol{margin:0;padding-left:1.2em;columns:2;column-gap:30px}
+  .toc li{margin:.18em 0;break-inside:avoid}
+  .toc a{text-decoration:none;font-weight:600}
+  .toc a:hover{text-decoration:underline}
+  @media (max-width:600px){ .toc ol{columns:1} }
+  @media print{
+    body{background:#fff}
+    .panel,.goal,pre{box-shadow:none}
+    section{margin-top:30px;page-break-inside:avoid}
+    a{color:var(--ink)}
+    .topnav,.toc{display:none}
+  }
+  @media (max-width:560px){ .panel{padding:20px 18px} h2{font-size:1.5rem} }
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  @media (max-width:680px){ .two-col{grid-template-columns:1fr} }
+  .col-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--paper)}
+  .col-card h4{margin:0 0 6px;font-family:"Fredoka";font-size:1rem}
+  .col-card.bad{border-color:var(--tomato);background:var(--tomato-soft)}
+  .col-card.good{border-color:var(--teal);background:var(--teal-soft)}
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <svg viewBox="0 0 860 250" role="img" aria-label="Left: a row-oriented layout where each row's columns are stored together; reading one column means walking through every row. Right: a column-oriented layout where each column is stored contiguously; reading one column touches only its own bytes, and zone maps and compression work per column.">
+      <rect x="0" y="0" width="860" height="250" rx="20" fill="#fffdf8"/>
+
+      <!-- left: row layout -->
+      <rect x="10" y="12" width="414" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="217" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">row layout</text>
+
+      <rect x="34" y="54" width="372" height="26" rx="5" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.2"/>
+      <text x="52" y="71" font-family="Nunito" font-size="7.5" fill="#6b5b52">id=1</text>
+      <text x="112" y="71" font-family="Nunito" font-size="7.5" fill="#6b5b52">user=1001</text>
+      <text x="200" y="71" font-family="Nunito" font-size="7.5" fill="#6b5b52">amount=9.90</text>
+      <text x="310" y="71" font-family="Nunito" font-size="7.5" fill="#6b5b52">ts=…</text>
+      <rect x="34" y="84" width="372" height="26" rx="5" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.2"/>
+      <text x="52" y="101" font-family="Nunito" font-size="7.5" fill="#6b5b52">id=2</text>
+      <text x="112" y="101" font-family="Nunito" font-size="7.5" fill="#6b5b52">user=1002</text>
+      <text x="200" y="101" font-family="Nunito" font-size="7.5" fill="#6b5b52">amount=3.50</text>
+      <text x="310" y="101" font-family="Nunito" font-size="7.5" fill="#6b5b52">ts=…</text>
+      <rect x="34" y="114" width="372" height="26" rx="5" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.2"/>
+      <text x="52" y="131" font-family="Nunito" font-size="7.5" fill="#6b5b52">id=3</text>
+      <text x="112" y="131" font-family="Nunito" font-size="7.5" fill="#6b5b52">user=1001</text>
+      <text x="200" y="131" font-family="Nunito" font-size="7.5" fill="#6b5b52">amount=12.00</text>
+      <text x="310" y="131" font-family="Nunito" font-size="7.5" fill="#6b5b52">ts=…</text>
+
+      <rect x="190" y="54" width="62" height="86" rx="5" fill="none" stroke="#d9503f" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <text x="217" y="162" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#9a2f22">SELECT sum(amount) must read</text>
+      <text x="217" y="178" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#9a2f22">every row, every column</text>
+      <text x="217" y="200" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">types interleaved → poor compression,</text>
+      <text x="217" y="215" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">no per-column min/max, no SIMD array</text>
+
+      <line x1="430" y1="125" x2="452" y2="125" stroke="#2a9d8f" stroke-width="3"/>
+
+      <!-- right: column layout -->
+      <rect x="462" y="12" width="388" height="226" rx="16" fill="#fffdf8" stroke="#e7dcc9" stroke-width="2"/>
+      <text x="656" y="36" text-anchor="middle" font-family="Fredoka" font-size="13" font-weight="700" fill="#8a5a44">column layout</text>
+
+      <rect x="484" y="54" width="344" height="24" rx="5" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+      <text x="656" y="70" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">id: 1, 2, 3, …</text>
+      <rect x="484" y="82" width="344" height="24" rx="5" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+      <text x="656" y="98" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">user_id: 1001, 1002, 1001, …</text>
+      <rect x="484" y="110" width="344" height="24" rx="5" fill="#fbefc9" stroke="#e6a817" stroke-width="1.8"/>
+      <text x="656" y="126" text-anchor="middle" font-family="Nunito" font-size="7.5" font-weight="700" fill="#8a6a1a">amount: 9.90, 3.50, 12.00, …  ← only this one is read</text>
+      <rect x="484" y="138" width="344" height="24" rx="5" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.2"/>
+      <text x="656" y="154" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">ts: …</text>
+
+      <text x="656" y="186" text-anchor="middle" font-family="Nunito" font-size="9.5" font-weight="700" fill="#1c6f66">✓ read ~4 % of the bytes for a 2-of-50 column query</text>
+      <text x="656" y="204" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">same-type contiguous array → SIMD, great compression,</text>
+      <text x="656" y="219" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#6b5b52">per-column zone maps skip whole pages before decoding</text>
+    </svg>
+    <div class="kicker">Execution engine · the layout underneath everything else</div>
+    <h1>Columnar <span class="accent">Execution</span></h1>
+    <p class="sub">Analytics reads <strong>few columns over many rows</strong>. Storing each column contiguously turns that into: read only the columns you need, compress them well, scan them with SIMD, and skip whole pages by their min/max — the data layout that makes vectorized execution possible.</p>
+    <div class="goal">
+      <strong>The idea in one line:</strong> store values column by column (in memory as a <code>Block</code> of columns, on disk as column pages) — so a query touches only the bytes of the columns it mentions.
+    </div>
+  </header>
+
+  <nav class="topnav" aria-label="Pages">
+    <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+    <a href="../calcite/runtime-optimization/runtime-optimization.html">Runtime Optimization</a>
+    <a href="vectorized-execution.html">Vectorized Execution</a>
+    <a href="code-generation.html">Code Generation</a>
+    <a href="pipeline-execution.html">Pipeline Execution</a>
+    <a href="memory-management.html">Memory Management</a>
+    <a href="shuffle-optimization.html">Shuffle Optimization</a>
+    <a href="spill-mechanisms.html">Spill Mechanisms</a>
+    <a href="data-skew-handling.html">Data Skew Handling</a>
+    <a href="runtime-filtering.html">Runtime Filtering</a>
+    <a class="here" href="#top">Columnar Execution</a>
+  </nav>
+
+  <nav class="toc" aria-label="Contents">
+    <h3>On this page</h3>
+    <ol>
+      <li><a href="#what">Row layout vs column layout</a></li>
+      <li><a href="#why">Why columnar wins for analytics</a></li>
+      <li><a href="#memory">In-memory: the Block is columnar</a></li>
+      <li><a href="#disk">On disk: segments are columnar</a></li>
+      <li><a href="#scan">How a scan actually runs columnar</a></li>
+      <li><a href="#bad">What columnar is bad at</a></li>
+      <li><a href="#doris">Doris specifics</a></li>
+      <li><a href="#layers">How it relates to the other lessons</a></li>
+      <li><a href="#checkpoint">Checkpoint questions</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 1. WHAT ============ -->
+  <section id="what">
+    <div class="section-head"><span class="num o">1</span><h2>Row layout vs column layout</h2></div>
+    <p class="lead">Take a tiny table:</p>
+    <div class="panel">
+      <pre><code>orders:  id   user_id   amount   ts
+         1    1001      9.90     2026-01-01
+         2    1002      3.50     2026-01-01
+         3    1001     12.00     2026-01-02</code></pre>
+      <div class="two-col">
+        <div class="col-card bad">
+          <h4>Row-oriented (OLTP)</h4>
+          Each row stored contiguously:<br>
+          <code>[id=1, user_id=1001, amount=9.90, ts=…]</code><br>
+          <code>[id=2, user_id=1002, amount=3.50, ts=…]</code><br>
+          <code>[id=3, …]</code><br>
+          Getting one column means walking every row.
+        </div>
+        <div class="col-card good">
+          <h4>Column-oriented (OLAP)</h4>
+          Each column stored contiguously:<br>
+          <code>id: 1, 2, 3</code><br>
+          <code>user_id: 1001, 1002, 1001</code><br>
+          <code>amount: 9.90, 3.50, 12.00</code><br>
+          Getting one column touches only its bytes.
+        </div>
+      </div>
+      <div class="callout">
+        That’s the whole idea. Everything else — pruning, compression, SIMD, zone maps — follows from it.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. WHY ============ -->
+  <section id="why">
+    <div class="section-head"><span class="num t">2</span><h2>Why columnar wins for analytics</h2></div>
+    <p class="lead">Analytic queries read <strong>few columns over many rows</strong> — <code>SELECT sum(amount) FROM orders</code> touches <code>amount</code> and nothing else.</p>
+    <div class="panel">
+      <div class="steps">
+        <div class="step solved"><b>1 · Column pruning (projection pushdown).</b> A row store must read whole rows to get <code>amount</code>; a column store reads only the <code>amount</code> column. A 50-column table with a 2-column query reads ~4 % of the bytes.</div>
+        <div class="step solved"><b>2 · Compression.</b> Column values are the same type and often similar — <code>user_id</code> is 1001, 1002, 1001… Homogeneous streams compress far better: delta, dictionary, RLE, bit-packing. A row store interleaves types, so compression works across a heterogeneous byte stream.</div>
+        <div class="step solved"><b>3 · CPU cache &amp; SIMD.</b> A column of 4096 <code>int64</code> values is one contiguous 32 KB array — fits L1/L2, and a loop over it auto-vectorizes. This is exactly why columnar layout is what makes <a href="vectorized-execution.html">vectorized execution</a> possible.</div>
+        <div class="step solved"><b>4 · Zone maps / page-level pruning.</b> Min/max statistics make sense per column per page (<code>amount</code> in this page is [0, 15]). A predicate <code>amount &gt; 100</code> skips the whole page without decoding it. In a row store a page’s min/max covers all columns and is far less selective.</div>
+        <div class="step solved"><b>5 · Late materialization.</b> Apply predicates on the narrow filter columns first, then fetch the wide payload columns only for the surviving rows.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. MEMORY ============ -->
+  <section id="memory">
+    <div class="section-head"><span class="num m">3</span><h2>In-memory: the Block is columnar</h2></div>
+    <div class="panel">
+      <pre><code>// be/src/core/block/block.h:69
+class Block {
+    using Container = ColumnsWithTypeAndName;   // vector&lt;ColumnWithTypeAndName&gt;
+    Container data;
+    ...
+};</code></pre>
+      <p>A <code>Block</code> is a <strong>vector of columns</strong> — each element is a <code>ColumnWithTypeAndName</code> (a column plus its type and name). Every column implements <code>IColumn</code>; the family lives in <code>be/src/core/column/</code>:</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Class</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr><td><code>ColumnVector&lt;T&gt;</code></td><td>fixed-width values in one contiguous array (<code>PODArray&lt;T&gt;</code>), instantiated for every numeric type (<code>column_vector.h:410+</code>)</td></tr>
+            <tr><td><code>ColumnString</code></td><td>variable-length: a <code>chars</code> buffer + an <code>offsets</code> array</td></tr>
+            <tr><td><code>ColumnNullable</code></td><td>wraps any column + a null map (one byte per row)</td></tr>
+            <tr><td><code>ColumnConst</code></td><td>one value repeated N times — zero storage</td></tr>
+            <tr><td><code>ColumnDictionary</code></td><td>dictionary-encoded column (codes + dictionary)</td></tr>
+            <tr><td><code>ColumnArray</code>, <code>ColumnMap</code>, <code>ColumnStruct</code></td><td>nested types, recursively columnar</td></tr>
+            <tr><td><code>ColumnDecimal</code>, <code>ColumnNothing</code>, <code>ColumnDummy</code></td><td>special cases</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout teal">
+        The column layout is a <strong>type-erased interface</strong> (<code>IColumn</code>) with type-specialized implementations. Operators call virtual methods on columns (<code>filter</code>, <code>permute</code>, <code>replicate</code>…), and those methods have SIMD-friendly loops inside. That is the bridge between “columnar” and “vectorized”.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. DISK ============ -->
+  <section id="disk">
+    <div class="section-head"><span class="num p">4</span><h2>On disk: segments are columnar too</h2></div>
+    <div class="panel">
+      <p>An OLAP segment stores data <strong>column by column</strong>: each column is a sequence of pages, and each page has:</p>
+      <div class="steps">
+        <div class="step how"><b>An encoding.</b> <code>PLAIN_ENCODING</code>, <code>PLAIN_ENCODING_V2/V3</code> (binary), <code>BIT_SHUFFLE</code>, <code>RLE</code>, <code>DICT_ENCODING</code>, <code>FOR_ENCODING</code> (frame-of-reference, for dates), <code>PREFIX_ENCODING</code> — <code>be/src/storage/segment/encoding_info.cpp</code>.</div>
+        <div class="step how"><b>A compression codec.</b> LZ4 / ZSTD, per page (<code>be/src/util/block_compression.h</code>).</div>
+        <div class="step how"><b>A zone map.</b> Min/max per page — the page index that lets the scan skip pages before decoding.</div>
+        <div class="step how"><b>Optionally a bloom filter.</b></div>
+      </div>
+      <div class="callout olive">
+        The scan (<code>SegmentIterator</code>) reads <strong>only the columns the plan asks for</strong> — the FE prunes the projection and the iterator builds <code>_column_iterators</code> only for those columns. That’s column pruning at the storage layer.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. SCAN ============ -->
+  <section id="scan">
+    <div class="section-head"><span class="num t">5</span><h2>How a scan actually runs columnar</h2></div>
+    <div class="panel">
+      <figure>
+        <svg viewBox="0 0 760 280" role="img" aria-label="A scan reads only the needed columns from a segment: predicate columns are decoded first and evaluated into a per-row 0/1 mask, then Block::filter_block_internal compacts every column with that mask, and late materialization fetches payload columns only for surviving rows.">
+          <defs>
+            <marker id="arrC" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#8a5a44"/></marker>
+          </defs>
+
+          <!-- segment columns -->
+          <rect x="20" y="24" width="160" height="150" rx="10" fill="#f3ede0" stroke="#8a5a44" stroke-width="1.3"/>
+          <text x="100" y="44" text-anchor="middle" font-family="Fredoka" font-size="10" font-weight="700" fill="#8a5a44">segment · column pages</text>
+          <rect x="32" y="54" width="136" height="20" rx="4" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.1"/>
+          <text x="100" y="68" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">user_id page</text>
+          <rect x="32" y="80" width="136" height="20" rx="4" fill="#fbefc9" stroke="#e6a817" stroke-width="1.1"/>
+          <text x="100" y="94" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#8a6a1a">amount page (predicate)</text>
+          <rect x="32" y="106" width="136" height="20" rx="4" fill="#f3ede0" stroke="#b9a88c" stroke-width="1.1" stroke-dasharray="3 3"/>
+          <text x="100" y="120" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#6b5b52">ts page — never read</text>
+          <rect x="32" y="132" width="136" height="20" rx="4" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.1"/>
+          <text x="100" y="146" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">payload col (late)</text>
+
+          <line x1="180" y1="70" x2="220" y2="70" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrC)"/>
+          <text x="200" y="62" text-anchor="middle" font-family="Nunito" font-size="7" fill="#6b5b52">decode</text>
+
+          <!-- mask -->
+          <rect x="224" y="40" width="170" height="60" rx="9" fill="#efe2f2" stroke="#7b4b8a" stroke-width="1.3"/>
+          <text x="309" y="60" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#7b4b8a">predicate mask</text>
+          <text x="309" y="76" text-anchor="middle" font-family="Nunito" font-size="8.5" fill="#7b4b8a">1 0 1 1 0 0 1 …</text>
+          <text x="309" y="92" text-anchor="middle" font-family="Nunito" font-size="7" fill="#7b4b8a">one byte per row</text>
+
+          <line x1="394" y1="70" x2="434" y2="70" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrC)"/>
+
+          <!-- compact -->
+          <rect x="438" y="40" width="140" height="60" rx="9" fill="#d6efe9" stroke="#2a9d8f" stroke-width="1.3"/>
+          <text x="508" y="60" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#1c6f66">compacted Block</text>
+          <text x="508" y="76" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#1c6f66">every column filtered</text>
+          <text x="508" y="90" text-anchor="middle" font-family="Nunito" font-size="7" fill="#1c6f66">Block::filter_block_internal</text>
+
+          <line x1="578" y1="70" x2="618" y2="70" stroke="#8a5a44" stroke-width="1.6" marker-end="url(#arrC)"/>
+
+          <rect x="622" y="40" width="118" height="60" rx="9" fill="#e9f0d6" stroke="#7a9a3a" stroke-width="1.3"/>
+          <text x="681" y="64" text-anchor="middle" font-family="Nunito" font-size="8.5" font-weight="700" fill="#4d6220">next operator</text>
+          <text x="681" y="80" text-anchor="middle" font-family="Nunito" font-size="7.5" fill="#4d6220">no rejected rows</text>
+
+          <!-- late materialization -->
+          <rect x="20" y="190" width="720" height="70" rx="10" fill="#fffdf8" stroke="#e7dcc9" stroke-width="1.3"/>
+          <text x="40" y="212" font-family="Fredoka" font-size="10.5" font-weight="700" fill="#8a5a44">late materialization</text>
+          <text x="40" y="230" font-family="Nunito" font-size="8" fill="#6b5b52">read the narrow filter columns first → get surviving row ids → fetch the wide payload columns only for those rows</text>
+          <text x="40" y="246" font-family="Nunito" font-size="8" fill="#6b5b52">Doris: PhysicalLazyMaterializeOlapScan (FE) · lazy-materialized columns in hash-join probe · nested-loop join probe</text>
+        </svg>
+        <figcaption>Columnar scan: decode only needed columns, evaluate predicates into a per-row mask, compact every column with that mask, then fetch payload columns only for survivors.</figcaption>
+      </figure>
+      <div class="steps">
+        <div class="step how"><b>1 · The plan asks for specific columns + pushed-down predicates.</b></div>
+        <div class="step how"><b>2 · Predicate columns are decoded first</b> and evaluated into a <strong>selection mask</strong> — the same 0/1-byte-per-row <code>Filter</code> as the runtime-filter mask.</div>
+        <div class="step solved"><b>3 · <code>Block::filter_block_internal</code></b> (<code>block.cpp:913</code>) applies the mask to <strong>every column</strong>: only selected rows are kept (compaction).</div>
+        <div class="step solved"><b>4 · Late materialization.</b> <code>PhysicalLazyMaterializeOlapScan</code> (FE), lazy-materialized columns in the hash-join probe (<code>hashjoin_probe_operator.h:175</code>), nested-loop join probe (<code>nested_loop_join_probe_operator.h:293</code>): read key/filter columns first, fetch payload columns only for surviving rows.</div>
+      </div>
+      <div class="callout teal">
+        Because each column is filtered by the same mask, the cost of a rejected row is just a skipped index — there is no “reconstruct the row then test it” step.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. BAD ============ -->
+  <section id="bad">
+    <div class="section-head"><span class="num o">6</span><h2>What columnar is bad at</h2></div>
+    <div class="panel">
+      <div class="steps">
+        <div class="step why"><b>Point lookups / single-row fetch.</b> One row across all columns → one seek into every column’s page. Row stores win.</div>
+        <div class="step why"><b>Updates / deletes.</b> You can’t rewrite one cell cheaply. Doris uses <strong>delete bitmaps / delete predicates</strong> rather than rewriting columns — a classic column-store compromise.</div>
+        <div class="step why"><b>Wide rows, <code>SELECT *</code>.</b> You need all columns anyway — you pay the full width and lose the pruning advantage.</div>
+        <div class="step why"><b>Reassembling rows for output.</b> Turning a columnar <code>Block</code> back into rows for the client is a conversion step at the end of the pipeline.</div>
+        <div class="step why"><b>Encoding overhead on write.</b> Choosing and applying encodings costs CPU at load / compaction time.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. DORIS ============ -->
+  <section id="doris">
+    <div class="section-head"><span class="num b">7</span><h2>Doris specifics</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Piece</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>In-memory block</td><td><code>Block</code> = <code>ColumnsWithTypeAndName</code></td><td><code>be/src/core/block/block.h</code></td></tr>
+            <tr><td>Column types</td><td><code>ColumnVector&lt;T&gt;</code>, <code>ColumnString</code>, <code>ColumnNullable</code>, <code>ColumnConst</code>, <code>ColumnDictionary</code>, <code>ColumnArray/Map/Struct</code></td><td><code>be/src/core/column/</code></td></tr>
+            <tr><td>Row→column conversion</td><td><code>MaterializeBlock</code>, <code>MutableBlock</code></td><td><code>be/src/core/block/materialize_block.h</code></td></tr>
+            <tr><td>On-disk encodings</td><td>PLAIN/V2/V3, BIT_SHUFFLE, RLE, DICT, FOR, PREFIX</td><td><code>be/src/storage/segment/encoding_info.cpp</code></td></tr>
+            <tr><td>Compression</td><td>LZ4 / ZSTD per page</td><td><code>be/src/util/block_compression.h</code></td></tr>
+            <tr><td>Pruning</td><td>zone map / page index, bloom filter</td><td><code>be/src/storage/segment/</code></td></tr>
+            <tr><td>Lazy materialization</td><td><code>PhysicalLazyMaterializeOlapScan</code>, lazy columns in join probe</td><td><code>PhysicalLazyMaterializeOlapScan.java</code>, <code>hashjoin_probe_operator.h</code></td></tr>
+            <tr><td>Mask compaction</td><td><code>Block::filter_block_internal</code></td><td><code>be/src/core/block/block.cpp:913</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. LAYERS ============ -->
+  <section id="layers">
+    <div class="section-head"><span class="num o">8</span><h2>How it relates to the other lessons</h2></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Lesson</th><th>Connection</th></tr></thead>
+          <tbody>
+            <tr><td><a href="vectorized-execution.html">Vectorized Execution</a></td><td>columnar is <em>why</em> vectorization works — contiguous same-type arrays enable SIMD loops and batch-at-a-time operators</td></tr>
+            <tr><td><a href="memory-management.html">Memory Management</a></td><td>a columnar block’s memory is <code>nrows × width</code>; a wide <code>Block</code> (4096 rows × many columns) is the unit of memory accounting</td></tr>
+            <tr><td><a href="runtime-filtering.html">Runtime Filtering</a></td><td>the scan’s row mask and the runtime-filter mask are the same mechanism: a per-row byte mask applied to columns</td></tr>
+            <tr><td><a href="spill-mechanisms.html">Spill Mechanisms</a></td><td>spilled blocks are serialized columnar blocks</td></tr>
+            <tr class="hot"><td><strong>Columnar execution</strong></td><td>the layout underneath everything: read only the columns you need</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. CHECKPOINT ============ -->
+  <section id="checkpoint">
+    <div class="section-head"><span class="num b">✓</span><h2>Checkpoint — answer in your own words</h2></div>
+    <div class="panel">
+      <ol class="q">
+        <li>Why does a query that reads 2 of 50 columns read ~4 % of the data in a column store but not in a row store?</li>
+        <li>Why do zone maps (min/max) prune more effectively in a columnar layout?</li>
+        <li>What is <code>ColumnNullable</code>, and why does the null map cost 1 byte per row rather than being stored in the value?</li>
+        <li>What is late materialization, and where does Doris use it?</li>
+        <li>Why are deletes implemented with delete bitmaps instead of rewriting columns?</li>
+        <li>Name two encodings in Doris’ segment format and the kind of data each suits.</li>
+        <li>What does <code>Block::filter_block_internal</code> do, and why is the same mask applied to every column?</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    Columnar Execution — read only the columns you need · Execution Engine learning note<br>
+    <a href="vectorized-execution.html">Vectorized Execution</a> · <a href="code-generation.html">Code Generation</a> · <a href="pipeline-execution.html">Pipeline Execution</a> · <a href="memory-management.html">Memory Management</a> · <a href="shuffle-optimization.html">Shuffle Optimization</a> · <a href="spill-mechanisms.html">Spill Mechanisms</a> · <a href="data-skew-handling.html">Data Skew Handling</a> · <a href="runtime-filtering.html">Runtime Filtering</a> · <a href="../calcite/cbo/cbo-dinner-optimizer.html">The Dinner Optimizer</a>
+  </footer>
+
+</div>
+</body>
+</html>
